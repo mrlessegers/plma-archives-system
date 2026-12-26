@@ -93,8 +93,12 @@ const OWN_CALLS = {
   photos: { who: 'staff', run: (me, core, parent) => locked(() => repo().list('photo', text(parent)).map((p) => ({ id: p.id, name: p.name, parent: p.parent }))) },
   photoData: { who: 'staff', run: (me, core, id) => photoData(locked(() => open('photo').find(text(id)))) },
   addPhoto: { who: 'staff', run: addPhoto }, removePhoto: { who: 'staff', run: removePhoto },
+  importRows: { who: 'admin', run: (me, core, p) => locked(() => imports(me).importRows(p || {})) },
+  listImports: { who: 'admin', run: (me) => locked(() => imports(me).listImports()) },
+  undoImport: { who: 'admin', run: (me, core, batch) => locked(() => imports(me).undoImport(text(batch))) },
   listStaff: { who: 'admin', run: listStaff }, saveStaff: { who: 'admin', run: (me, core, p) => saveStaff(p) }, removeStaff: { who: 'admin', run: (me, core, email) => removeStaff(email) },
 };
+const imports = (me) => Rules.makeImports({ repo: repo(), remove: removeRows, who: me.name, newId });
 const EXPORTS = ['accession', 'bulk', 'box', 'log', 'catalog'];
 const text = (v) => { if (typeof v !== 'string' || !v || v.length > 300) throw refuse('invalid', 'The request could not be read.'); return v; };
 
@@ -181,6 +185,18 @@ function repo() {
     boxNumbers: (code) => open('box').rows().filter((b) => b.collection_code === code).map((b) => Number(b.box_no)),
     commit: save,
   };
+}
+
+// Only for undoing an import. Rows that follow each other are deleted together, from the bottom up.
+function removeRows(kind, ids) {
+  const t = open(kind), lines = [...ids].map((id) => t.line(id)).filter((i) => i !== undefined).sort((a, b) => b - a);
+  for (let i = 0; i < lines.length;) {
+    let n = 1;
+    while (i + n < lines.length && lines[i + n] === lines[i] - n) n++;
+    t.tab.deleteRows(lines[i + n - 1] + 1, n);
+    i += n;
+  }
+  opened = null;
 }
 
 // Everything is checked before the first cell is written, because a sheet cannot undo half a save.
@@ -411,12 +427,13 @@ function sessionUser(session) {
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Processing overview', 'openProcessing').addItem('Descriptions', 'openDescriptions')
-    .addSeparator().addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
+    .addSeparator().addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
 }
 function openArchive() { showForms('home'); }
 function openAccession() { showForms('flow'); }
 function openProcessing() { showForms('proc'); }
 function openDescriptions() { showForms('desc'); }
+function openImport() { showForms('import'); }
 function openStaff() { showForms('staff'); }
 
 function showForms(page) {

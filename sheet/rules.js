@@ -2,3 +2,4 @@
 export { makeCore } from '../public/core.js';
 export { KINDS } from '../public/records.js';
 export { hiddenBecause } from '../public/collections.js';
+export { makeImports } from './import-rules.js';

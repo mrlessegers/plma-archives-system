@@ -4,7 +4,7 @@ import { button, head, note, panel, pill, table } from '../public/parts.js';
 import { ask, toast } from '../public/ui.js';
 
 const ROLES = { admin: 'Admin', staff: 'Staff' };
-const PAGE = { fontFamily: "'IBM Plex Sans', system-ui, sans-serif", color: '#1D2125', maxWidth: '900px', margin: '0 auto', padding: '32px 24px 64px', boxSizing: 'border-box' };
+export const PAGE = { fontFamily: "'IBM Plex Sans', system-ui, sans-serif", color: '#1D2125', maxWidth: '900px', margin: '0 auto', padding: '32px 24px 64px', boxSizing: 'border-box' };
 const EMPTY = { name: '', email: '', role: 'staff' };
 
 export class StaffAccounts extends Component {

@@ -9,7 +9,7 @@ export function fakeGoogle() {
   const tab = (title, grid, max = 1000) => {
     const t = { title, grid, max, formulas: new Map(),
       getName: () => t.title, getLastRow: () => { let n = grid.length; while (n && grid[n - 1].every((v) => !v)) n--; return n; },
-      getLastColumn: () => Math.max(...grid.map((r) => r.length), 1), getMaxRows: () => t.max, insertRowsAfter: (_, n) => { t.max += n; }, deleteRow: (n) => { grid.splice(n - 1, 1); t.max--; },
+      getLastColumn: () => Math.max(...grid.map((r) => r.length), 1), getMaxRows: () => t.max, insertRowsAfter: (_, n) => { t.max += n; }, deleteRows: (n, k) => { grid.splice(n - 1, k); t.max -= k; }, deleteRow: (n) => { grid.splice(n - 1, 1); t.max--; },
       getRange: (r, c, h, w) => { if (r + h - 1 > t.max) throw new Error('outside the grid'); const cells = (f) => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, k) => f(r - 1 + i, c - 1 + k)));
         const range = { getSheet: () => t, getRow: () => r, getColumn: () => c, getNumRows: () => h, getNumColumns: () => w, getDisplayValues: () => { g.reads++; return cells((i, k) => grid[i]?.[k] ?? ''); }, getFormulas: () => cells(() => ''), setNumberFormat: () => range,
           setRichTextValues: (v) => { if (g.failWrite) throw new Error('secret detail'); if (v.length !== h || v.some((x) => x.length !== w)) throw new Error('shape'); g.writes++; v.forEach((x, i) => { while (grid.length < r + i) grid.push([]); x.forEach((y, k) => { const line = grid[r - 1 + i]; while (line.length < c + k) line.push(''); line[c - 1 + k] = asGoogle(y.text); }); }); return range; } };

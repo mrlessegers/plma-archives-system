@@ -33,7 +33,7 @@ export async function open(page, way) {
   for (const send of [viaGoogle, viaWeb(way)]) {
     try {
       const out = await send([['me']]), me = out.ok ? out.results[0] : out;
-      if (me.ok) return start({ call: results(send), user: me.result, signOut: () => google.script.host.close(), hash: page === 'staff' ? '' : page, page });
+      if (me.ok) return start({ call: results(send), user: me.result, signOut: () => google.script.host.close(), hash: page, page });
       why = why || me.message;
     } catch (e) { why = why || e.message; }
   }

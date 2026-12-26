@@ -4,13 +4,15 @@ import { start } from './admin.js';
 const signIn = () => location.replace(`${PLMA.base}sign-in.html?next=${encodeURIComponent(location.hash)}`), me = PLMA.who();
 if (!me) signIn();
 else {
-  const staff = new URLSearchParams(location.search).get('page') === 'staff', bar = document.getElementById('staff-bar');
+  const others = { import: 'Import an old inventory', staff: 'Staff accounts' }, asked = new URLSearchParams(location.search).get('page');
+  const page = Object.hasOwn(others, asked || '') ? asked : undefined, bar = document.getElementById('staff-bar');
   if (me.role === 'admin') {
     bar.hidden = false;
-    bar.append(Object.assign(document.createElement('a'), staff ? { href: './', textContent: 'Back to the forms' } : { href: './?page=staff', textContent: 'Staff accounts' }));
+    const link = (href, textContent) => bar.append(Object.assign(document.createElement('a'), { href, textContent }));
+    if (page) link('./', 'Back to the forms'); else for (const [name, title] of Object.entries(others)) link('./?page=' + name, title);
   }
   start({
-    page: staff ? 'staff' : undefined,
+    page,
     user: { name: me.name, role: me.role }, hash: location.hash,
     signOut: () => { location.href = PLMA.base + 'sign-in.html#out'; },
     // The session is read each time, so someone whose sign-in ended can sign in again in another tab and keep a half-filled form.
