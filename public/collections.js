@@ -44,7 +44,8 @@ export function collectionFiles(approved, pictures = new Map(), headings = []) {
     const f = byId.get(code.toLowerCase()), on = f && visible.has(f.objectid) ? f : {};
     return clean({ code, slug: code.toLowerCase(), name: label, identifier: 'PH PLMA/' + code, described: on.title ? 'yes' : '', title: on.title, date: on.date, bulk_dates: on.bulk_dates, extent: on.extent, creator: on.creator, abstract: on.abstract,
       description: on.description, bio_history: on.bio_history, archival_history: on.archival_history, arrangement: on.arrangement, language: on.language, subject: terms(on.subject).join(';'), ...named(on), location: terms(on.location).join(';'), administration: on.administration || '', rights: on.rights, rights_name: rights[on.rightsstatement], access_level: on.access_level,
-      cover: items.find((i) => i.collection_code === code && i.image_small)?.image_small });
+      // The collection's own photo, or else the first one among its records.
+      cover: (on.objectid && pictures.get(on.objectid)) || items.find((i) => i.collection_code === code && i.image_small)?.image_small });
   });
   const page = headingsPage([...collections.filter((c) => c.described).map((c) => ({ ...c, title: c.title, kind: 'Fonds', url: `/${c.slug}.html` })), ...items.map((i) => ({ ...i, url: `/items/${i.objectid}.html` }))], list);
   const cell = (v) => (/[",\r\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v);
