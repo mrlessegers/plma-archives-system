@@ -18,18 +18,19 @@ const query = (db, sql) => {
   const text = execFileSync('npx', ['wrangler', 'd1', 'execute', db, from, '--json', '--command', sql], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32' });
   return JSON.parse(text.slice(text.indexOf('[')))[0].results;
 };
-let approved, pictures;
+let approved, pictures, headings = [];
 if (from === '--file') {
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  approved = saved.approved; pictures = new Map(Object.entries(saved.pictures));
+  approved = saved.approved; headings = saved.headings || []; pictures = new Map(Object.entries(saved.pictures));
 } else {
   approved = query('DB', "SELECT published FROM catalog WHERE published <> ''").map((r) => JSON.parse(r.published));
   pictures = new Map();
   for (const p of query('PHOTOS', 'SELECT id, parent_id FROM photos ORDER BY added_at')) if (!pictures.has(p.parent_id)) pictures.set(p.parent_id, `/media/${p.id}.jpg`);
 }
-const files = collectionFiles(approved, pictures);
+const files = collectionFiles(approved, pictures, headings);
 fs.writeFileSync(path.join(cb, '_data/plma-metadata.csv'), files.metadata);
 fs.writeFileSync(path.join(cb, '_data/plma-collections.csv'), files.fonds);
+fs.writeFileSync(path.join(cb, '_data/plma-headings.json'), JSON.stringify(files.headings));
 
 const practice = process.argv.includes('--practice');
 execFileSync('bundle', ['exec', 'jekyll', 'build', '-d', out, '--config', practice ? '_config.yml,_config-practice.yml' : '_config.yml'], { cwd: cb, stdio: 'inherit', shell: process.platform === 'win32', env: { TZ: 'UTC', ...process.env, JEKYLL_ENV: 'production' } });

@@ -9,3 +9,7 @@ description,true,true
 subject,true,true
 location,true,false
 legacy_id,true,false
+theme,true,false
+sub_theme,true,false
+lcsh,true,false
+people,true,false

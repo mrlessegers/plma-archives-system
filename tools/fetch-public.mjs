@@ -9,9 +9,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hiddenBecause } from '../public/collections.js';
 import { LEVELS } from '../public/fields.js';
+import { HEADING_FIELDS, terms } from '../public/headings.js';
 
 // Everything a public page may use. A record that arrives with anything else is refused, not trimmed.
-export const PUBLIC_COLUMNS = ['objectid', 'part_of', 'collection_code', 'identifier', 'level', 'record_type', 'title', 'date', 'date_estimated', 'bulk_dates', 'extent', 'creator', 'archival_history', 'bio_history', 'abstract', 'description', 'arrangement', 'subject', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
+export const PUBLIC_COLUMNS = ['objectid', 'part_of', 'collection_code', 'identifier', 'level', 'record_type', 'title', 'date', 'date_estimated', 'bulk_dates', 'extent', 'creator', 'archival_history', 'bio_history', 'abstract', 'description', 'arrangement', 'subject', 'theme', 'sub_theme', 'lcsh', 'people', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
+export const HEADING_COLUMNS = ['kind', 'heading', 'use_for', 'note', 'broader', 'related', 'source', 'uri'];
 const stop = (why) => { throw new Error(`Nothing was changed on the site. ${why}`); };
 
 export function checkPublic(answer, liveCount = 0, allowRemoval = false) {
@@ -30,9 +32,33 @@ export function checkPublic(answer, liveCount = 0, allowRemoval = false) {
   const rows = [...ids.values()];
   rows.forEach((r, i) => { if (hiddenBecause(r, ids)) stop(`Record ${i + 1} of ${rows.length} should not be public.`); });
   for (const [id, pic] of Object.entries(pictures)) if (!ids.has(id) || !/^[\w-]{1,100}$/.test(pic)) stop('A picture does not belong to a public record.');
+  const headings = checkHeadings(answer.headings ?? [], rows);
   const items = rows.filter((r) => r.level !== 'Fonds').length;
   if (liveCount >= 10 && items < liveCount / 2 && !allowRemoval) stop(`This update would take the site from ${liveCount} records to ${items}. If that is right, run it by hand and tick "Allow a large removal".`);
-  return { approved: rows, pictures, items };
+  return { approved: rows, pictures, headings, items };
+}
+
+// A name may be public only because a public record uses it. So every heading must be on one of these records, and every
+// theme, sub-theme and name on these records must be on the list.
+function checkHeadings(list, rows) {
+  if (!Array.isArray(list)) stop('The subject headings did not come as a list.');
+  const known = new Map(), used = new Set(rows.flatMap((r) => HEADING_FIELDS.flatMap((k) => terms(r[k]).map((n) => k + '|' + n))));
+  list.forEach((h, i) => {
+    const at = `Subject heading ${i + 1} of ${list.length}`;
+    if (!h || typeof h !== 'object' || !HEADING_FIELDS.includes(h.kind) || typeof h.heading !== 'string' || !h.heading.trim() || /[;\n]/.test(h.heading)) stop(`${at} has no usable kind or name.`);
+    if (Object.keys(h).some((k) => !HEADING_COLUMNS.includes(k)) || Object.values(h).some((v) => typeof v !== 'string')) stop(`${at} came with something that is not for the public.`);
+    if (![...(h.kind === 'lcsh' ? [] : ['PLMA']), ...(['lcsh', 'people'].includes(h.kind) ? ['LC'] : []), ''].includes(h.source || '')) stop(`${at} has a source that does not fit its kind.`);
+    if (h.uri && !/^https?:\/\/id\.loc\.gov\/authorities\/[\w./-]+$/.test(h.uri)) stop(`${at} has an address that is not at id.loc.gov.`);
+    if (known.has(h.kind + '|' + h.heading)) stop(`${at} is on the list twice.`);
+    known.set(h.kind + '|' + h.heading, Object.fromEntries(HEADING_COLUMNS.map((k) => [k, h[k] || ''])));
+  });
+  for (const key of used) if (!known.has(key)) stop('A record has a theme or name that is not on the list of subject headings.');
+  const above = new Set([...known].filter(([key, h]) => h.kind === 'sub_theme' && used.has(key)).flatMap(([, h]) => terms(h.broader).map((n) => 'theme|' + n)));
+  [...known].forEach(([key, h], i) => {
+    if (!used.has(key) && !above.has(key)) stop(`Subject heading ${i + 1} of ${list.length} is not on any public record.`);
+    if ([...terms(h.broader), ...terms(h.related)].some((n) => !HEADING_FIELDS.some((k) => known.has(k + '|' + n)))) stop(`Subject heading ${i + 1} of ${list.length} points to one that is not public.`);
+  });
+  return [...known.values()];
 }
 
 export async function fetchPublic(address, folder, { live = '', allowRemoval = false, onlyIfNew = false, get = fetch } = {}) {
@@ -49,8 +75,8 @@ export async function fetchPublic(address, folder, { live = '', allowRemoval = f
     fs.cpSync(fileURLToPath(new URL('../practice', import.meta.url)), folder, { recursive: true });
     return { items: 0, same: now.source === 'practice' };
   }
-  const { approved, pictures, items } = checkPublic(answer, samples ? 0 : now.records, allowRemoval);
-  const source = createHash('sha256').update(JSON.stringify([approved, pictures])).digest('hex');
+  const { approved, pictures, headings, items } = checkPublic(answer, samples ? 0 : now.records, allowRemoval);
+  const source = createHash('sha256').update(JSON.stringify([approved, pictures, headings])).digest('hex');
   fs.mkdirSync(path.join(folder, 'media'), { recursive: true });
   const same = now.source === source;
   if (!same || !onlyIfNew) for (const id of new Set(Object.values(pictures))) {
@@ -58,7 +84,7 @@ export async function fetchPublic(address, folder, { live = '', allowRemoval = f
     if (ok !== true || !/^\/9j\/[A-Za-z0-9+/]+=*$/.test(data || '')) stop('A picture could not be fetched.');
     fs.writeFileSync(path.join(folder, `media/${id}.jpg`), Buffer.from(data, 'base64'));
   }
-  fs.writeFileSync(path.join(folder, 'approved.json'), JSON.stringify({ source, approved, pictures: Object.fromEntries(Object.entries(pictures).map(([r, id]) => [r, `/media/${id}.jpg`])) }));
+  fs.writeFileSync(path.join(folder, 'approved.json'), JSON.stringify({ source, approved, headings, pictures: Object.fromEntries(Object.entries(pictures).map(([r, id]) => [r, `/media/${id}.jpg`])) }));
   return { items, same };
 }
 

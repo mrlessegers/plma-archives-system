@@ -101,6 +101,23 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
 .gallery-img img { max-height: 70vh; }
 .photo-links { margin-bottom: 20px; }
 
+/* subject headings */
+.heading-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; .btn { min-height: 44px; display: inline-flex; align-items: center; background: #FFFFFF; } }
+.heading-letters a { display: inline-block; min-width: 32px; padding: 6px 4px; font-weight: 600; }
+.headings { margin-top: 28px;
+    h3 { font-size: 16px; color: $grey; margin: 18px 0 6px; }
+    > ul { list-style: none; margin: 0; padding: 2px 20px; background: #FFFFFF; border: 1px solid $line; border-radius: 10px; }
+    > ul > li { border-bottom: 1px solid #EEEAE0; &:last-child { border-bottom: none; } }
+    .see { padding: 11px 0 11px 18px; color: #4A4F55; }
+    summary { padding: 11px 0; cursor: pointer; overflow-wrap: anywhere; small { color: $grey; font-size: 13px; margin-left: 6px; } }
+    details > p { overflow-wrap: anywhere; margin: 0 0 8px 18px; max-width: 74ch; span { color: $grey; } }
+    details > .record-list { margin: 4px 0 14px 18px; padding: 0 14px; }
+}
+
+.source { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; border: 1px solid $teal; color: $teal; background: #FFFFFF; white-space: nowrap; }
+.source-lc { border-color: #7A3E1D; color: #7A3E1D; }
+.source-tgm { border-color: $grey; color: #4A4F55; }
+
 /* browse */
 #browseItems .card { font-size: 14px; height: 100%; }
 #browseItems .item { margin-bottom: 20px !important; }

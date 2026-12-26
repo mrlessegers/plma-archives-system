@@ -1,0 +1,44 @@
+---
+# PLMA: the subject headings, A to Z, with the records under each. The list is made by public/headings.js
+layout: page
+---
+{%- assign groups = site.data.plma-headings.groups -%}
+<h1 class="h2">Subject headings</h1>
+<p class="plma-lead">The themes, people, organizations and subjects used in these finding aids, from A to Z. Open a heading to see its records. "See" sends you from another name or spelling to the heading we use.</p>
+<p class="plma-lead"><span class="source source-plma">PLMA</span> is a heading made by the archive. <span class="source source-lc">LC</span> is from the Library of Congress. <span class="source source-tgm">TGM</span> is from its Thesaurus for Graphic Materials.</p>
+<p class="heading-jump">{% for g in groups %}{% if g.count > 0 %}<a class="btn btn-outline-primary" href="#{{ g.id }}">{{ g.title }} ({{ g.count }})</a> {% endif %}{% endfor %}</p>
+{% assign any = false %}{% for g in groups %}{% if g.count > 0 %}{% assign any = true %}
+<section class="headings" id="{{ g.id }}">
+    <h2 class="h4">{{ g.title }}</h2>
+    {% if g.letters.size > 3 %}<p class="heading-letters">{% for l in g.letters %}<a href="#{{ g.id }}-{{ l.letter }}">{{ l.letter }}</a> {% endfor %}</p>{% endif %}
+    {% for l in g.letters %}
+    <h3 id="{{ g.id }}-{{ l.letter }}">{{ l.letter }}</h3>
+    <ul>
+        {% for h in l.rows %}{% if h.see %}
+        <li class="see">{{ h.name | escape }} <em>see</em> <a href="#{{ h.see.id }}">{{ h.see.name | escape }}</a></li>
+        {% else %}
+        <li><details id="{{ h.id }}"><summary><strong>{{ h.name | escape }}</strong>{% if h.sub %} <span class="level">Sub-theme</span>{% endif %} <span class="source source-{{ h.source | downcase }}">{{ h.source }}</span> <small>{% if h.count == 0 %}see its sub-themes{% else %}{{ h.count }} {% if h.count == 1 %}record{% else %}records{% endif %}{% endif %}</small></summary>
+            {% if h.note != '' %}<p>{{ h.note | escape }}</p>{% endif %}
+            {% if h.also != '' %}<p><span>Also known as:</span> {{ h.also | escape }}</p>{% endif %}
+            {% if h.uri != '' %}<p><span>Library of Congress:</span> <a href="{{ h.uri | escape }}" rel="noreferrer">{{ h.uri | escape }}</a></p>{% endif %}
+            {% if h.broader.size > 0 %}<p><span>Part of:</span> {% for x in h.broader %}<a href="#{{ x.id }}">{{ x.name | escape }}</a>{% unless forloop.last %}; {% endunless %}{% endfor %}</p>{% endif %}
+            {% if h.narrower.size > 0 %}<p><span>Sub-themes:</span> {% for x in h.narrower %}<a href="#{{ x.id }}">{{ x.name | escape }}</a>{% unless forloop.last %}; {% endunless %}{% endfor %}</p>{% endif %}
+            {% if h.related.size > 0 %}<p><span>See also:</span> {% for x in h.related %}<a href="#{{ x.id }}">{{ x.name | escape }}</a>{% unless forloop.last %}; {% endunless %}{% endfor %}</p>{% endif %}
+            {% if h.count > 0 %}<ul class="record-list">{% for r in h.records %}<li><div><a href="{{ r.url | relative_url }}">{{ r.title | escape }}</a><small>{{ r.kind }}{% if r.date and r.date != '' %} · {{ r.date }}{% endif %} · {{ r.identifier }}</small></div></li>{% endfor %}</ul>{% endif %}
+        </details></li>
+        {% endif %}{% endfor %}
+    </ul>
+    {% endfor %}
+</section>
+{% endif %}{% endfor %}
+{% unless any %}<p>No subject headings yet. They appear when an approved public record uses them.</p>{% endunless %}
+<script>
+// A link to a heading opens it.
+function openHeading() {
+    const at = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (at && at.tagName === 'DETAILS') { at.open = true; at.scrollIntoView(); }
+}
+addEventListener('hashchange', openHeading);
+document.querySelectorAll('.headings a[href^="#"]').forEach((a) => a.addEventListener('click', () => { if (a.hash === location.hash) openHeading(); }));
+openHeading();
+</script>

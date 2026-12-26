@@ -52,6 +52,10 @@ The Sheet stays private. Do not share it by link. The script gives the website o
 - A record changed from Public stays on the live pages until the next run. To remove it sooner, run it by hand.
 - GitHub pauses hourly runs after 60 days without a change to a public repository. The Actions page then shows a button to turn them on again.
 
+### Subject headings
+
+The Subject headings page lists themes, sub-themes, LC Subject Headings, and personalities and organizations, each marked PLMA or LC. The list is kept in the Sheet by admins. A heading appears only when an approved Public record uses it, and the update stops if the Sheet sends any other. `public/headings.js` makes the page.
+
 ### Changing a form
 
 The forms are in `public/`, the script is in `sheet/`.

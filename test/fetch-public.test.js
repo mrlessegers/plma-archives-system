@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { collectionFiles } from '../public/collections.js';
 import { PUBLIC_COLUMNS, checkPublic, fetchPublic } from '../tools/fetch-public.mjs';
 
 const rec = (id, more = {}) => ({ objectid: id, part_of: id === 'kmu' ? '' : 'kmu', collection_code: 'KMU', identifier: 'PH PLMA/' + id, level: id === 'kmu' ? 'Fonds' : 'Series', title: 'Sample ' + id, access_level: 'Public', ...more });
@@ -49,4 +50,25 @@ test('the made-up records stay until the Sheet has its first public record, and 
   await assert.rejects(run({ records: 10, source: 'abc' }, empty), /no public records/);
   await assert.rejects(run(null, empty), /no public records/);
   await assert.rejects(run({ records: 10, source: 'practice' }, { ok: false }), /proper list/);
+});
+
+test('a name is public only when a public record uses it', async () => {
+  const h = (kind, heading, more) => ({ kind, heading, use_for: '', note: '', broader: '', related: '', ...more });
+  const list = [h('theme', 'Organizing'), h('sub_theme', 'Protest', { broader: 'Organizing' }), h('people', 'Halimbawa, Ana', { use_for: 'Ana H.' })];
+  const answer = (headings, more) => ({ ...good(1, { sub_theme: 'Protest', people: 'Halimbawa, Ana', ...more }), headings });
+  assert.equal(checkPublic(answer(list)).headings.length, 3); assert.deepEqual(checkPublic(good()).headings, []);
+  for (const bad of [answer([...list, h('people', 'Lihim, Pangalan')]), answer(list, { people: 'Lihim, Pangalan' }), answer(list.slice(1)), answer([...list, list[2]]), answer([list[0], list[1], { ...list[2], related: 'Lihim, Pangalan' }]), answer([list[0], list[1], { ...list[2], private_note: 'x' }]), answer('x'), answer([list[0], list[1], { ...list[2], source: 'Wiki' }]), answer([{ ...list[0], source: 'LC' }, list[1], list[2]]), answer([list[0], list[1], { ...list[2], uri: 'https://example.org/authorities/x' }])])
+    assert.throws(() => checkPublic(bad), (e) => /^Nothing was changed/.test(e.message) && !/Lihim|Ana/.test(e.message));
+});
+
+test('the headings page lists records, sub-themes and other spellings, and nothing from staff-only records', () => {
+  const { approved, headings } = JSON.parse(fs.readFileSync(new URL('../practice/approved.json', import.meta.url)));
+  const { headings: page, metadata } = collectionFiles(approved, new Map(), [...headings, { kind: 'people', heading: 'Only For Staff, Sample', use_for: 'Hidden Alias', note: '', broader: '', related: '' }]);
+  assert.ok(!/Only For Staff|Hidden Alias/.test(JSON.stringify(page) + metadata));
+  const rows = page.groups.flatMap((g) => g.letters.flatMap((l) => l.rows)), find = (n) => rows.find((r) => r.name === n);
+  assert.deepEqual(find('SWF').see, { name: "Sample Workers' Federation", id: 'people-sample-workers-federation' });
+  assert.equal(find('Protest').broader[0].name, 'Labor organizing'); assert.equal(find('Labor organizing').narrower[0].name, 'Protest');
+  assert.deepEqual(find('Protest').related.map((r) => r.name), ['Demonstrations--Philippines']); assert.deepEqual([find('Protest').source, find('Demonstrations--Philippines').source], ['PLMA', 'LC']);
+  assert.deepEqual(find('Halimbawa, Ana').records.map((r) => r.url), ['/items/kmu_ng_0118.html', '/items/kmu_ph_1_00043.html']);
+  assert.equal(page.ids.people['Halimbawa, Ana'], 'people-halimbawa-ana'); assert.equal(new Set(rows.filter((r) => r.id).map((r) => r.id)).size, rows.filter((r) => r.id).length);
 });

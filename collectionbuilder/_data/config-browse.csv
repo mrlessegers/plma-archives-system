@@ -7,3 +7,7 @@ subject,,true,,,Subject
 creator,,,true,,Creator
 description,,,true,,Scope and content
 identifier,,,true,Reference code,Reference code
+theme,,,true,,Theme
+sub_theme,,,true,,Sub-theme
+lcsh,,,true,,LC Subject Heading
+people,,,true,,Personality or organization

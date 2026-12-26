@@ -12,7 +12,8 @@
         <dd class="field-value">
             {% if f.browse_link == "true" %}
             {% assign topics = page[f.field] | split: ";" %}
-            {% for t in topics %}
+            {% for t in topics %}{% comment %} PLMA: a heading leads to its place on the Subject headings page. {% endcomment %}
+            {% assign name = t | strip %}{% assign place = site.data.plma-headings.ids[f.field][name] %}{% if place %}<a class="me-3" href="{{ '/subjects.html#' | append: place | relative_url }}">{{ name | escape }}</a>{% continue %}{% endif %}
             <a class="me-3" href="{{ t | strip | url_param_escape | prepend: ':' | prepend: f.field | prepend: '/browse.html#' | relative_url }}">{{ t | strip }}</a>
             {% endfor %}
             {% elsif f.external_link == "true" %}

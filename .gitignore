@@ -3,6 +3,7 @@ node_modules
 .dev.vars
 public/collections/
 collectionbuilder/_data/plma-*.csv
+collectionbuilder/_data/plma-headings.json
 collectionbuilder/.jekyll-cache/
 collectionbuilder/vendor/
 .bundle/
