@@ -32,7 +32,7 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
 
 /* the archive's header and menu */
 .plma-top, .plma-nav, .plma-foot { flex-shrink: 0; }
-.plma-top { justify-content: space-between; background: #FFFFFF; padding: 0 24px; min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px;
+.plma-top { background: #FFFFFF; padding: 0 12px; min-height: 64px; display: flex; align-items: center;
     a { color: $teal; padding: 10px 14px; border-radius: 4px; min-height: 44px; font-size: 15px; }
     a:hover { background: #E6ECF6; color: $teal; }
     a[aria-current] { background: #E6ECF6; font-weight: 600; }
@@ -49,6 +49,8 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
     .form-control { font-size: 14px; background: #FFFFFF; color: $ink; }
     .form-control::placeholder { color: $grey; }
 }
+/* the name, the menu and the page start on the same line */
+@media (min-width: 992px) { .plma-nav .navbar-nav > li:first-child .nav-link { padding-left: 0 !important; } }
 .plma-foot { border-top: 1px solid $line; background: #EEF1F6; color: #4A4F55; font-size: 13px; padding: 20px 0; margin-top: 48px;
     .container { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; }
     p { margin: 0; }
@@ -183,7 +185,7 @@ main .request-kinds { display: grid; grid-template-columns: repeat(auto-fit, min
 img.timeline-thumb { max-height: 140px; }
 svg.timeline-thumb { height: 40px; width: 40px; opacity: .35; }
 @media (max-width: 640px) {
-    .plma-top { padding: 10px 16px 6px; justify-content: space-between; flex-wrap: nowrap; .plma-name { font-size: 17px; line-height: 1.25; } .plma-out { white-space: nowrap; } nav { flex: 1 1 100%; order: 3; overflow-x: auto; } }
+    .plma-top { padding: 10px 12px 6px; .plma-name { font-size: 17px; line-height: 1.25; } }
     .plma-hero { > div { padding: 24px 20px; } > img { height: 220px; } h1 { font-size: 30px; } }
     #item-metadata dl { grid-template-columns: minmax(0, 1fr); gap: 0; dd { margin-bottom: 10px; } }
 }
