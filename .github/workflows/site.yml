@@ -33,6 +33,18 @@ jobs:
         working-directory: collectionbuilder
       - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
         run: node tools/build-site.mjs "/${GITHUB_REPOSITORY#*/}" "$SCRIPT" saved
+      # A demo with made-up records, at /demo/, for showing how everything works. It is built from the branch that is
+      # waiting for the next version of the script, and never asks the Sheet. If it fails, the site goes up without it.
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        uses: actions/checkout@v7
+        with: { ref: public-programs, path: demo-src }
+        continue-on-error: true
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        run: |
+          mv preview ../site-built
+          cd demo-src && npm ci --no-audit --no-fund && (cd collectionbuilder && bundle install) && node tools/build-demo.mjs "/${GITHUB_REPOSITORY#*/}" && cp -r demo-out ../../site-built/demo || echo "The demo was not built."
+          cd "$GITHUB_WORKSPACE" && mv ../site-built preview
+        continue-on-error: true
       - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
         uses: actions/upload-pages-artifact@v5
         with: { path: preview, include-hidden-files: true }
