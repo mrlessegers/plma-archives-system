@@ -24,7 +24,7 @@ layout: page
             {% if h.broader.size > 0 %}<p><span>Part of:</span> {% for x in h.broader %}<a href="#{{ x.id }}">{{ x.name | escape }}</a>{% unless forloop.last %}; {% endunless %}{% endfor %}</p>{% endif %}
             {% if h.narrower.size > 0 %}<p><span>Sub-themes:</span> {% for x in h.narrower %}<a href="#{{ x.id }}">{{ x.name | escape }}</a>{% unless forloop.last %}; {% endunless %}{% endfor %}</p>{% endif %}
             {% if h.related.size > 0 %}<p><span>See also:</span> {% for x in h.related %}<a href="#{{ x.id }}">{{ x.name | escape }}</a>{% unless forloop.last %}; {% endunless %}{% endfor %}</p>{% endif %}
-            {% if h.count > 0 %}<ul class="record-list">{% for r in h.records %}<li><div><a href="{{ r.url | relative_url }}">{{ r.title | escape }}</a><small>{{ r.kind }}{% if r.date and r.date != '' %} · {{ r.date }}{% endif %} · {{ r.identifier }}</small></div></li>{% endfor %}</ul>{% endif %}
+            {% if h.count > 0 %}<ul class="record-list">{% for r in h.records %}<li><div><a href="{{ r.url | relative_url }}">{{ r.title | escape }}</a><small>{{ r.kind }}{% if r.date and r.date != '' %} · {{ r.date | plma_date }}{% endif %} · {{ r.identifier }}</small></div></li>{% endfor %}</ul>{% endif %}
         </details></li>
         {% endif %}{% endfor %}
     </ul>

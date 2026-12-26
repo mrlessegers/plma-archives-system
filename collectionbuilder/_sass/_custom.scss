@@ -73,6 +73,9 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
     strong { font-size: 13px; color: $teal; font-weight: 600; }
 }
 
+.plma-kinds { display: flex; flex-wrap: wrap; gap: 8px; .btn { background: #FFFFFF; min-height: 40px; } }
+.plma-sample { background: #F3E3C3; color: #4A3A12; padding: 8px 24px; margin: 0; font-size: 14px; text-align: center; flex-shrink: 0; }
+
 /* collection, finding aid and records */
 .plma-crumbs, .breadcrumb { font-size: 14px; margin-bottom: 8px; }
 .breadcrumb { flex-wrap: wrap; background: none; padding: 0; }

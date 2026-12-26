@@ -6,7 +6,7 @@ layout: page
 {%- assign mine = site.data[site.metadata] | where: 'collection_code', page.code -%}
 <p class="plma-crumbs"><a href="{{ '/' | relative_url }}">Collections</a></p>
 <h1 class="h2">{{ c.name }}</h1>
-<p class="plma-meta">Fonds · {{ c.identifier }}{% if c.date %} · {{ c.date }}{% endif %}{% if c.bulk_dates %} (mostly {{ c.bulk_dates }}){% endif %}</p>
+<p class="plma-meta">Fonds · {{ c.identifier }}{% if c.date %} · {{ c.date | plma_date }}{% endif %}{% if c.bulk_dates %} (mostly {{ c.bulk_dates | plma_date }}){% endif %}</p>
 {% if c.described %}
 {% if c.abstract %}<p class="plma-lead">{{ c.abstract }}</p>{% endif %}
 {% if mine.size > 0 %}<p><a class="btn btn-primary" href="{{ '/browse.html#collection:' | relative_url }}{{ c.name | url_param_escape }}">Browse its {{ mine | size }} {% if mine.size == 1 %}record{% else %}records{% endif %}</a></p>

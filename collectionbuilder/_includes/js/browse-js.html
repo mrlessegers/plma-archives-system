@@ -49,6 +49,13 @@ var loadingIcon, filterTextBox, browseItemsDiv;
 // CARD GENERATION
 // =============================================================================
 
+// PLMA: dates in words, by the same rules as _plugins/plma_dates.rb
+function plmaDate(value) {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return value.trim().split('/').map((d) => d.trim().replace(/^(\d{3})X$/i, '$10s').replace(/^(\d{2})XX$/i, '$100s')
+        .replace(/^(\d{4})-(0[1-9]|1[0-2])(?:-(\d{2}))?$/, (_, y, m, day) => `${months[m - 1]} ${day ? Number(day) + ', ' : ''}${y}`)).join(' to ');
+}
+
 /**
  * Creates HTML card for displaying a collection item
  */
@@ -85,7 +92,7 @@ function makeCard(obj) {
             }
         });
         {% else %}
-        card += obj[{{ f.field | jsonify }}];
+        card += {% if f.field == 'date' %}plmaDate(obj.date){% else %}obj[{{ f.field | jsonify }}]{% endif %};
         {% endif %}
         {% unless forloop.last %}card += '<br>';{% endunless %}
     }

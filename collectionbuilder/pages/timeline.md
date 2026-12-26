@@ -6,4 +6,4 @@ permalink: /timeline.html
 
 ## Timeline
 
-An X means the exact year is not known: 198X is the 1980s.
+Records are listed under the first year of their date. "1980s" means that the exact year is not known.

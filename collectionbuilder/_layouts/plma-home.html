@@ -4,22 +4,23 @@ layout: page
 ---
 {%- assign items = site.data[site.metadata] -%}
 <div class="plma-hero">
-    <h1>Collections</h1>
-    <p>Choose a collection to open its finding aid, photographs and records, or search every record.</p>
+    <h1>{{ site.organization-name }}</h1>
+    <p>Photographs, negatives, documents, books, recordings and flags of the Philippine labor movement. Choose a collection to open its finding aid, or search every record.</p>
     <form role="search" class="to-search" action="{{ '/search/index.html' | relative_url }}">
         <input class="form-control" type="search" name="q" aria-label="Search every record" placeholder="Title, place, subject or reference code">
         <button class="btn btn-light" type="submit">Search</button>
     </form>
 </div>
+<h2 class="h4 mt-4">Collections</h2>
 <div class="plma-cards">
     {% for c in site.data.plma-collections %}{% assign mine = items | where: 'collection_code', c.code %}
     <article class="plma-card">
         <a class="cover" href="{{ '/' | append: c.slug | append: '.html' | relative_url }}" tabindex="-1" aria-hidden="true">{% if c.cover %}<img src="{{ c.cover | relative_url }}" alt="">{% else %}<span>No picture yet</span>{% endif %}</a>
         <div>
-            <small>{{ c.identifier }}{% if c.date %} · {{ c.date }}{% endif %}</small>
+            <small>{{ c.identifier }}{% if c.date %} · {{ c.date | plma_date }}{% endif %}</small>
             <h2><a href="{{ '/' | append: c.slug | append: '.html' | relative_url }}">{{ c.name }}</a></h2>
             <p>{% if c.described %}{{ c.abstract | default: c.description | truncatewords: 28 }}{% else %}This collection is not described here yet.{% endif %}</p>
-            <strong>{{ mine | size }} {% if mine.size == 1 %}record{% else %}records{% endif %}</strong>
+            <strong>{% if mine.size == 0 %}No records open yet{% else %}{{ mine | size }} {% if mine.size == 1 %}record{% else %}records{% endif %}{% endif %}</strong>
         </div>
     </article>
     {% endfor %}

@@ -3,6 +3,6 @@
     {% for i in include.items %}
     <li>{% if i.image_thumb %}<a class="pic" href="{{ '/items/' | append: i.objectid | append: '.html' | relative_url }}" tabindex="-1" aria-hidden="true"><img class="lazyload" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3C/svg%3E" data-src="{{ i.image_thumb | relative_url }}" alt=""></a>{% endif %}
         <div><a href="{{ '/items/' | append: i.objectid | append: '.html' | relative_url }}">{{ i.title }}</a>
-        <small>{{ i.kind }}{% if i.date %} · {{ i.date }}{% endif %}{% if i.frame_no and include.frames %} · frame {{ i.frame_no }}{% endif %} · {{ i.identifier }}</small></div></li>
+        <small>{{ i.kind }}{% if i.date %} · {{ i.date | plma_date }}{% endif %}{% if i.frame_no and include.frames %} · frame {{ i.frame_no }}{% endif %} · {{ i.identifier }}</small></div></li>
     {% endfor %}
 </ul>

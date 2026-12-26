@@ -111,6 +111,8 @@ Update without Ruby on anyone's computer: Cloudflare can do the build. This need
 
 The private practice copy: `npm run collections:practice` builds the pages from the made-up records in `practice/`. Run `npm run collections:local` again before using the real site.
 
+Dates are kept in the form that sorts (1980/1999, 198X) and shown in words by `_plugins/plma_dates.rb`. While the site shows the made-up records, `tools/build-site.mjs` puts a yellow line on every page that says so.
+
 The first five collections have files in `collectionbuilder/pages/` and lines in `_data/config-nav.csv`. A collection that was added later gets its page and its place in the menu from `_plugins/plma_collections.rb`, once its own description is approved and Public.
 
 What was changed in the template: `_config.yml`, `_data/`, `pages/`, `_sass/_custom.scss`, the header, footer and item pages, and new layouts (`plma-home`, `collection`, `photos`, `item/group`). The map, the data downloads and outside logos are removed, because some records are sensitive and maps load from other companies' servers. Changes inside CollectionBuilder's own scripts are marked "PLMA".

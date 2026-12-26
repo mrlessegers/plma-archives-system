@@ -28,21 +28,19 @@ custom-foot: js/timeline-js.html
     </button>
     <div class="dropdown-menu" aria-labelledby="yearButton">
         {% for y in navYears %}
-        <a class="dropdown-item" href="#y{{ y }}">{{ y }}</a>{% endfor %}
+        <a class="dropdown-item" href="#y{{ y }}">{{ y | plma_date }}</a>{% endfor %}
     </div>
 </div>
 {%- endif -%}
 
 {{ content }}
 
-<h3><a href="#y{{ uniqueYears | first }}">{{ uniqueYears | first }}</a> to <a href="#y{{ uniqueYears | last }}">{{ uniqueYears | last }}</a></h3>
-
 <table id="timeline" class="table table-striped">
     <tbody>
         {% for year in uniqueYears %}
         <tr id="y{{ year }}">
             <th>
-                <h3>{{ year }}</h3>
+                <h3>{{ year | plma_date }}</h3>
             </th>
             <td>
                 <div class="row">

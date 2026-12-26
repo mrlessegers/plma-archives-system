@@ -4,6 +4,6 @@
     {% for i in rows %}{% assign depth = i.identifier | split: '/' | size | minus: 2 %}
     <li class="depth-{{ depth }}"><span class="level level-{{ i.level | slugify }}">{{ i.level }}</span>
         <a href="{{ '/items/' | append: i.objectid | append: '.html' | relative_url }}">{{ i.title }}</a>
-        <small>{% if i.date %}{{ i.date }} · {% endif %}{{ i.identifier }}</small></li>
+        <small>{% if i.date %}{{ i.date | plma_date }} · {% endif %}{{ i.identifier }}</small></li>
     {% endfor %}
 </ul>

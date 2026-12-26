@@ -1,16 +1,16 @@
 ---
 title: About
-layout: about
+layout: page-narrow
 permalink: /about.html
-credits: true
-toc: false
 ---
+
+# About the archive
+
+The Philippine Labor Movement Archive keeps photographs, photographic negatives, documents, books, audio and video recordings, and flags of the Philippine labor movement. The first collections are those of Boy Bagwis, KMU, EILER, MayDay Multimedia and PISTON.
 
 ## About these pages
 
 These pages show the approved descriptions of the Philippine Labor Movement Archive that are open to the public. Other records are described too, but are kept off these pages to protect the people in them.
-
-[SHORT INTRODUCTION TO THE ARCHIVE]
 
 ## How the records are arranged
 
@@ -18,4 +18,4 @@ Each collection is described from the top down, following ISAD(G): the collectio
 
 ## Where the records come from
 
-Staff write each description in the archive system. When an archivist approves it, it is added here at the next rebuild. Only records marked "Public", under levels that are also marked "Public", appear on these pages.
+Staff write each description in the archive system. When an archivist approves it, it is added here at the next hourly update. Only records marked "Public", under levels that are also marked "Public", appear on these pages.
