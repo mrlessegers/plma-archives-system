@@ -59,6 +59,7 @@ export function seed() {
   const closed = ask('createCatalog', top.objectid, full('catalog', { level: 'File', record_code: 'DEMOR', title: 'Sample: meeting notes, for researchers (made up)', date: '1987', access_level: 'Approved researchers', description: 'Made-up example of a record that the public pages leave out.' }));
   const id = closed.id || closed;
   ask('actCatalog', id, 'submit', '', 1); ask('actCatalog', id, 'approve', '', 2);
+  ask('addPhoto', id, 'p4', picture('p4'));
   g.tokens['r.r.r'] = { aud: '1-demo.apps.googleusercontent.com', iss: 'https://accounts.google.com', email: 'reader@example.org', email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 3600) };
   const me = g.post({ fn: 'signIn', idToken: 'r.r.r' });
   if (!me.session) throw new Error('reader: ' + JSON.stringify(me));
