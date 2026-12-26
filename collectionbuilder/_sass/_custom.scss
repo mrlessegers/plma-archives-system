@@ -58,7 +58,9 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
 }
 .plma-foot a.plma-privacy { color: inherit; display: inline-block; padding: 6px 8px 6px 0; }
 .plma-foot a.plma-out { color: $grey; display: inline-block; padding: 6px 0; }
-#scroll-to-top { font-size: 32px; }
+#scroll-to-top { font-size: 32px; color: $teal; }
+// On a phone it would sit on top of the text.
+@media (max-width: 767.98px) { #scroll-to-top { display: none !important; } }
 /* the home page's footer: the ways to take part, on slate */
 .plma-foot.plma-foot-home { background: #262B36; border-top: 4px solid $teal; color: #C3C8D1; padding: 40px 0 64px;
     .plma-take { flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 32px; margin-bottom: 28px; padding-bottom: 8px; border-bottom: 1px solid #3F4758;
