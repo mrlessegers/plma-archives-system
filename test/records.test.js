@@ -163,3 +163,15 @@ test('one box takes folders of photographs, folders of documents and single item
   assert.equal((await rec('folder', (await add('folder', B, { ...papers, time_value: 'Permanent', retention_period: '' })).body.id)).retention_period, 'Permanent');
   assert.ok((await add('folder', B, { ...papers, holds: 'Photographs and documents' })).body.errors.theme);
 });
+
+test('a single photograph: its folder is in the same box, and it is indexed once', async () => {
+  const { call, add, rec } = await ready(); await add('folder', B, FOLDER);
+  assert.ok((await add('print', B, { description: 'Sample', folder_id: 'KMU-BOX-999-F01' })).body.errors.folder_id);
+  const id = (await add('print', B, { description: 'Sample', folder_id: B + '-F01' })).body.id; assert.equal(id, B + '-0001');
+  await call('POST', '/admin/api/catalog', { parent: 'KMU', data: { level: 'Fonds', record_code: 'KMU', title: 'KMU', access_level: 'Staff only' } });
+  const index = () => call('POST', '/admin/api/index/' + id, { under: 'kmu', data: { record_code: '00001', title: 'Sample', access_level: 'Staff only' } });
+  const done = await index(); assert.equal(done.status, 201, JSON.stringify(done.body));
+  assert.equal((await rec('print', id)).objectid, done.body.id);
+  const c = (await call('GET', '/admin/api/catalog/' + done.body.id)).body.rec; assert.deepEqual([c.level, c.record_type, c.source_id], ['Item', 'Photographic print', id]);
+  assert.equal((await index()).status, 422, 'only once');
+});

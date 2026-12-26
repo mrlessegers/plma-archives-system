@@ -6,13 +6,14 @@ import { GUIDES, SITES } from './defaults.js';
 
 // `parent` is what a record hangs on: a box ID, a collection code, a job, or nothing.
 export const KINDS = {
-  folder: { label: 'Folder', on: 'box' }, sheet: { label: 'Contact sheet', on: 'box' }, av: { label: 'Tape or disc', on: 'box' }, object: { label: 'Item', on: 'box' },
+  folder: { label: 'Folder', on: 'box' }, sheet: { label: 'Contact sheet', on: 'box' }, av: { label: 'Tape or disc', on: 'box' }, object: { label: 'Item', on: 'box' }, print: { label: 'Photograph', on: 'box' },
   treat: { label: 'Preservation work', on: 'box' }, digi: { label: 'Digitization', on: 'box' },
   survey: { label: 'Box survey' }, plan: { label: 'Processing plan' },
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
   researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' },
 };
-export const ITEM_KINDS = ['folder', 'sheet', 'av', 'object'];
+export const ITEM_KINDS = ['folder', 'sheet', 'print', 'av', 'object'];
+export const NUMBERED = ['sheet', 'print', 'av', 'object']; // these share one run of numbers in a box
 const pad = (n, w) => String(n).padStart(w, '0');
 export const list = (v) => (v || '').split('; ').filter(Boolean);
 export const parse = (v, or) => { try { return v ? JSON.parse(v) : or; } catch { return or; } };
@@ -23,7 +24,7 @@ export function kindOf(id) {
   if (/^[A-Z]+-BOX-\d{3}-F\d+$/.test(id)) return ['folder'];
   if (/^[A-Z]+-BOX-\d{3}-P\d+$/.test(id)) return ['treat'];
   if (/^[A-Z]+-BOX-\d{3}-D\d+$/.test(id)) return ['digi'];
-  if (/^[A-Z]+-BOX-\d{3}-\d{4}$/.test(id)) return ['sheet', 'av', 'object'];
+  if (/^[A-Z]+-BOX-\d{3}-\d{4}$/.test(id)) return NUMBERED;
   if (/^JO-\d+-R\d+$/.test(id)) return ['report'];
   if (/^JO-\d+$/.test(id)) return ['job'];
   if (/^g\d+$/.test(id)) return ['guide'];
@@ -101,8 +102,8 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       const next = { folder: async () => `${b.container_id}-F${pad(highest(await repo.list('folder', parent), /-F(\d+)$/) + 1, 2)}`,
         treat: async () => `${b.container_id}-P${pad(highest(await repo.list('treat', parent), /-P(\d+)$/) + 1, 2)}`,
         digi: async () => `${b.container_id}-D${pad(highest(await repo.list('digi', parent), /-D(\d+)$/) + 1, 2)}` }[kind]
-        // Contact sheets, tapes and objects in one box share one run of numbers.
-        || (async () => `${b.container_id}-${pad(highest((await Promise.all(['sheet', 'av', 'object'].map((k) => repo.list(k, parent)))).flat(), /-(\d{4})$/) + 1, 4)}`);
+        // Contact sheets, photographs, tapes and objects in one box share one run of numbers.
+        || (async () => `${b.container_id}-${pad(highest((await Promise.all(NUMBERED.map((k) => repo.list(k, parent)))).flat(), /-(\d{4})$/) + 1, 4)}`);
       return insertNumbered(next, (id) => [add(kind, id, parent, { collection_code: b.collection_code, accession_no: b.accession_no, ...data, status: 'Listed' }), log(b.accession_no, { folder: 'Folder listed', treat: 'Preservation work', digi: data.files ? 'Digitized' : 'Queued for digitization' }[kind] || 'Item listed', id)]);
     },
     async update(kind, before, data) {
@@ -113,6 +114,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
     },
   };
   const covers = async (kind, b, data) => {
+    if (data.folder_id && (await repo.get('folder', data.folder_id))?.parent !== b.container_id) throw wrong({ folder_id: 'Pick a folder in this box.' });
     if (!('covers' in data) || data.covers === b.container_id) return;
     const kids = (await Promise.all(ITEM_KINDS.map((k) => repo.list(k, b.container_id)))).flat();
     if (!kids.some((r) => r.id === data.covers)) throw wrong({ covers: 'Pick the box or something listed in it.' });
@@ -283,13 +285,15 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 
     // ---- Photo indexing. The inventory entry and its description are linked in one step.
     async indexPhoto(sourceId, under, input) {
-      const kind = kindOf(sourceId)[0], src = await need(kind === 'folder' ? 'folder' : 'sheet', sourceId), sheet = kind !== 'folder';
+      let kind = kindOf(sourceId)[0] || 'sheet';
+      if (kind !== 'folder' && (await repo.get('print', sourceId))) kind = 'print';
+      const src = await need(kind, sourceId), sheet = kind === 'sheet';
       if (src.status === 'Removed') throw new Refused('This entry was removed from the list.');
-      if (sheet && src.objectid) throw new Refused(`This contact sheet is already described as ${src.objectid}.`);
+      if (src.objectid) throw new Refused(`This ${KINDS[kind].label.toLowerCase()} is already described as ${src.objectid}.`);
       const parent = await repo.get('catalog', String(under));
       if (!parent || parent.collection_code !== src.collection_code) throw new Refused('Pick a series in the same collection first.');
       const data = { ...input, level: sheet ? 'File' : 'Item', record_type: sheet ? 'Contact sheet' : 'Photographic print', legacy_id: src.legacy_id || '', current_location: sourceId, digitization_status: 'Scanned' };
-      return core().createCatalog(parent.objectid, data, { source_id: sourceId, also: (id) => (sheet ? [update('sheet', src, { objectid: id })] : []) });
+      return core().createCatalog(parent.objectid, data, { source_id: sourceId, also: (id) => (kind !== 'folder' ? [update(kind, src, { objectid: id })] : []) });
     },
     // What to write in a record's log when a photo is added to it, or null when there is no such record.
     async photoOwner(id) {
@@ -339,6 +343,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', 'approved_by', 'approved_at'], sheet: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], survey: [] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', 'approved_by', 'approved_at'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], survey: [] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

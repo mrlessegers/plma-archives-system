@@ -6,7 +6,8 @@ import { STAGES, actionsFor, canInventory, isHazard, pathOf, stageNow } from './
 import { PUBLIC_PAGES, practice, recordsPlace, CSV_FILES } from './store.js';
 import { Form, Photos } from './forms.js';
 import { describePages } from './describe.js';
-import { FORM_TITLES, kindFor } from './lists.js';
+import { ITEM_KINDS } from './records.js';
+import { FORM_TITLES, itemFor, kindFor, nextSteps } from './lists.js';
 import { ask, plural, toast, today, when } from './ui.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
@@ -14,9 +15,9 @@ export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', 'ta
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
-  item: { kinds: ['av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as tapes, digital files, objects, books, and documents that need their own entry.' },
+  item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
-const LISTS = ['folder', 'sheet', 'av', 'object'], NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet'], tasks: ['report', 'volunteer', 'guide', 'site'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
+const LISTS = ITEM_KINDS, NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], tasks: ['report', 'volunteer', 'guide', 'site'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
 export const isReady = (s) => ['job', ...(NEEDS[s.screen] || [])].every((k) => s.recs?.[k]);
 const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form'];
 const PLACE = ['x', 'screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
@@ -179,7 +180,7 @@ export class LivePages extends Component {
     const lists = (id) => nav('folders', { x: id }), job = (b, stage, title) => () => this.newJob({ title, stage, scope: b.container_id, collection_code: b.collection_code });
     const inv = {
       rows: boxes.filter((b) => !IF || b.listing_method === IF).map((b) => {
-        const a = list.find((x) => x.accession_no === b.accession_no), can = a && canInventory(a), [b1, f1] = on(a?.status === 'Bulk inventoried'), [b2, f2] = on(true), [b3, f3] = on(listed('folder', b.container_id) || listed('sheet', b.container_id)), [b4, f4] = on(listed('av', b.container_id) || listed('object', b.container_id));
+        const a = list.find((x) => x.accession_no === b.accession_no), can = a && canInventory(a), [b1, f1] = on(a?.status === 'Bulk inventoried'), [b2, f2] = on(true), [b3, f3] = on(listed('folder', b.container_id) || listed('sheet', b.container_id)), [b4, f4] = on(listed('print', b.container_id) || listed('av', b.container_id) || listed('object', b.container_id));
         return { id: b.container_id, statusLabel: `Accession ${b.accession_no}`, coll: collectionName(b.collection_code), sub: b.sub_collection || 'No sub-collection yet', type: b.main_format, listing: b.listing_method, b1, f1, b2, f2, b3, f3, b4, f4,
           l1: can ? open(b.accession_no, 'bulk') : a && record(a), l2: can ? nav('boxform', { aid: b.accession_no, bid: b.container_id }) : a && record(a), l3: lists(b.container_id), l4: lists(b.container_id), job: job(b, '2. Inventory', `Inventory ${b.container_id}`) };
       }),
@@ -224,9 +225,9 @@ export class LivePages extends Component {
       const listBy = (b) => ({ id: b.container_id, fmt: b.main_format, listing: b.listing_method, where: `${b.site}, ${b.shelf_location}`, condition: [b.condition, b.hazards].filter(Boolean).join('. '), what: b.contents_summary, open: nav('boxform', { aid: no, bid: b.container_id }), go: lists(b.container_id), n: LISTS.reduce((n, k) => n + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0) });
       // Levels 3 and 4 show every box, the ones meant for that level first: a box can hold folders and single items together.
       const level = LEVELS[tab], levelBoxes = level && {
-        listLead: level.lead, listHead: level.head,
+        next: tab === 'item' && rec.boxes.length > 0 && nextSteps(nav), listLead: level.lead, listHead: level.head,
         listBoxes: rec.boxes.map((b) => {
-          const first = kindFor(b.main_format), n = level.kinds.reduce((sum, k) => sum + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0);
+          const first = tab === 'item' ? itemFor(b.main_format) : kindFor(b.main_format), n = level.kinds.reduce((sum, k) => sum + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0);
           return { ...listBy(b), found: n || 'None yet', top: b.listing_method === level.method || n > 0,
             add: [...level.kinds].sort((x, y) => (y === first) - (x === first)).map((k) => ({ label: FORM_TITLES[k][2], go: nav('entry', { x: `${k}-${b.container_id}` }) })) };
         }).sort((x, y) => y.top - x.top),

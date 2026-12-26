@@ -246,6 +246,31 @@ export const AV = [
     { name: 'notes', label: 'General archival remarks', type: 'area' },
   ] },
 ];
+// One entry for one photograph, for the ones that need their own. The rest stay counted in their folder.
+export const PRINT = [
+  { title: 'Photograph', note: 'Use this for a photograph that needs its own entry. Hold it by the edges, and do not write on it.', fields: [
+    { name: 'folder_id', label: 'Folder it is in', type: 'select', options: null, hint: 'Leave blank if it is loose in the box.' },
+    { name: 'photo_format', label: 'Format', type: 'select', options: ['Print, black and white', 'Print, color', 'Slide or transparency', 'Postcard', 'Other'] },
+    { name: 'legacy_id', label: 'Old identifier', type: 'text', hint: 'Number or code already on it.' },
+    { name: 'description', label: 'What it shows', type: 'area', required: true, hint: 'One or two lines. Never guess who someone is.' },
+    { name: 'label_text', label: 'Caption or writing on it', type: 'area', hint: 'Copy it exactly, front and back. Leave blank if there is none.' },
+  ] },
+  { title: 'Subject and date', fields: [
+    { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme' },
+    { name: 'sub_theme', label: 'Sub-Theme', type: 'heading', heads: 'sub_theme' },
+    { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, hint: 'From the Library of Congress.' },
+    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true },
+    WANTED,
+    { name: 'event_detail', label: 'Event', type: 'text' },
+    { name: 'date', label: 'Date', type: 'year', hint: DATE_HINT },
+    { name: 'photographer', label: 'Photographer', type: 'text', hint: 'Only if it is written on it or known for certain.' },
+  ] },
+  { title: 'Condition and remarks', fields: [
+    { name: 'condition', label: 'Condition', type: 'select', options: CONDITION },
+    { name: 'staff_flag', label: 'Flag for staff', type: 'select', options: FLAGS },
+    { name: 'notes', label: 'Archivist Notes', type: 'area' },
+  ] },
+];
 export const OBJECT = [
   { title: 'Object', fields: [
     { name: 'object_type', label: 'Type', type: 'select', options: ['Document', 'Book or periodical', 'Flag', 'Banner', 'Placard or sign', 'Clothing or shirt', 'Badge, pin or button', 'Tool or equipment', 'Plaque or trophy', 'Digital file', 'Other'], required: true },
@@ -451,7 +476,7 @@ export const INDEX = [
   { title: 'Rights and access', fields: pick('rightsstatement', 'access_level', 'restriction_reason') },
 ];
 
-export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, treat: TREAT, digi: DIGI, survey: SURVEY, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
+export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
   volunteer: VOLUNTEER, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 

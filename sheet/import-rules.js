@@ -2,9 +2,10 @@
 // An import only ever adds records. Which ones is written in the "Other log" tab, so that it can be undone.
 import { boxId, canInventory } from '../public/core.js';
 import { checkWith, finder } from '../public/heading-lists.js';
+import { NUMBERED } from '../public/records.js';
 import { forgive } from './import-fit.js';
 
-const KINDS = { box: 'box', folder: 'folder', sheet: 'contact sheet', av: 'tape or disc', object: 'item' }, NUMBERED = ['sheet', 'av', 'object'];
+const KINDS = { box: 'box', folder: 'folder', sheet: 'contact sheet', av: 'tape or disc', object: 'item', print: 'photograph' };
 const UUID = /^[0-9a-f-]{36}$/, MAX_ROWS = 200;
 const pad = (n, w) => String(n).padStart(w, '0');
 const many = (n, one) => `${n} ${n === 1 ? one : { box: 'boxes', 'tape or disc': 'tapes and discs' }[one] || one + 's'}`;

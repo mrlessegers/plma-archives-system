@@ -2,7 +2,7 @@
 // Records hold the words of a heading, so a changed heading is changed in every record too. Only admins get here.
 import { HEADINGS, finder, fitsUnder, headingFields, plain, readWanted, settle, waiting, words, writeWanted } from '../public/heading-lists.js';
 
-const HELD = ['folder', 'av', 'catalog'], MAX = 500, LONG = 200;
+const HELD = ['folder', 'print', 'av', 'catalog'], MAX = 500, LONG = 200;
 const LC = /^https?:\/\/id\.loc\.gov\/authorities\/(subjects|names)\/[a-z]+\d+$/;
 const SEEN = ['id', 'version', 'kind', 'heading', 'source', 'uri', 'use_for', 'broader', 'related', 'note', 'shown'];
 const tidy = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();

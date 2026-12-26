@@ -11,7 +11,7 @@ const HEAD = 2; // Row 1 is the question, row 2 the column's name. Records start
 // kind: [tab, key column]
 const TABS = {
   accession: ['Accessions', 'accession_no'], bulk: ['Bulk counts', 'accession_no'], box: ['Boxes', 'container_id'],
-  folder: ['Folders', 'id'], sheet: ['Contact sheets', 'id'], av: ['Tapes and discs', 'id'], object: ['Items', 'id'],
+  folder: ['Folders', 'id'], sheet: ['Contact sheets', 'id'], av: ['Tapes and discs', 'id'], object: ['Items', 'id'], print: ['Individual photographs', 'id'],
   survey: ['Box surveys', 'id'], plan: ['Processing plans', 'id'], treat: ['Preservation', 'id'], digi: ['Digitization', 'id'],
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
@@ -216,7 +216,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '3';
+const LAYOUT = '4';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
@@ -227,6 +227,14 @@ const MORE_COLUMNS = {
 const HEADING_TAB = [['id', 'Heading ID'], ['kind', 'Kind'], ['heading', 'Heading'], ['source', 'Source'], ['uri', 'Library of Congress address'], ['use_for', 'Other spellings'], ['broader', 'Theme above it'], ['related', 'Related headings'], ['note', 'Note'], ['shown', 'Show to researchers'],
   ['updated_by', 'Changed by'], ['updated_at', 'Changed at'], ['version', 'Version']];
 const FIRST_SUB_THEMES = ['Protest', 'Event documentation', 'Meeting or conference', 'Strike or picket', 'Portrait', 'Cultural activity']; // what the folder form offered before
+
+// The tab for photographs with their own entry, worded like the form.
+function printColumns() {
+  const asked = {}, own = { id: 'Photograph ID', parent: 'Box', collection_code: 'Collection', accession_no: 'Accession', status: 'Status', objectid: 'Description ID', wanted: 'Headings waiting for an admin', removed_why: 'Why it was removed', updated_by: 'Changed by', updated_at: 'Changed at', version: 'Version' };
+  Rules.fieldsOf('print').forEach((f) => { asked[f.name] = f.label; });
+  const names = ['id', 'parent', 'collection_code', 'accession_no', 'status'].concat(Object.keys(asked), ['objectid', 'removed_why', 'updated_by', 'updated_at', 'version']);
+  return names.map((n) => [n, own[n] || asked[n]]);
+}
 
 function upgrade() {
   if (setting('layout') === LAYOUT) return;
@@ -242,9 +250,10 @@ function upgrade() {
       if (t.tab.getMaxColumns() < at + missing.length) t.tab.insertColumnsAfter(t.tab.getMaxColumns(), at + missing.length - t.tab.getMaxColumns());
       label(t.tab, at + 1, missing);
     });
-    let tab = book.getSheetByName(title);
-    if (!tab) tab = book.insertSheet(title);
-    if (tab.getLastRow() < HEAD) { label(tab, 1, HEADING_TAB); tab.setFrozenRows(HEAD); }
+    [[title, HEADING_TAB], [TABS.print[0], printColumns()]].forEach(([name, columns]) => {
+      const tab = book.getSheetByName(name) || book.insertSheet(name);
+      if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
+    });
     opened = null;
     if (!open('heading').rows().length) Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: 'The first list', newId }).addHeadings({ kind: 'sub_theme', items: FIRST_SUB_THEMES.map((heading) => ({ heading })) });
     set('layout', LAYOUT);

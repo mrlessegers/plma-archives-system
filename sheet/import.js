@@ -11,7 +11,7 @@ import { BOX, IMPORTS, NOTES, SKIP, boxNumber, fitRow, guess, headRow, likeness,
 import { readFile } from './read-file.js';
 import { PAGE } from './staff.js';
 
-const PART = 100, SHOWN = 100, LISTS = ['folder', 'sheet', 'av', 'object'];
+const PART = 100, SHOWN = 100, LISTS = ['folder', 'sheet', 'print', 'av', 'object'];
 const things = (n, kind) => (kind === 'av' ? `${n} ${n === 1 ? 'tape or disc' : 'tapes and discs'}` : plural(n, IMPORTS[kind].one));
 const NEW = { file: '', sheets: null, tab: 0, headAt: 0, map: [], answers: {}, choices: {}, dayFirst: false, carry: false, oneBox: '', numbers: {}, picks: {}, show: 'all', saving: null, done: null, boxAnswers: null };
 
