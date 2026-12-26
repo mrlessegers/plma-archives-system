@@ -4,7 +4,7 @@ import { Photos } from './forms.js';
 import { recordCsv } from './store.js';
 import { shrink, toast } from './ui.js';
 
-export const TONES = { grey: ['#EEF1F6', '#33383D'], amber: ['#F3E3C3', '#4A3A12'], green: ['#DDEFE2', '#1D4A2A'], red: ['#F6DADA', '#5A1818'], blue: ['#DCEBF7', '#123A5C'], teal: ['#E6ECF6', '#102544'] };
+export const TONES = { grey: ['#ECEEF2', '#33383D'], amber: ['#F3E3C3', '#4A3A12'], green: ['#DDEFE2', '#1D4A2A'], red: ['#F6DADA', '#5A1818'], blue: ['#DCEBF7', '#123A5C'], teal: ['#E9EBEF', '#672D32'] };
 export const pill = (text, tone = 'grey') => h('span', { class: 'pill', style: { background: TONES[tone][0], color: TONES[tone][1] } }, text);
 // A page that this person cannot open marks its way in as `closed`, and the button or link is left out.
 export const button = (label, onClick, main, props) => !onClick?.closed && h('button', { type: 'button', class: main ? 'btn main' : 'btn', onClick, ...props }, label);

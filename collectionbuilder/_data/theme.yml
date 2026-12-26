@@ -96,7 +96,7 @@ bootswatch: # leave blank or comment out for plain bootstrap
 # THEME FONTS [optional!]
 base-font-size: 1rem
 text-color: "#1D2125"
-link-color: "#1F5F5B"
+link-color: "#8A3F45"
 base-font-family: '"Source Sans 3", system-ui, sans-serif'
 font-cdn: # add font stylesheet, e.g. <link href="https://fonts.googleapis.com/css?family=Roboto&display=swap" rel="stylesheet">
 
