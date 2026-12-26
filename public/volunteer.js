@@ -9,6 +9,7 @@ import { plural } from './ui.js';
 const FORMS = /^(folder|sheet|av|object|print|digi)-/;
 export function mayOpen({ screen, x = '', mStage = 2 }) {
   if (['open', 'mine', 'report', 'profile'].includes(screen)) return true;
+  if (screen === 'manual') return !x;
   if (screen === 'howto') return !/^(new$|edit-)/.test(x);
   if (screen === 'sites') return !x;
   if (screen === 'entry') return FORMS.test(x);

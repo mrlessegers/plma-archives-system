@@ -5,7 +5,7 @@ import { button, link } from './parts.js';
 
 const VOLUNTEER_VIEW = ['open', 'mine', 'report', 'profile'];
 // Guides and locations are read from both sides, so they open wherever someone is.
-const BOTH = ['howto', 'sites'];
+const BOTH = ['howto', 'sites', 'manual'];
 export const PROGRAM = ['tasks', 'reports', 'vols', ...VOLUNTEER_VIEW, ...BOTH];
 export const areaOf = (screen, now) => (BOTH.includes(screen) ? now || 'archive' : PROGRAM.includes(screen) ? 'volunteers' : 'archive');
 export const homeOf = (area, vol) => (area === 'volunteers' ? { screen: vol ? 'open' : 'tasks', x: '' } : { screen: vol ? 'invh' : 'home', x: '' });
@@ -28,6 +28,7 @@ export function programMenu(app, nav, close) {
   return [!st.vol && h('li', { class: 'side-title' }, view === 'vol' ? 'Volunteer view' : app.props.role === 'staff' ? 'Staff view' : 'Admin view'),
     MENU[view].map(([key, label]) => { const [n, what] = counts[key] || [0]; return h('li', { key }, h('div', { class: 'side-row top' + (key === now ? ' on' : '') }, h('button', { type: 'button', class: 'side-go', 'aria-current': key === now ? 'page' : undefined, onClick: () => { close(); nav(key, { x: '' })(); } },
       h('span', { class: 'side-name' }, key === 'howto' && app.props.role === 'staff' ? 'Browse How-tos' : label), n > 0 && h('span', { class: 'side-count', title: `${n} ${what}`, 'aria-label': `${n} ${what}` }, n)))); }),
+    h('li', { class: 'side-other' }, h('button', { type: 'button', class: 'side-go', 'aria-current': st.screen === 'manual' ? 'page' : undefined, onClick: () => { close(); nav('manual', { x: '' })(); } }, 'Manual')),
     !st.vol && (view === 'vol' ? other('‹ Back to the admin view', 'tasks') : other('See the volunteer view', 'open'))];
 }
 

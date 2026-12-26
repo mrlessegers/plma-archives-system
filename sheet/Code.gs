@@ -16,7 +16,7 @@ const TABS = {
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
   home: ['Home page', 'id'], collection: ['Collections', 'id'], flag: ['Flags', 'id'],
-  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], sent: ['From the website', 'id'], post: ['Bulletin', 'id'], program: ['Public programs', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
+  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], manual: ['Manual', 'id'], sent: ['From the website', 'id'], post: ['Bulletin', 'id'], program: ['Public programs', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
 };
 const LOGS = ['log', 'history', 'event']; // these are only added to, never changed
 const PARENTS = { accession: 'accession_no', bulk: 'accession_no', box: 'accession_no', catalog: 'accession_no', log: 'accession_no', history: 'objectid' }; // all others: 'parent'
@@ -84,7 +84,7 @@ function problem(x) {
 // ---- What the forms may ask for: how many answers each call takes, and who may make it.
 // `who` is 'staff' for everyone on the list, 'admin', or a test that says whether these answers need an admin.
 
-const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent', 'post', 'program'];
+const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent', 'post', 'program', 'manual'];
 const PRIVATE_KINDS = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
 const JOB_STEPS = ['claim', 'progress', 'handover', 'final', 'attach'];
 const reading = (kind) => PRIVATE_KINDS.includes(kind);
@@ -144,6 +144,7 @@ function runCall(call, me, core) {
   if (!Array.isArray(call) || typeof call[0] !== 'string') throw refuse('invalid', 'The request could not be read.');
   const name = call[0], args = call.slice(1).map((a) => (a === null ? undefined : a)), known = has(CALLS, name) ? CALLS[name] : has(OWN_CALLS, name) ? OWN_CALLS[name] : null;
   if (!known) throw refuse('invalid', 'The request could not be read.');
+  if (me.role !== 'admin') guardManual(name, args, me);
   if (me.role === 'volunteer') return asVolunteer(name, args, known, me, core);
   if (me.role !== 'admin' && (known.who === 'admin' || (typeof known.who === 'function' && known.who(...args)))) throw refuse('role', 'Only an admin can do this.');
   if (known.run) return known.run(me, core, ...args);
@@ -158,6 +159,7 @@ function runCall(call, me, core) {
     return core[name](...args.slice(0, known.count));
   });
   if (me.role === 'admin') return result;
+  if (name === 'listRecords' && args[0] === 'manual') return result.filter((r) => mayRead(me, r));
   return hideOutsiders(args[0] === 'volunteer' ? hidePersonal(name, result) : result);
 }
 
@@ -177,10 +179,24 @@ function hideOutsiders(value) {
   return out;
 }
 
+// ---- The manual. Each chapter says who may read it, and only admins change it. Its pictures follow the chapter.
+const CHAPTER = /^MC-\d+$/;
+const mayRead = (me, chapter) => me.role === 'admin' || (me.role === 'staff' ? ['Everyone', 'Staff and admins'] : ['Everyone']).includes(chapter && chapter.audience);
+function guardManual(name, args, me) {
+  const no = () => { throw refuse('role', 'This part of the manual is not open to you.'); };
+  if (['getRecord', 'exportRows'].includes(name) && args[0] === 'manual') no();
+  if (!['photos', 'addPhoto', 'photoData', 'removePhoto'].includes(name)) return;
+  locked(() => {
+    const parent = String((name === 'photoData' || name === 'removePhoto' ? (open('photo').find(String(args[0])) || {}).parent : args[0]) || '');
+    if (!CHAPTER.test(parent)) return;
+    if (name === 'addPhoto' || name === 'removePhoto' || !mayRead(me, open('manual').find(parent))) no();
+  });
+}
+
 // ---- A volunteer sign-in: job orders, their own reports, the inventory forms, digitization, and photo indexing up to review. What is not named here is refused.
 const LISTING = ['folder', 'sheet', 'print', 'av', 'object'];
 const SAVING = LISTING.concat('digi');
-const OPEN_KINDS = SAVING.concat('job', 'report', 'volunteer', 'guide', 'site', 'collection');
+const OPEN_KINDS = SAVING.concat('job', 'report', 'volunteer', 'guide', 'site', 'collection', 'manual');
 const FOR_VOLUNTEERS = {
   me: () => true, saveProfile: () => true, listPeople: () => true, listHeadings: () => true, listAccessions: () => true, getAccession: () => true, listBoxes: () => true, saveBulk: () => true, createBox: () => true, updateBox: () => true,
   photos: (me, parent) => mayPhoto(parent, me), addPhoto: (me, parent) => mayPhoto(parent, me) && !closed(parent) && !/-step-/.test(parent),
@@ -206,7 +222,7 @@ const catalogFor = (r, own) => (own ? Object.assign(only(r, PLACE_IN_CATALOG.con
 // Photos of boxes, listed items, digitization, reports, guides, and what they indexed themselves. Those of accessions, descriptions and everything else stay with staff.
 function mayPhoto(parent, me) {
   const id = text(parent);
-  return /^g\d+-step-\d+$/.test(id) || ['box', 'job', 'report'].concat(SAVING).some((kind) => !!open(kind).find(id)) || ownIndexed(me).has(id);
+  return /^g\d+-step-\d+$/.test(id) || CHAPTER.test(id) || ['box', 'job', 'report'].concat(SAVING).some((kind) => !!open(kind).find(id)) || ownIndexed(me).has(id);
 }
 function asVolunteer(name, args, known, me, core) {
   if (!has(FOR_VOLUNTEERS, name) || !locked(() => FOR_VOLUNTEERS[name](me, ...args))) throw refuse('role', 'This part is for staff.');
@@ -237,6 +253,7 @@ function volunteerSees(name, kind, result, me) {
   if (name === 'listCatalog') { const mine = ownIndexed(me); return result.map((r) => catalogFor(r, mine.has(r.objectid))); }
   if (name === 'getCatalog') return { rec: catalogFor(result.rec, true), log: result.log };
   if (name === 'getRecord') return { rec: forThem(result.rec), log: [] };
+  if (name === 'listRecords' && kind === 'manual') return result.filter((r) => mayRead(me, r));
   if (name === 'listRecords' && kind === 'volunteer') return result.map((v) => (v.id === me.volunteer ? Object.assign(only(v, ['id', 'version', 'name', 'standing', 'agreement', 'skills', 'days', 'phone', 'other_contact']), { you: 'Yes' }) : only(v, ['id', 'name'])));
   if (name === 'listRecords' && kind === 'report') { const mine = open('job').rows().filter((j) => j.holder === me.volunteer).map((j) => j.id); return result.filter((r) => r.volunteer === me.volunteer || mine.includes(r.parent)); }
   return name === 'listRecords' ? result.map(forThem) : result;
@@ -326,7 +343,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '19';
+const LAYOUT = '20';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
@@ -365,7 +382,7 @@ function upgrade() {
       try { book.getSheetByName('Boxes').getRange(1, 1, HEAD, 1).copyTo(tab.getRange(1, column, HEAD, count), { formatOnly: true }); } catch (x) { console.warn(x.message); }
     };
     const label = (tab, column, columns) => { looks(tab, column, columns.length); write(tab, 1, [columns.map((c) => c[1]), columns.map((c) => c[0])], column); };
-    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent', 'post', 'program'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
+    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['manual', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent', 'post', 'program'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
       const tab = book.getSheetByName(name) || book.insertSheet(name);
       if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
     });

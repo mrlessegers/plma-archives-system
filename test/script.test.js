@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '19'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '20'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -342,4 +342,16 @@ test('old forms and requests go to the waste bin, and leave it for good six mont
   age('sent', 'WEB-0002'); age('request', 'REF-2000-001'); nextDay();
   assert.deepEqual(Object.keys(states('sent')), ['WEB-0001', 'WEB-0003', 'WEB-0004', 'WEB-0005', 'WEB-0006', 'WEB-0007']);
   assert.deepEqual(Object.keys(states('request')), ['REF-2000-002']);
+});
+
+test('the manual: admins write it, and each chapter says who may read it', () => {
+  const { g, admin, staff } = ready(), add = (title, audience) => ok(admin('createRecord', 'manual', '', { title, position: '1', audience, body: '<p>Made-up <script>x()</script>text</p>' }));
+  const all = add('For all', 'Everyone'), some = add('For staff', 'Staff and admins'), few = add('For admins', 'Admins only');
+  const pic = ok(admin('addPhoto', few, 'Made-up', PIC)), ids = (r) => r.map((x) => x.id);
+  assert.deepEqual(ids(ok(staff('listRecords', 'manual'))), [all, some]); assert.doesNotMatch(JSON.stringify(ok(staff('listRecords', 'manual'))), /script/);
+  for (const c of [['getRecord', 'manual', few], ['exportRows', 'manual'], ['photos', few], ['photoData', pic.id], ['addPhoto', all, 'x', PIC], ['removePhoto', pic.id], ['createRecord', 'manual', '', {}], ['updateRecord', 'manual', all, {}, 1]]) assert.equal(staff(...c).error, 'role', c[0]);
+  ok(admin('createRecord', 'volunteer', '', { name: 'Vol Read', email: 'read@example.org', sign_in: 'Yes', agreement: 'Signed', standing: 'Active' }));
+  const { session } = g.post({ fn: 'signIn', idToken: token(g, 'e.e.e', 'read@example.org') }), vol = (...call) => g.post({ session, calls: [call] }).results[0];
+  assert.deepEqual(ids(ok(vol('listRecords', 'manual'))), [all]); ok(vol('photos', all));
+  for (const c of [['photos', some], ['photoData', pic.id], ['addPhoto', all, 'x', PIC], ['updateRecord', 'manual', all, {}, 1]]) assert.equal(vol(...c).error, 'role', c[0]);
 });

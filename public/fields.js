@@ -664,6 +664,14 @@ export const WEB_FORMS = {
     { name: 'relation', label: 'Your connection to it', type: 'text', hint: 'For example: I am in the photo, I am family, I am the photographer.' },
     { name: 'purpose', label: 'Why should it be taken down?', type: 'area', required: true }] }, agree] },
 };
+// The staff manual. Its text is kept in the Sheet, never on the website or in the repository.
+export const AUDIENCES = ['Everyone', 'Staff and admins', 'Admins only'];
+const MANUAL = [{ title: 'Chapter', fields: [
+  { name: 'title', label: 'Title', type: 'text', required: true },
+  { name: 'position', label: 'Order', type: 'int', required: true, hint: 'Chapters are shown from the lowest number up.' },
+  { name: 'audience', label: 'Who may read it', type: 'select', options: AUDIENCES, required: true, default: 'Admins only', hint: 'Everyone means admins, staff and volunteers who have signed in.' },
+  { name: 'body', label: 'Text', type: 'rich', required: true },
+] }];
 export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Short introduction to the archive', type: 'area', required: true }] }];
 
 // Photo indexing: the few questions a volunteer answers. The rest comes from the inventory.
@@ -703,7 +711,7 @@ const PROGRAM = [{ title: 'Event details', fields: [
 ] }];
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
   collection: COLLECTION, flag: FLAG, policy: POLICY, term: TERM, retrieval: RETRIEVAL, permission: PERMISSION, copy: COPY, takedown: TAKEDOWN, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, ...Object.fromEntries(Object.entries(WEB_FORMS).map(([k, w]) => ['web_' + k, w.form])),
-  post: POST, program: PROGRAM,
+  post: POST, program: PROGRAM, manual: MANUAL,
   sent: [{ title: 'What was sent', fields: Object.values(WEB_FORMS).flatMap((w) => w.form).flatMap((s) => s.fields).filter((f, i, all) => all.findIndex((x) => x.name === f.name) === i) }], index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 

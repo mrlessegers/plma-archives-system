@@ -37,6 +37,7 @@ const TREE = [
     page('flagged', 'View Flagged Items', 'flagged', { x: '' }, { admin: true, open: true, kids: FLAG_PAGES.map(([x, label]) => page('flag-' + x, label, 'flagged', { x }, { admin: true, flags: x })) }),
     page('print', 'Print Management', 'print', { x: '' }, admin),
     page('staff', 'Staff accounts', 'staff', {}, admin)] },
+  page('manual', 'Manual', 'manual', { x: '' }),
 ];
 
 // The entry of the tree that a page belongs to.

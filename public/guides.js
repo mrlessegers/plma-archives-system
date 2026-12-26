@@ -11,7 +11,7 @@ import { ask, plural, toast, today } from './ui.js';
 
 
 // The text of a guide, with its photos. Saved text names a photo only by ID, so the pictures are fetched after it shows.
-class GuideBody extends Component {
+export class GuideBody extends Component {
   box = createRef();
   componentDidMount() { this.show(); }
   componentWillUnmount() { this.gone = true; }
