@@ -15,7 +15,7 @@ const TABS = {
   survey: ['Box surveys', 'id'], plan: ['Processing plans', 'id'], treat: ['Preservation', 'id'], digi: ['Digitization', 'id'],
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
-  home: ['Home page', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
+  home: ['Home page', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
 };
 const LOGS = ['log', 'history', 'event']; // these are only added to, never changed
 const PARENTS = { accession: 'accession_no', bulk: 'accession_no', box: 'accession_no', catalog: 'accession_no', log: 'accession_no', history: 'objectid' }; // all others: 'parent'
@@ -96,14 +96,23 @@ const OWN_CALLS = {
   importRows: { who: 'admin', run: (me, core, p) => locked(() => imports(me).importRows(p || {})) },
   listImports: { who: 'admin', run: (me) => locked(() => imports(me).listImports()) },
   undoImport: { who: 'admin', run: (me, core, batch) => locked(() => imports(me).undoImport(text(batch))) },
+  listHeadings: { who: 'staff', run: (me) => locked(() => headings(me).listHeadings()) },
+  listHeadingUse: { who: 'admin', run: (me) => locked(() => headings(me).listHeadingUse()) },
+  addHeadings: { who: 'admin', run: (me, core, p) => locked(() => headings(me).addHeadings(p || {})) },
+  saveHeading: { who: 'admin', run: (me, core, id, p, version) => locked(() => headings(me).saveHeading(text(id), p || {}, version)) },
+  removeHeading: { who: 'admin', run: (me, core, id, into) => locked(() => headings(me).removeHeading(text(id), into)) },
+  settleWanted: { who: 'admin', run: (me, core, kind, word, id) => locked(() => headings(me).settleWanted(text(kind), text(word), id)) },
+  searchLc: { who: 'admin', run: searchLc }, matchLc: { who: 'admin', run: matchLc },
   listStaff: { who: 'admin', run: listStaff }, saveStaff: { who: 'admin', run: (me, core, p) => saveStaff(p) }, removeStaff: { who: 'admin', run: (me, core, email) => removeStaff(email) },
 };
 const imports = (me) => Rules.makeImports({ repo: repo(), remove: removeRows, who: me.name, newId });
+const headings = (me) => Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: me.name, newId });
 const EXPORTS = ['accession', 'bulk', 'box', 'log', 'catalog'];
 const text = (v) => { if (typeof v !== 'string' || !v || v.length > 300) throw refuse('invalid', 'The request could not be read.'); return v; };
 
 function runCalls(calls, me) {
   if (!Array.isArray(calls) || !calls.length || calls.length > MAX_CALLS) throw refuse('invalid', 'The request could not be read.');
+  upgrade();
   const core = Rules.makeCore(repo(), me.name);
   const all = () => calls.map((call) => { try { return { ok: true, result: runCall(call, me, core) }; } catch (x) { return problem(x); } });
   // A page asks for several lists at once. They are read together, so that each tab is opened once.
@@ -184,7 +193,87 @@ function repo() {
     photoCount: (id) => open('photo').rows().filter((p) => p.parent === id).length,
     boxNumbers: (code) => open('box').rows().filter((b) => b.collection_code === code).map((b) => Number(b.box_no)),
     commit: save,
+    headings: () => open('heading').rows(),
   };
+}
+
+// For headings that change in many records at once. Each column is written in one piece, and versions stay as they are.
+function rewriteRows(kind, change) {
+  const t = open(kind), changed = new Map();
+  for (let i = HEAD; i < t.last; i++) {
+    const r = t.at(i), data = r[t.key] ? change(r) : null;
+    if (data) Object.keys(data).forEach((n) => { if (!changed.has(n)) changed.set(n, new Map()); changed.get(n).set(i, String(data[n])); });
+  }
+  changed.forEach((cells, n) => {
+    const column = t.names.indexOf(n), lines = [...cells.keys()], from = lines[0], to = lines[lines.length - 1], values = [];
+    if (column < 0) throw refuse('invalid', 'The tab "' + t.title + '" has no column named ' + n + '.');
+    for (let i = from; i <= to; i++) values.push([cells.has(i) ? cells.get(i) : t.at(i)[n]]);
+    if (values.some(([v]) => v.length > MAX_CELL)) throw refuse('invalid', 'An answer in ' + n + ' would be too long for one cell.');
+    write(t.tab, from + 1, values, column + 1);
+  });
+  opened = null;
+}
+
+// ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
+
+const LAYOUT = '2';
+const MORE_COLUMNS = {
+  folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']], av: [['wanted', 'Headings waiting for an admin']],
+  catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']],
+};
+const HEADING_TAB = [['id', 'Heading ID'], ['kind', 'Kind'], ['heading', 'Heading'], ['source', 'Source'], ['uri', 'Library of Congress address'], ['use_for', 'Other spellings'], ['broader', 'Theme above it'], ['related', 'Related headings'], ['note', 'Note'], ['shown', 'Show to researchers'],
+  ['updated_by', 'Changed by'], ['updated_at', 'Changed at'], ['version', 'Version']];
+const FIRST_SUB_THEMES = ['Protest', 'Event documentation', 'Meeting or conference', 'Strike or picket', 'Portrait', 'Cultural activity']; // what the folder form offered before
+
+function upgrade() {
+  if (setting('layout') === LAYOUT) return;
+  locked(() => {
+    if (setting('layout') === LAYOUT) return;
+    const book = SpreadsheetApp.getActiveSpreadsheet(), title = TABS.heading[0], looks = (tab, column, count) => {
+      try { book.getSheetByName('Boxes').getRange(1, 1, HEAD, 1).copyTo(tab.getRange(1, column, HEAD, count), { formatOnly: true }); } catch (x) { console.warn(x.message); }
+    };
+    const label = (tab, column, columns) => { looks(tab, column, columns.length); write(tab, 1, [columns.map((c) => c[1]), columns.map((c) => c[0])], column); };
+    Object.keys(MORE_COLUMNS).forEach((kind) => {
+      const t = open(kind), missing = MORE_COLUMNS[kind].filter((c) => !t.names.includes(c[0])), at = t.names.length;
+      if (!missing.length) return;
+      if (t.tab.getMaxColumns() < at + missing.length) t.tab.insertColumnsAfter(t.tab.getMaxColumns(), at + missing.length - t.tab.getMaxColumns());
+      label(t.tab, at + 1, missing);
+    });
+    let tab = book.getSheetByName(title);
+    if (!tab) tab = book.insertSheet(title);
+    if (tab.getLastRow() < HEAD) { label(tab, 1, HEADING_TAB); tab.setFrozenRows(HEAD); }
+    opened = null;
+    if (!open('heading').rows().length) Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: 'The first list', newId }).addHeadings({ kind: 'sub_theme', items: FIRST_SUB_THEMES.map((heading) => ({ heading })) });
+    set('layout', LAYOUT);
+  });
+}
+
+// ---- The Library of Congress. Only the words that an admin types are sent there, and nothing about a record.
+
+const LC_FROM = { lcsh: 'subjects', people: 'names' };
+const lcAddress = (kind, words, way, count) => ({ url: 'https://id.loc.gov/authorities/' + LC_FROM[kind] + '/suggest2?q=' + encodeURIComponent(words) + '&searchtype=' + way + '&count=' + count, muteHttpExceptions: true });
+function askLc(kind, requests) {
+  let answers;
+  try { answers = UrlFetchApp.fetchAll(requests).map((res) => { if (res.getResponseCode() !== 200) throw new Error('code ' + res.getResponseCode()); return JSON.parse(res.getContentText()); }); }
+  catch (x) { console.warn(x.message); throw refuse('invalid', 'The Library of Congress did not answer. Try again in a moment.'); }
+  return answers.map((a) => Rules.fromLc(kind, a));
+}
+const lcKind = (kind) => { if (typeof kind !== 'string' || !has(LC_FROM, kind)) throw refuse('invalid', 'Only LC Subject Headings and names come from the Library of Congress.'); return kind; };
+
+function searchLc(me, core, kind, words) {
+  const q = text(words).trim(), found = askLc(lcKind(kind), [lcAddress(kind, q, 'leftanchored', 15), lcAddress(kind, q, 'keyword', 15)]), out = new Map();
+  found.forEach((list) => list.forEach((h) => { if (!out.has(h.uri)) out.set(h.uri, h); }));
+  return [...out.values()].slice(0, 25);
+}
+
+// For a pasted list: the LC heading that has exactly these words, or null.
+function matchLc(me, core, kind, list) {
+  if (!Array.isArray(list) || !list.length || list.length > 40) throw refuse('invalid', 'The request could not be read.');
+  const names = list.map((w) => text(w).trim()), is = Rules.plain;
+  return askLc(lcKind(kind), names.map((w) => lcAddress(kind, w, 'leftanchored', 10))).map((hits, i) => {
+    const q = is(names[i]);
+    return hits.find((h) => is(h.heading) === q) || hits.find((h) => is(h.found) === q || Rules.words(h.use_for).some((w) => is(w) === q)) || null;
+  });
 }
 
 // Only for undoing an import. Rows that follow each other are deleted together, from the bottom up.
@@ -322,15 +411,16 @@ function shownRecords() {
 }
 
 function publicRecords() {
-  const shown = shownRecords(), pictures = {};
+  const shown = shownRecords(), pictures = {}, list = setting('layout') === LAYOUT ? open('heading').rows() : [];
   const approved = [...shown.values()].map((p) => {
     const out = {};
     PUBLIC_COLUMNS.forEach((c) => { out[c] = String(p[c] === undefined || p[c] === null ? '' : p[c]); });
     if (!shown.has(out.sheet_id)) out.sheet_id = out.frame_no = '';
     return out;
   });
+  const headings = Rules.publicHeadings(list, approved, (id) => shown.get(id));
   open('photo').rows().sort((a, b) => (a.added_at < b.added_at ? -1 : 1)).forEach((p) => { if (shown.has(p.parent) && !has(pictures, p.parent)) pictures[p.parent] = p.id; });
-  return { approved, pictures };
+  return { approved, headings, pictures };
 }
 
 function publicPicture(id) {
@@ -427,12 +517,13 @@ function sessionUser(session) {
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Processing overview', 'openProcessing').addItem('Descriptions', 'openDescriptions')
-    .addSeparator().addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
+    .addSeparator().addItem('Subject headings', 'openHeadings').addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
 }
 function openArchive() { showForms('home'); }
 function openAccession() { showForms('flow'); }
 function openProcessing() { showForms('proc'); }
 function openDescriptions() { showForms('desc'); }
+function openHeadings() { showForms('headings'); }
 function openImport() { showForms('import'); }
 function openStaff() { showForms('staff'); }
 
@@ -489,6 +580,7 @@ function setupProblems() {
 }
 
 function checkSetup() {
+  try { PropertiesService.getScriptProperties().deleteProperty('layout'); upgrade(); } catch (x) { console.warn(x.message); }
   const wrong = setupProblems();
   SpreadsheetApp.getUi().alert(wrong.length ? 'Something needs fixing. Please send this list to Claude. It has no records in it:\n\n' + wrong.join('\n') : 'Everything works. The script can use the sheet and its photo folder.');
 }
@@ -503,6 +595,7 @@ function onEdit(e) {
   const first = Math.max(e.range.getRow(), HEAD + 1), last = e.range.getRow() + e.range.getNumRows() - 1;
   if (e.range.getRow() <= HEAD) tell('The first two rows name the columns. Press Ctrl+Z to undo a change there, or the forms will stop working.');
   if (last < first) return;
+  if (kind === 'heading') { tell('Change headings under PLMA > Subject headings, so that the records follow. Press Ctrl+Z to undo this change.'); return; }
   if (LOGS.includes(kind) || kind === 'photo') { tell('This tab is filled in by the forms. Press Ctrl+Z to undo the change.'); return; }
   if (last - first >= 200) { tell('That is too many rows to log at once. Press Ctrl+Z, then change up to 200 rows at a time.'); return; }
   let name = '';
@@ -522,6 +615,12 @@ function onEdit(e) {
         if (kind === 'catalog') ops.push({ op: 'insert', kind: 'history', id: newId(), data: { objectid: id, at, action: 'Edited in the Sheet', notes, by } });
         else if (r.accession_no) ops.push({ op: 'insert', kind: 'log', id: newId(), data: { accession_no: r.accession_no, at, action: 'Edited in the Sheet', notes: (id === r.accession_no ? '' : id + '. ') + notes, by } });
         else ops.push({ op: 'insert', kind: 'event', id: newId(), data: { parent: kind + ':' + id, at, action: 'Edited in the Sheet', notes, by } });
+      }
+      const asks = ['folder', 'av', 'catalog'].includes(kind) ? Rules.headingFields(kind).filter((f) => touched.includes(f.name)) : [];
+      if (asks.length && setting('layout') === LAYOUT) {
+        const find = Rules.finder(open('heading').rows()), off = [];
+        for (let line = first; line <= last; line++) { const r = t.at(line - 1); if (r) asks.forEach((f) => Rules.words(r[f.name]).forEach((w) => { if (!find(f.heads, w)) off.push(w); })); }
+        if (off.length) tell('Not on the list of subject headings: ' + off.slice(0, 5).join('; ') + '. Researchers will not see it.');
       }
       if (ops.length) save(ops);
     });

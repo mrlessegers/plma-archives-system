@@ -1,6 +1,8 @@
 // The saving forms, drawn from public/fields.js and placed inside the pages.
 import { h, Component, createRef } from './preact.js';
-import { FORMS, fieldsOf, check } from './fields.js';
+import { FORMS, fieldsOf } from './fields.js';
+import { checkWith, headingFields, waiting, words, writeWanted } from './heading-lists.js';
+import { HeadingPicker } from './heading-picker.js';
 import { ask, plural, shrink, toast } from './ui.js';
 
 export class Photos extends Component {
@@ -31,18 +33,29 @@ const figure = (p, remove) => h('figure', { key: p.id || p.url }, p.url ? h('img
   h('figcaption', { title: p.name }, p.name), remove && h('button', { type: 'button', class: 'lnk', onClick: remove }, 'Remove'));
 
 // props: kind, values, rec (when editing), parent (what saved photos hang on), save(values, again) → id, saved(id, values, again), again, cancel, touched
+// The lists last seen, so that the next form does not have to wait for them.
+let lists = null;
+
 export class Form extends Component {
   form = createRef();
   dirty = !!this.props.draft;
   state = { errors: {}, message: '', busy: false, files: this.props.files || [] };
   start = Object.fromEntries(fieldsOf(this.props.kind).map((f) => [f.name, this.props.draft?.[f.name] ?? this.props.values[f.name] ?? (this.props.rec ? '' : f.default) ?? '']));
 
-  componentDidMount() { this.props.mounted(this); }
-  componentWillUnmount() { this.props.mounted(null, this); }
+  // A store without lists of headings gets plain text questions instead.
+  usesLists = !!this.props.store.listHeadings && headingFields(this.props.kind).length > 0;
+  heads = Object.fromEntries(headingFields(this.props.kind).map((f) => [f.name, { value: words(this.start[f.name]), asked: waiting(this.start, f.name), text: '' }]));
+
+  componentDidMount() { this.props.mounted(this); if (this.usesLists) this.openLists(); }
+  componentWillUnmount() { this.gone = true; this.props.mounted(null, this); }
+  async openLists() {
+    try { lists = await this.props.store.listHeadings(); } catch (e) { if (!this.gone) toast(e.message); return; }
+    if (!this.gone) this.forceUpdate();
+  }
 
   read() {
     const el = this.form.current, out = {};
-    for (const f of fieldsOf(this.props.kind)) out[f.name] = f.type === 'checks' ? [...el.querySelectorAll(`[name="${f.name}"]:checked`)].map((c) => c.value).join('; ') : el.elements[f.name].value;
+    for (const f of fieldsOf(this.props.kind)) out[f.name] = f.type === 'wanted' ? (this.usesLists ? writeWanted(Object.entries(this.heads).flatMap(([n, x]) => x.asked.map((w) => [n, w]))) : this.start[f.name]) : f.type === 'heading' && this.usesLists ? this.heads[f.name].value.join('; ') : f.type === 'checks' ? [...el.querySelectorAll(`[name="${f.name}"]:checked`)].map((c) => c.value).join('; ') : el.elements[f.name].value;
     return out;
   }
   touch = (e) => {
@@ -53,13 +66,14 @@ export class Form extends Component {
   fail(errors, message) {
     const n = Object.keys(errors).length, first = fieldsOf(this.props.kind).find((f) => errors[f.name]);
     this.setState({ busy: false, errors, message: n ? `${plural(n, 'answer')} ${n === 1 ? 'needs' : 'need'} fixing before this can be saved.` : message }, () => {
-      if (first) this.form.current?.querySelector(`[name="${first.name}"]`)?.focus();
+      if (first) this.form.current?.querySelector(`[name="${first.name}"], #f-${first.name}`)?.focus();
     });
   }
   submit = async (e) => {
     e.preventDefault();
     if (this.state.busy) return;
-    const again = e.submitter?.value === 'again', values = this.read(), { errors } = check(this.props.kind, values);
+    const again = e.submitter?.value === 'again', values = this.read(), { errors } = checkWith(this.usesLists ? lists : null, this.props.kind, values, this.props.rec);
+    if (this.usesLists) for (const [n, x] of Object.entries(this.heads)) if (x.text.trim()) errors[n] = `Pick "${x.text.trim()}" from the list, or choose to ask an admin to add it.`;
     if (Object.keys(errors).length) return this.fail(errors);
     this.setState({ busy: true, errors: {}, message: '' });
     let id;
@@ -77,11 +91,22 @@ export class Form extends Component {
     }
   };
 
+  pickHeading(f, label, extra, id, err) {
+    const now = this.heads[f.name], themes = this.heads.theme && f.name !== 'theme' ? this.heads.theme.value : [], all = lists || [];
+    // LC headings that an admin matched with the chosen theme come first.
+    const first = f.heads === 'lcsh' ? all.filter((x) => themes.some((t) => words(x.related).includes(t) || all.some((y) => y.heading === t && words(y.related).includes(x.heading)))).map((x) => x.heading) : [];
+    return h('div', { class: 'fld' + (f.many ? ' wide' : '') }, h('label', { for: id }, label),
+      lists ? h(HeadingPicker, { id, options: all.filter((x) => x.kind === f.heads), value: now.value, asked: now.asked, many: f.many, themes: f.name === 'sub_theme' ? themes : [], first, canAsk: true, invalid: !!err, describe: id + '-h',
+        onChange: (next) => { this.heads[f.name] = next; this.dirty = true; this.props.touched(this); this.forceUpdate(); } }) : h('input', { id, disabled: true, placeholder: 'Opening the list…' }), extra);
+  }
+
   field(f) {
+    if (f.type === 'wanted') return null;
     const err = this.state.errors[f.name], v = this.start[f.name], id = 'f-' + f.name;
     const about = { 'aria-describedby': `${id}-h`, 'aria-invalid': err ? 'true' : undefined };
     const label = [f.label, f.required && h('span', { class: 'req' }, ' (required)')];
     const extra = h('span', { id: id + '-h', class: 'hint' }, f.hint, err && h('span', { class: 'err' }, err));
+    if (f.type === 'heading' && this.usesLists) return this.pickHeading(f, label, extra, id, err);
     if (f.type === 'checks') {
       const on = v.split('; ');
       return h('div', { class: 'fld wide', role: 'group', 'aria-labelledby': id + '-l', ...about }, h('span', { id: id + '-l' }, label),

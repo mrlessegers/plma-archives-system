@@ -5,13 +5,13 @@ const here = new URL('../sheet/', import.meta.url);
 const asGoogle = (v) => (v[0] === "'" ? v.slice(1) : v[0] === '+' ? '=' + v : v);
 export function fakeGoogle() {
   const layout = JSON.parse(fs.readFileSync(new URL('layout.json', here))), tabs = new Map(), props = new Map(), files = new Map(), alerts = [], answers = [], menus = {}, mine = new Map(), toasts = [];
-  const g = { tabs, props, files, alerts, answers, menus, mine, toasts, user: 'owner@example.org', tokens: {}, reads: 0, lockFree: true, writes: 0, clock: () => Date.now(), failWrite: false };
+  const g = { tabs, props, files, alerts, answers, menus, mine, toasts, user: 'owner@example.org', tokens: {}, reads: 0, lockFree: true, writes: 0, clock: () => Date.now(), failWrite: false, asked: [], lc: () => null };
   const tab = (title, grid, max = 1000) => {
     const t = { title, grid, max, formulas: new Map(),
       getName: () => t.title, getLastRow: () => { let n = grid.length; while (n && grid[n - 1].every((v) => !v)) n--; return n; },
-      getLastColumn: () => Math.max(...grid.map((r) => r.length), 1), getMaxRows: () => t.max, insertRowsAfter: (_, n) => { t.max += n; }, deleteRows: (n, k) => { grid.splice(n - 1, k); t.max -= k; }, deleteRow: (n) => { grid.splice(n - 1, 1); t.max--; },
+      getLastColumn: () => Math.max(...grid.map((r) => r.length), 1), getMaxRows: () => t.max, getMaxColumns: () => 26, insertColumnsAfter() {}, setFrozenRows() {}, insertRowsAfter: (_, n) => { t.max += n; }, deleteRows: (n, k) => { grid.splice(n - 1, k); t.max -= k; }, deleteRow: (n) => { grid.splice(n - 1, 1); t.max--; },
       getRange: (r, c, h, w) => { if (r + h - 1 > t.max) throw new Error('outside the grid'); const cells = (f) => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, k) => f(r - 1 + i, c - 1 + k)));
-        const range = { getSheet: () => t, getRow: () => r, getColumn: () => c, getNumRows: () => h, getNumColumns: () => w, getDisplayValues: () => { g.reads++; return cells((i, k) => grid[i]?.[k] ?? ''); }, getFormulas: () => cells(() => ''), setNumberFormat: () => range,
+        const range = { getSheet: () => t, getRow: () => r, getColumn: () => c, getNumRows: () => h, getNumColumns: () => w, getDisplayValues: () => { g.reads++; return cells((i, k) => grid[i]?.[k] ?? ''); }, getFormulas: () => cells(() => ''), setNumberFormat: () => range, copyTo() {},
           setRichTextValues: (v) => { if (g.failWrite) throw new Error('secret detail'); if (v.length !== h || v.some((x) => x.length !== w)) throw new Error('shape'); g.writes++; v.forEach((x, i) => { while (grid.length < r + i) grid.push([]); x.forEach((y, k) => { const line = grid[r - 1 + i]; while (line.length < c + k) line.push(''); line[c - 1 + k] = asGoogle(y.text); }); }); return range; } };
         return range; } };
     tabs.set(title, t); return t;
@@ -33,7 +33,7 @@ export function fakeGoogle() {
       formatDate: (d) => new Date(d.getTime() + 288e5).toISOString().slice(0, 10) },
     Drive: { Files: { create: (m, b) => { const id = 'f' + (files.size + 1); files.set(id, { ...m, id, bytes: b?.bytes, trashed: false }); return { id }; }, get: (id) => { if (!files.has(id)) throw new Error('gone'); return files.get(id); }, update: (m, id) => Object.assign(files.get(id), m) } },
     ScriptApp: { getOAuthToken: () => 'token' },
-    UrlFetchApp: { fetch: (u) => { if (u.startsWith('https://oauth2.')) { const t = g.tokens[u.split('id_token=')[1]]; return { getResponseCode: () => (t ? 200 : 400), getContentText: () => JSON.stringify(t || { error: 'invalid_token' }) }; }
+    UrlFetchApp: { fetchAll: (all) => all.map((r) => { g.asked.push(r.url); const a = g.lc(new URL(r.url)); return { getResponseCode: () => (a ? 200 : 503), getContentText: () => JSON.stringify(a) }; }), fetch: (u) => { if (u.startsWith('https://oauth2.')) { const t = g.tokens[u.split('id_token=')[1]]; return { getResponseCode: () => (t ? 200 : 400), getContentText: () => JSON.stringify(t || { error: 'invalid_token' }) }; }
       const f = files.get(u.match(/files\/([^?]+)/)[1]); return { getResponseCode: () => (f && !f.trashed ? 200 : 404), getContent: () => [...f.bytes] }; } },
     HtmlService: { createHtmlOutputFromFile: (f) => { const o = { html: '[' + f + ']', append: (x) => { o.html += x; return o; }, setWidth: () => o, setHeight: () => o }; return o; } },
   });

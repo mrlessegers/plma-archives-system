@@ -19,7 +19,7 @@ export function ask({ title, label, ok, required }) {
 }
 
 // Asked before anything is approved for people outside the archive.
-export const mayGoPublic = (rec) => rec.access_level !== 'Public' || ask({ title: `Approve "${rec.title}" for the public pages? Anyone will be able to see it.`, ok: 'Approve for the public' });
+export const mayGoPublic = (rec) => rec.access_level !== 'Public' || ask({ title: `Approve "${rec.title}" for the public pages? Anyone will be able to see it${rec.people ? ', with the names under People and organizations' : ''}.`, ok: 'Approve for the public' });
 
 // Redrawing the picture makes it small and drops hidden details such as the GPS location.
 export async function shrink(file) {

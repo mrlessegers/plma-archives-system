@@ -12,8 +12,9 @@ export const onSignOut = (f) => { leave = f; };
 
 const NAMES = ['listAccessions', 'getAccession', 'createAccession', 'updateAccession', 'act', 'setStage', 'listBoxes', 'moveBox', 'saveBulk', 'createBox', 'updateBox',
   'listCatalog', 'getCatalog', 'createCatalog', 'updateCatalog', 'actCatalog', 'listRecords', 'getRecord', 'createRecord', 'updateRecord', 'actRecord',
-  'getPlan', 'savePlan', 'actPlan', 'describeSeries', 'saveSurvey', 'indexPhoto', 'photos', 'listStaff', 'saveStaff', 'removeStaff', 'importRows', 'listImports', 'undoImport'];
-const READS = /^(list|get|photos$|photoData$|exportRows$)/;
+  'getPlan', 'savePlan', 'actPlan', 'describeSeries', 'saveSurvey', 'indexPhoto', 'photos', 'listStaff', 'saveStaff', 'removeStaff', 'importRows', 'listImports', 'undoImport',
+  'listHeadings', 'listHeadingUse', 'addHeadings', 'saveHeading', 'removeHeading', 'settleWanted', 'searchLc', 'matchLc'];
+const READS = /^(list|searchLc$|matchLc$|get|photos$|photoData$|exportRows$)/;
 
 // `call(calls)` sends [[name, ...answers], ...] and gives one result for each. It throws an Error with a plain
 // message when nothing came back, and with code 'signin' when the person has to sign in again.

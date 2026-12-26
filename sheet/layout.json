@@ -123,7 +123,9 @@
 "removed_why",
 "updated_by",
 "updated_at",
-"version"
+"version",
+"lcsh",
+"wanted"
 ]
 },
 {
@@ -180,7 +182,8 @@
 "removed_why",
 "updated_by",
 "updated_at",
-"version"
+"version",
+"wanted"
 ]
 },
 {
@@ -356,7 +359,11 @@
 "published",
 "updated_by",
 "updated_at",
-"version"
+"version",
+"theme",
+"sub_theme",
+"lcsh",
+"wanted"
 ]
 },
 {
@@ -590,6 +597,26 @@
 "action",
 "notes",
 "by",
+"version"
+]
+},
+{
+"tab": "Subject headings",
+"kind": "heading",
+"key": "id",
+"columns": [
+"id",
+"kind",
+"heading",
+"source",
+"uri",
+"use_for",
+"broader",
+"related",
+"note",
+"shown",
+"updated_by",
+"updated_at",
 "version"
 ]
 }

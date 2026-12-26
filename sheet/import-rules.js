@@ -1,7 +1,7 @@
 // Saves the rows of an old inventory, and undoes a whole import. Runs in the Sheet's script, beside the rules in public/core.js.
 // An import only ever adds records. Which ones is written in the "Other log" tab, so that it can be undone.
 import { boxId, canInventory } from '../public/core.js';
-import { check } from '../public/fields.js';
+import { checkWith, finder } from '../public/heading-lists.js';
 
 const KINDS = { box: 'box', folder: 'folder', sheet: 'contact sheet', av: 'tape or disc', object: 'item' }, NUMBERED = ['sheet', 'av', 'object'];
 const UUID = /^[0-9a-f-]{36}$/, MAX_ROWS = 200;
@@ -29,12 +29,12 @@ export function makeImports({ repo, remove, who, newId, now = () => new Date() }
       if (before.some((e) => e.action === 'Import undone')) refuse('This import was undone. Start a new one.');
       const same = before.find((e) => e.id === part);
       if (same) return { ids: same.info.ids };
-      const acc = openAccession(String(accession)), boxes = new Map(repo.list('box').map((b) => [b.container_id, b])), last = {}, ops = [], ids = [], perAccession = {};
+      const acc = openAccession(String(accession)), boxes = new Map(repo.list('box').map((b) => [b.container_id, b])), last = {}, ops = [], ids = [], perAccession = {}, find = finder(repo.headings());
       file = String(file || 'a file').slice(0, 200);
       rows.forEach((row, i) => {
         const no = Number(row?.box), box = boxId(acc.collection_code, no), stop = (why) => refuse(`Row ${i + 1} of this part: ${why} Nothing in this part was saved.`);
         if (!Number.isInteger(no) || no < 1 || no > 999) stop('the box number is not between 1 and 999.');
-        const extra = kind === 'box' ? { box_no: String(no), access_limit: 'Staff only' } : {}, { data, errors } = check(kind, { ...row.data, ...extra }), wrong = Object.values(errors)[0];
+        const extra = kind === 'box' ? { box_no: String(no), access_limit: 'Staff only' } : {}, { data, errors } = checkWith(find, kind, { ...row.data, ...extra }), wrong = Object.values(errors)[0];
         if (wrong) stop(`${Object.keys(errors)[0]}: ${wrong}`);
         let id, to = acc.accession_no;
         if (kind === 'box') {

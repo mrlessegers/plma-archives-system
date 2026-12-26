@@ -2,6 +2,8 @@
 // The file is read here, in the browser. Only the rows that someone chooses to save go to the Google Sheet.
 import { h, Component } from '../public/preact.js';
 import { boxId, canInventory } from '../public/core.js';
+import { finder, words } from '../public/heading-lists.js';
+import { HeadingPicker } from '../public/heading-picker.js';
 import { collectionName } from '../public/fields.js';
 import { button, head, note, panel, pill, table } from '../public/parts.js';
 import { ask, plural, toast, today, when } from '../public/ui.js';
@@ -23,8 +25,8 @@ export class ImportPage extends Component {
   async load() {
     const { store } = this.props;
     try {
-      const [accessions, boxes, sites, imports, ...lists] = await Promise.all([store.listAccessions(), store.listBoxes(), store.listRecords('site'), store.listImports(), ...LISTS.map((k) => store.listRecords(k))]);
-      this.setState({ accessions, boxes, sites, imports, lists: Object.fromEntries(LISTS.map((k, i) => [k, lists[i]])), problem: '' });
+      const [accessions, boxes, sites, imports, headings, ...lists] = await Promise.all([store.listAccessions(), store.listBoxes(), store.listRecords('site'), store.listImports(), store.listHeadings(), ...LISTS.map((k) => store.listRecords(k))]);
+      this.setState({ accessions, boxes, sites, imports, headings, find: finder(headings), lists: Object.fromEntries(LISTS.map((k, i) => [k, lists[i]])), problem: '' });
     } catch (e) { this.setState({ problem: e.message }); }
   }
 
@@ -41,7 +43,7 @@ export class ImportPage extends Component {
   // Everything the page shows is worked out again from the file and the choices.
   work() {
     const s = this.state, all = s.sheets[s.tab].rows, heads = this.heads(all, s.headAt), acc = s.accessions.find((a) => a.accession_no === s.accession);
-    const plan = { kind: s.kind, heads, map: s.map, answers: s.answers, choices: s.choices, dayFirst: s.dayFirst };
+    const plan = { kind: s.kind, heads, map: s.map, answers: s.answers, choices: s.choices, dayFirst: s.dayFirst, find: s.find };
     const boxAt = s.map.indexOf(BOX), rows = [];
     let above = '';
     all.slice(s.headAt + 1).forEach((cells, i) => {
@@ -102,11 +104,13 @@ export class ImportPage extends Component {
 
   // ---- The page
   input(f, value, set) {
+    if (f.type === 'heading') return h(HeadingPicker, { id: 'imp-' + ++this.pickers, label: f.label, options: this.state.headings.filter((x) => x.kind === f.heads), value: words(value), many: f.many, onChange: (x) => set(x.value.join('; ')) });
     const options = f.name === 'site' ? this.state.sites.map((x) => x.name) : f.options, on = (e) => set(e.currentTarget.value);
     return options && f.type !== 'checks' ? h('select', { 'aria-label': f.label, value, onChange: on }, h('option', { value: '' }, 'Choose'), options.map((o) => (Array.isArray(o) ? o : [o, o])).map(([v, l]) => h('option', { value: v, selected: v === value }, l)))
       : h('input', { 'aria-label': f.label, type: f.type === 'date' ? 'date' : 'text', value, maxLength: 4000, onInput: on });
   }
   render({ user }, s) {
+    this.pickers = 0;
     const top = head({ title: 'Import an old inventory', lead: 'Add the rows of a .csv or .xlsx file to the archive. The file is read in your browser and is not sent anywhere. Only the rows you save go to the Google Sheet. Existing records are never changed.' });
     const page = (...kids) => h('main', { class: 'mainp stack', style: { ...PAGE, maxWidth: '1100px' } }, top, kids);
     if (user.role !== 'admin') return page(note('Only admins can open this page.'));
@@ -139,10 +143,10 @@ export class ImportPage extends Component {
       w.boxAt < 0 && s.kind !== 'box' && h('label', { class: 'fld' }, 'No column says which box. Box number for every row', h('input', { type: 'text', value: s.oneBox, onInput: (e) => this.setState({ oneBox: e.currentTarget.value }) })))),
     panel('3. What the file does not say', h('fieldset', { class: 'stack', disabled: busy, style: { border: 0, padding: 0, margin: 0 } },
       note('These answers are required. What you give here is used for every row where the file has none.'),
-      h('div', { class: 'kv' }, left.map((f) => h('label', { class: 'fld', key: f.name }, f.label, this.input(f, s.answers[f.name] || '', (v) => this.setIn('answers', f.name, v))))),
+      h('div', { class: 'kv' }, left.map((f) => h(f.type === 'heading' ? 'div' : 'label', { class: 'fld', key: f.name }, f.label, this.input(f, s.answers[f.name] || '', (v) => this.setIn('answers', f.name, v))))),
       w.names.size > 0 && h('details', { open: [...w.names.keys()].some((n) => !(s.numbers[n] ?? boxNumber(n))) }, h('summary', null, `Box names in the file (${w.names.size})`),
         table(['In the file', 'Rows', 'Box number here'], [...w.names].map(([n, times]) => [n, times, h('div', { class: 'fld' }, h('input', { type: 'text', inputMode: 'numeric', 'aria-label': `Number for ${n}`, value: s.numbers[n] ?? boxNumber(n), onInput: (e) => this.setIn('numbers', n, e.currentTarget.value.trim()) }))]), 400)),
-      w.words.length > 0 && h('div', { class: 'stack tight' }, h('strong', null, 'Words that are not on the form\u2019s list'), note('Pick what each one means. Without a choice, the word is kept in the notes.'),
+      w.words.length > 0 && h('div', { class: 'stack tight' }, h('strong', null, 'Words that are not on the lists'), note('Pick what each one means. Without a choice, a theme or name waits for an admin under PLMA > Subject headings, and any other word is kept in the notes.'),
         table(['Question', 'In the file', 'Rows', 'Means'], w.words.slice(0, 60).map((x) => [x.field.label, x.word, x.times, h('div', { class: 'fld' }, this.input(x.field, s.choices[x.key] || '', (v) => this.setIn('choices', x.key, v)))]), 500))))];
   }
 
@@ -160,7 +164,7 @@ export class ImportPage extends Component {
       note('Rows with a problem are not saved. Rows that are probably here already are saved only if you tick them.'),
       list.length ? table(['Save', 'Row', 'Check', s.kind === 'box' ? 'Box number' : 'Box', ...cols.map((f) => f.label)], list.slice(0, SHOWN).map((r) => [
         h('input', { type: 'checkbox', 'aria-label': `Save row ${r.line}`, checked: r.on, disabled: busy || r.problems.length > 0, onChange: (e) => this.setIn('picks', r.line, e.currentTarget.checked) }), r.line,
-        r.problems.length ? h('div', null, pill('Problem', 'red'), ' ', r.problems.join('. ')) : r.twin ? h('div', null, pill('Probably here', 'amber'), ' ', r.twin) : r.moved.length ? h('div', null, pill('Ready', 'green'), ` In the notes: ${r.moved.join(', ')}`) : pill('Ready', 'green'),
+        r.problems.length ? h('div', null, pill('Problem', 'red'), ' ', r.problems.join('. ')) : r.twin ? h('div', null, pill('Probably here', 'amber'), ' ', r.twin) : r.moved.length || r.asked.length ? h('div', null, pill('Ready', 'green'), r.moved.length > 0 && ` In the notes: ${r.moved.join(', ')}.`, r.asked.length > 0 && [' ', pill('Not on the list', 'amber'), ' ' + r.asked.join('; ')]) : pill('Ready', 'green'),
         r.no || r.box, ...cols.map((f) => (r.data[f.name] || '').slice(0, 120))]), 700 + cols.length * 130) : note('No rows here.'),
       list.length > SHOWN && note(`The first ${SHOWN} of ${list.length} rows are shown.`),
       h('div', { class: 'save-bar' }, button(`Save ${things(on.length, s.kind)}`, () => this.saveRows(w), true, { disabled: busy || !on.length }), s.saving && note(s.saving.text), s.saving?.retry && button('Try again', s.saving.retry))))];

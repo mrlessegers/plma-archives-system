@@ -114,6 +114,8 @@ export const RIGHTS = [
   ['http://rightsstatements.org/vocab/InC/1.0/', 'In copyright'],
   ['http://rightsstatements.org/vocab/NKC/1.0/', 'No known copyright'],
 ];
+// Filled in by the headings above it: what is missing from a list and waits for an admin. See heading-lists.js.
+const WANTED = { name: 'wanted', label: 'Headings waiting for an admin', type: 'wanted' };
 export const CATALOG = [
   { title: 'Identity statement', std: 'ISAD(G) 3.1', fields: [
     { name: 'level', label: 'Level of description', type: 'select', options: [['Fonds', 'Collection (fonds)'], 'Series', 'Sub-series', 'File', ['Item', 'Item (rare)']], required: true, fixed: true },
@@ -134,8 +136,12 @@ export const CATALOG = [
     { name: 'abstract', label: 'Abstract (collection level)', type: 'area', hint: '3 to 5 sentences.' },
     { name: 'description', label: 'Scope and content', type: 'area', hint: 'General first, then specific: what is here, its context, and what is missing.' },
     { name: 'arrangement', label: 'Arrangement and processing information', type: 'area' },
-    { name: 'people', label: 'People and organizations', type: 'text', hint: 'Separate them with a semicolon. Staff only see this. Never guess who someone is.' },
-    { name: 'subject', label: 'Subjects (TGM)', type: 'text', hint: 'Separate them with a semicolon: Demonstrations; Labor unions.' },
+    { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme', many: true },
+    { name: 'sub_theme', label: 'Sub-Theme', type: 'heading', heads: 'sub_theme', many: true },
+    { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, hint: 'From the Library of Congress.' },
+    { name: 'people', label: 'People and organizations', type: 'heading', heads: 'people', many: true, hint: 'Everyone sees these names once the record is approved and Public. Never guess who someone is.' },
+    WANTED,
+    { name: 'subject', label: 'Other subjects (TGM)', type: 'text', hint: 'Separate them with a semicolon: Demonstrations; Labor unions.' },
     { name: 'location', label: 'Place', type: 'text', hint: 'City, province.' },
   ] },
   { title: 'Conditions of access and use', std: 'ISAD(G) 3.4', fields: [
@@ -162,10 +168,12 @@ const FLAGS = ['None', 'Possible duplicate', 'Review for disposal', 'Urgent: dig
 export const FOLDER = [
   { title: 'Folder', fields: [
     { name: 'record_group', label: 'Record Group No.', type: 'text' },
-    { name: 'theme', label: 'General Theme', type: 'text', required: true },
-    { name: 'sub_theme', label: 'Particulars 1 (Sub-Theme)', type: 'select', options: ['Protest', 'Event documentation', 'Meeting or conference', 'Strike or picket', 'Portrait', 'Cultural activity', 'Other'] },
+    { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme', required: true },
+    { name: 'sub_theme', label: 'Particulars 1 (Sub-Theme)', type: 'heading', heads: 'sub_theme' },
+    { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, hint: 'From the Library of Congress.' },
     { name: 'event_detail', label: 'Particulars 2 (Event Detail)', type: 'text', hint: 'What event, as specific as you can.' },
-    { name: 'people', label: 'Personalities / Organizations of Note', type: 'text', hint: 'Separate them with a semicolon.' },
+    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true },
+    WANTED,
     { name: 'photo_count', label: 'No. of Photographs', type: 'int', hint: 'Or the number of documents, if this is not a photo folder.' },
     { name: 'year', label: 'Year', type: 'text', hint: '1986, 198X, or ud for undated.' },
     { name: 'month', label: 'Month', type: 'text', hint: 'AUG, a range such as AUG-SEP, or ud.' },
@@ -198,8 +206,9 @@ export const AV = [
     { name: 'language', label: 'Language / dialect spoken', type: 'text', hint: 'Filipino; English; Cebuano.' },
   ] },
   { title: 'People and organizations', fields: [
-    { name: 'organizations', label: 'Organizations / unions / alliances', type: 'text' },
-    { name: 'people', label: 'Key figures / speakers / interviewees', type: 'text', hint: 'Surname, Given name. Separate them with a semicolon.' },
+    { name: 'organizations', label: 'Organizations / unions / alliances', type: 'heading', heads: 'people', many: true },
+    { name: 'people', label: 'Key figures / speakers / interviewees', type: 'heading', heads: 'people', many: true },
+    WANTED,
     { name: 'maker', label: 'Director / producer / videographer', type: 'text' },
     { name: 'maker_role', label: 'Their role', type: 'select', options: ['Director', 'Producer', 'Videographer', 'Documentor', 'Unknown'] },
   ] },
@@ -418,7 +427,7 @@ const pick = (...names) => names.map((n) => CATALOG.flatMap((s) => s.fields).fin
 export const INDEX = [
   { title: 'Where it belongs', fields: pick('record_code') },
   { title: 'Describe what you see', fields: pick('title', 'description', 'creator', 'date', 'location', 'extent') },
-  { title: 'Search terms', fields: pick('subject', 'people', 'language') },
+  { title: 'Search terms', fields: pick('theme', 'sub_theme', 'lcsh', 'people', 'wanted', 'subject', 'language') },
   { title: 'Link to its negative', fields: pick('sheet_id', 'frame_no') },
   { title: 'Rights and access', fields: pick('rightsstatement', 'access_level', 'restriction_reason') },
 ];
@@ -440,7 +449,7 @@ export function check(form, input) {
   for (const f of fieldsOf(form)) {
     const v = String(input?.[f.name] ?? '').trim();
     data[f.name] = v;
-    if (!v) { if (f.required) errors[f.name] = 'Fill this in.'; continue; }
+    if (!v) { if (f.required && !(f.type === 'heading' && new RegExp(`^${f.name}: *\\S`, 'm').test(input?.wanted || ''))) errors[f.name] = 'Fill this in.'; continue; }
     if (v.length > 4000) errors[f.name] = 'Keep this under 4,000 characters.';
     else if (f.type === 'select' && f.options && !optionValues(f).includes(v)) errors[f.name] = 'Pick one from the list.';
     else if (f.type === 'checks') {

@@ -1,6 +1,7 @@
 // Stage 6, Description: the list of descriptions, one record, and its form. Approved ones go to the collection pages.
 import { h } from './preact.js';
 import { COLLECTIONS, FORMS, LEVELS, RIGHTS, collectionName } from './fields.js';
+import { wantedText } from './heading-lists.js';
 import { catalogActions } from './core.js';
 import { hiddenBecause } from './collections.js';
 import { CATALOG_CSV, practice, recordsPlace } from './store.js';
@@ -77,7 +78,7 @@ export function describePages(app, nav) {
       if (a.key === 'approve' && !(await mayGoPublic(rec))) return;
       app.change(() => store.actCatalog(rec.objectid, a.key, note, rec.version), 'Saved.');
     };
-    const show = (f) => ({ rightsstatement: Object.fromEntries(RIGHTS)[rec.rightsstatement], sheet_id: rec.sheet_id && (all.find((r) => r.objectid === rec.sheet_id)?.title || rec.sheet_id), record_code: '', level: '' }[f.name] ?? rec[f.name]);
+    const show = (f) => ({ rightsstatement: Object.fromEntries(RIGHTS)[rec.rightsstatement], sheet_id: rec.sheet_id && (all.find((r) => r.objectid === rec.sheet_id)?.title || rec.sheet_id), record_code: '', level: '', wanted: wantedText('catalog', rec.wanted) }[f.name] ?? rec[f.name]);
     const kids = all.filter((r) => r.part_of === rec.objectid);
     return h('div', { class: 'stack narrow' }, head(rec.title),
       h('div', { class: 'save-bar' }, h('span', { class: 'level ' + LEVEL[rec.level] }, rec.level), h('span', { class: 'ref' }, rec.identifier), pill(rec.status, TONE[rec.status]), h('span', { class: 'note' }, where(rec, map))),

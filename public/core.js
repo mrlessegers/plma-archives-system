@@ -1,7 +1,8 @@
 // The rules of the accession and inventory stages. Used by the website's server and by the practice copy,
 // so both behave the same. `repo` hides where records are kept:
-//   get(kind, id), list(kind, accessionNo?), commit([{ op:'insert'|'update', kind, id, data, version? }])
-import { COLLECTIONS, LEVELS, check, fieldsOf } from './fields.js';
+//   get(kind, id), list(kind, accessionNo?), headings?() for the subject headings, commit([{ op:'insert'|'update', kind, id, data, version? }])
+import { COLLECTIONS, LEVELS, fieldsOf } from './fields.js';
+import { checkWith } from './heading-lists.js';
 import { hiddenBecause } from './collections.js';
 import { KINDS, makeRecords, recordCols } from './records.js';
 
@@ -57,8 +58,8 @@ export function makeCore(repo, who, now = () => new Date()) {
     if (id && (id === self || (await repo.get('catalog', id))?.record_type !== 'Contact sheet')) throw new Refused('Some answers need fixing.', { errors: { sheet_id: 'Pick a contact sheet that is already described.' } });
   };
   const stamp = () => ({ updated_by: who, updated_at: now().toISOString() });
-  const valid = (form, input) => {
-    const { data, errors } = check(form, input);
+  const valid = (form, input, before) => {
+    const { data, errors } = checkWith(repo.headings?.(), form, input, before);
     if (Object.keys(errors).length) throw new Refused('Some answers need fixing.', { errors });
     return data;
   };
@@ -239,7 +240,7 @@ export function makeCore(repo, who, now = () => new Date()) {
       return id;
     },
     async updateCatalog(id, input, version) {
-      const before = await description(id), data = valid('catalog', { ...input, level: before.level, record_code: before.record_code });
+      const before = await description(id), data = valid('catalog', { ...input, level: before.level, record_code: before.record_code }, before);
       sameVersion(before, version);
       if (data.sheet_id !== before.sheet_id) await realSheet(data.sheet_id, id);
       const what = changed('catalog', before, data);

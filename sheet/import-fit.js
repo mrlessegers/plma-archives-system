@@ -1,6 +1,7 @@
 // Fits the rows of an old inventory to the questions of the forms: which column answers which question, how a cell has to be
 // written, and what cannot be used. Nothing is dropped silently: what does not fit goes to the notes, or marks the row.
-import { check, fieldsOf } from '../public/fields.js';
+import { fieldsOf } from '../public/fields.js';
+import { checkWith, plain, waiting, words, writeWanted } from '../public/heading-lists.js';
 
 export const IMPORTS = {
   folder: { label: 'Folders of photographs or documents', one: 'folder', notes: 'notes' }, sheet: { label: 'Negatives, by contact sheet or sleeve', one: 'contact sheet', notes: 'notes' },
@@ -10,7 +11,7 @@ export const BOX = '*box', NOTES = '*notes', SKIP = ''; // what a column can be 
 
 // Headings in PLMA's older lists that are worded differently from the forms.
 const ALSO = {
-  folder: { photo_count: ['no of photographs', 'number of photographs', 'photos', 'no of photos', 'count', 'quantity'], theme: ['theme', 'subject'], people: ['personalities organizations of note', 'personalities', 'people'], enclosure_label: ['label', 'enclosure label'], notes: ['notes', 'remarks'], event_detail: ['event', 'event detail', 'description', 'title'], sub_theme: ['sub theme', 'particulars'] },
+  folder: { photo_count: ['no of photographs', 'number of photographs', 'photos', 'no of photos', 'count', 'quantity'], theme: ['theme', 'subject'], lcsh: ['lcsh', 'lc subject heading', 'library of congress subject headings', 'subject headings'], people: ['personalities organizations of note', 'personalities', 'people'], enclosure_label: ['label', 'enclosure label'], notes: ['notes', 'remarks'], event_detail: ['event', 'event detail', 'description', 'title'], sub_theme: ['sub theme', 'particulars'] },
   sheet: { label_text: ['title or description', 'title', 'description', 'label', 'sleeve label'], strips: ['total no of negative strips', 'no of strips', 'strips', 'number of strips'], legacy_id: ['old id', 'id', 'identifier', 'objectid', 'old identifier'], date: ['date', 'year'], notes: ['notes', 'remarks'] },
   av: { media_format: ['physical media format', 'format', 'media', 'media format'], label_text: ['title label on item', 'title', 'label'], alt_title: ['alternative subtitle translated title', 'alternative title', 'subtitle'], content_type: ['category content type', 'category'], organizations: ['organization s union s alliance s', 'organizations', 'organization', 'union'], people: ['key figures speakers interviewees', 'speakers', 'people'], maker: ['director producer videographer documentor', 'director', 'producer', 'creator', 'videographer'], date: ['date year', 'date', 'year'], place: ['location event place', 'location', 'place', 'venue'], duration: ['duration runtime', 'duration', 'runtime', 'length'], language: ['language dialect', 'language'], condition: ['physical condition', 'condition'], condition_notes: ['condition preservation notes'], notes: ['general archival remarks', 'remarks', 'notes'], legacy_id: ['old identifier', 'identifier', 'id', 'old id'] },
   object: { object_type: ['type', 'object type', 'kind'], label_text: ['title', 'name', 'item'], description: ['description'], maker: ['author', 'maker', 'creator', 'publisher'], date: ['date', 'year', 'period'], legacy_id: ['old identifier', 'identifier', 'id', 'old id', 'objectid'], pieces: ['count', 'quantity', 'copies'], condition: ['condition'], notes: ['notes', 'remarks'] },
@@ -18,10 +19,9 @@ const ALSO = {
 };
 const BOXES = ['box no', 'box', 'box number', 'box name', 'identify box name', 'box id', 'container id', 'container'];
 const LEAVE_OUT = ['timestamp', 'email address', 'email', 'username'];
-const plain = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 // The questions a column can answer. An imported box is always Staff only, so nobody is asked.
-export const questions = (kind) => fieldsOf(kind).filter((f) => !(kind === 'box' && ['box_no', 'access_limit', 'listing_method'].includes(f.name)));
+export const questions = (kind) => fieldsOf(kind).filter((f) => f.type !== 'wanted' && !(kind === 'box' && ['box_no', 'access_limit', 'listing_method'].includes(f.name)));
 
 export function guess(kind, heads) {
   const used = new Set(), fields = questions(kind);
@@ -71,6 +71,19 @@ const values = (f) => (f.options || []).map((o) => (Array.isArray(o) ? o[0] : o)
 const option = (f, v) => values(f).find((o) => plain(o) === plain(v)) || values(f).find((o) => o.includes(':') && plain(o.split(':')[0]) === plain(v));
 export const choiceKey = (field, v) => field + '|' + plain(v);
 
+// The words of one cell that are on the list of headings, and those that are not. Names are split at a comma only when
+// every part is on the list, because a comma is also part of a name.
+function fitHeadings(f, v, { find, choices }) {
+  if (EMPTY.test(v)) return { on: [], off: [] };
+  const known = (w) => find(f.heads, w)?.heading || choices[choiceKey(f.name, w)];
+  const on = [], off = [];
+  for (const w of words(v.replace(/\s*\n\s*/g, '; '))) {
+    const parts = known(w) ? [w] : w.split(',').map((x) => x.trim()).filter(Boolean);
+    if (parts.every(known)) on.push(...parts.map(known)); else off.push(w);
+  }
+  return { on: [...new Set(on)], off };
+}
+
 // One cell as the form wants it: { value } or { left: true } when it does not fit.
 function fitCell(f, v, { dayFirst, choices }) {
   if (f.options) {
@@ -100,10 +113,11 @@ function valid(type, d) {
   return !isNaN(x) && x.toISOString().startsWith(d);
 }
 
-// plan: { kind, heads, map, answers: { question: same answer for every row }, choices, dayFirst }
-// Gives { box, data, problems: [text], moved: [heading] }. `moved` cells were put in the notes as they are.
+// plan: { kind, heads, map, answers: { question: same answer for every row }, choices, dayFirst, find: finder() of the subject headings }
+// Gives { box, data, problems: [text], moved: [heading], asked: [word] }. `moved` cells were put in the notes as they are, and
+// `asked` are subject headings that are not on the list and wait for an admin.
 export function fitRow(plan, cells) {
-  const { kind, heads, map, answers } = plan, data = {}, moved = [], extra = [], fields = questions(kind), notes = IMPORTS[kind].notes;
+  const { kind, heads, map, answers } = plan, data = {}, moved = [], extra = [], wanted = [], fields = questions(kind), notes = IMPORTS[kind].notes;
   let box = '';
   heads.forEach((head, i) => {
     const to = map[i], v = (cells[i] || '').trim();
@@ -111,15 +125,18 @@ export function fitRow(plan, cells) {
     if (to === BOX) { box = v; return; }
     const keep = () => { if (!EMPTY.test(v)) extra.push(`${head || 'Column ' + (i + 1)}: ${v}`); };
     if (to === NOTES) return keep();
-    const f = fields.find((x) => x.name === to), { value, left } = fitCell(f, v, plan);
+    const f = fields.find((x) => x.name === to);
+    if (f.type === 'heading') { const { on, off } = fitHeadings(f, v, plan); if (on.length) data[to] = [...new Set([...words(data[to]), ...on])].join('; '); off.forEach((w) => wanted.push([to, w])); return; }
+    const { value, left } = fitCell(f, v, plan);
     if (value) data[to] = data[to] ? data[to] + '; ' + value : value;
     if (left) { keep(); moved.push(head); }
   });
-  for (const f of fields) if (!data[f.name] && answers[f.name]) data[f.name] = answers[f.name];
+  for (const f of fields) if (!data[f.name] && answers[f.name] && !wanted.some(([to]) => to === f.name)) data[f.name] = answers[f.name];
   if (kind === 'object' && !data.description && data.label_text) data.description = data.label_text;
   if (extra.length) data[notes] = [data[notes], ...extra].filter(Boolean).join('\n');
-  const { errors } = check(kind, { ...data, ...(kind === 'box' ? { box_no: '1', access_limit: 'Staff only', listing_method: 'Count only' } : {}) });
-  return { box, data, moved, problems: fields.filter((f) => errors[f.name]).map((f) => `${f.label}: ${errors[f.name] === 'Fill this in.' ? 'missing' : errors[f.name]}`) };
+  if (wanted.length) data.wanted = writeWanted(wanted);
+  const { errors } = checkWith(plan.find, kind, { ...data, ...(kind === 'box' ? { box_no: '1', access_limit: 'Staff only', listing_method: 'Count only' } : {}) });
+  return { box, data, moved, asked: wanted.map(([, w]) => w), problems: fields.filter((f) => errors[f.name]).map((f) => `${f.label}: ${errors[f.name] === 'Fill this in.' ? 'missing' : errors[f.name]}`) };
 }
 
 // The words in the file that are not on a form's list, so that someone can say what they mean.
@@ -127,8 +144,10 @@ export function unknownWords(plan, rows) {
   const out = new Map(), fields = questions(plan.kind);
   plan.map.forEach((to, i) => {
     const f = fields.find((x) => x.name === to);
+    const add = (v) => { const key = choiceKey(to, v); out.set(key, { key, field: f, word: v, times: (out.get(key)?.times || 0) + 1 }); };
+    if (f?.type === 'heading') return rows.forEach((r) => fitHeadings(f, (r[i] || '').trim(), { ...plan, choices: {} }).off.forEach(add));
     if (!f?.options || f.type === 'checks') return;
-    rows.forEach((r) => { const v = (r[i] || '').trim(), key = choiceKey(to, v); if (v && !EMPTY.test(v) && !option(f, v)) out.set(key, { key, field: f, word: v, times: (out.get(key)?.times || 0) + 1 }); });
+    rows.forEach((r) => { const v = (r[i] || '').trim(); if (v && !EMPTY.test(v) && !option(f, v)) add(v); });
   });
   return [...out.values()];
 }
@@ -137,4 +156,4 @@ export const boxNumber = (name) => { const m = String(name).match(/(\d{1,3})(?!.
 
 // Two records are probably the same when these answers match inside one box.
 const SAME = { folder: ['theme', 'sub_theme', 'event_detail', 'year', 'month', 'day', 'enclosure_label', 'photo_count'], sheet: ['label_text', 'legacy_id'], av: ['media_format', 'label_text', 'alt_title', 'legacy_id', 'date'], object: ['object_type', 'label_text', 'description', 'legacy_id', 'date'] };
-export const likeness = (kind, box, r) => (kind === 'box' ? String(box) : [box, ...SAME[kind].map((n) => plain(r[n]))].join('|'));
+export const likeness = (kind, box, r) => (kind === 'box' ? String(box) : [box, ...SAME[kind].map((n) => plain(r[n] || waiting(r, n).join(' ')))].join('|'));

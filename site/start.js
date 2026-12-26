@@ -4,7 +4,7 @@ import { start } from './admin.js';
 const signIn = () => location.replace(`${PLMA.base}sign-in.html?next=${encodeURIComponent(location.hash)}`), me = PLMA.who();
 if (!me) signIn();
 else {
-  const others = { import: 'Import an old inventory', staff: 'Staff accounts' }, asked = new URLSearchParams(location.search).get('page');
+  const others = { headings: 'Subject headings', import: 'Import an old inventory', staff: 'Staff accounts' }, asked = new URLSearchParams(location.search).get('page');
   const page = Object.hasOwn(others, asked || '') ? asked : undefined, bar = document.getElementById('staff-bar');
   if (me.role === 'admin') {
     bar.hidden = false;

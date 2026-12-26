@@ -2,6 +2,7 @@
 import { h } from './preact.js';
 import { collectionName } from './fields.js';
 import { canInventory } from './core.js';
+import { waiting, writeWanted } from './heading-lists.js';
 import { ITEM_KINDS } from './records.js';
 import { bar, button, chips, csvLink, head, jobLink, link, need, note, panel, pickOne, table } from './parts.js';
 import { ask, plural, toast, today } from './ui.js';
@@ -9,7 +10,8 @@ import { SumTool } from './care.js';
 
 export const FORM_TITLES = { folder: ['Folder list', 'folder', '+ Folder'], sheet: ['Contact sheet', 'contact sheet', '+ Contact sheet'], av: ['AV inventory form', 'tape or disc', '+ Tape or disc'], object: ['Object inventory form', 'item', '+ Object, book or document'], treat: ['Preservation form', 'preservation entry', ''], digi: ['Digitization form', 'digitization entry', ''] };
 export const kindFor = (format) => (/Audio|Video/.test(format) ? 'av' : /Negatives/.test(format) ? 'sheet' : /Books|Objects|Digital/.test(format) ? 'object' : 'folder');
-export const nameOf = (kind, r) => (kind === 'folder' ? [r.event_detail || r.theme, r.enclosure_label].filter(Boolean).join(' · ') : r.alt_title || r.label_text || r.description || 'No label');
+export const nameOf = (kind, r) => (kind === 'folder' ? [r.event_detail || r.theme || waiting(r, 'theme')[0], r.enclosure_label].filter(Boolean).join(' · ') : r.alt_title || r.label_text || r.description || 'No label');
+const heads = (r, f) => [r[f], ...waiting(r, f).map((w) => w + ' (waiting for an admin)')].filter(Boolean).join('; ');
 const live = (rows) => rows.filter((r) => r.status !== 'Removed');
 export const inBox = (recs, box) => ITEM_KINDS.flatMap((k) => (recs[k] || []).filter((r) => r.parent === box && r.status !== 'Removed').map((r) => ({ ...r, kind: k })));
 
@@ -43,7 +45,7 @@ export function boxLists(app, nav) {
     !open ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase() || 'not found'}, so nothing can be added to its lists for now.`)
       : panel('Add to this list', bar([first, ...ITEM_KINDS.filter((k) => k !== first)].map((k, i) => button(FORM_TITLES[k][2], nav('entry', { x: `${k}-${id}` }), !i)))),
     !total && note('Nothing is listed yet.'),
-    section('folder', 'Folders', ['Folder', 'Rec. group', 'General theme', 'Sub-theme', 'Event detail', 'People / orgs', 'Photos', 'Year', 'Month', 'Day', 'Label on enclosure', 'Sorted'], (r) => [r.record_group, r.theme, r.sub_theme, r.event_detail, r.people, r.photo_count, r.year, r.month, r.day, r.enclosure_label, [r.sorted_by, r.sort_date].filter(Boolean).join(' ')], 1240),
+    section('folder', 'Folders', ['Folder', 'Rec. group', 'General theme', 'Sub-theme', 'LC headings', 'Event detail', 'People / orgs', 'Photos', 'Year', 'Month', 'Day', 'Label on enclosure', 'Sorted'], (r) => [r.record_group, heads(r, 'theme'), heads(r, 'sub_theme'), heads(r, 'lcsh'), r.event_detail, heads(r, 'people'), r.photo_count, r.year, r.month, r.day, r.enclosure_label, [r.sorted_by, r.sort_date].filter(Boolean).join(' ')], 1400),
     section('sheet', 'Contact sheets', ['Sheet', 'Sleeve label (as written)', 'Strips', 'Old ID', 'Next step', 'Described'], (r) => [r.label_text, r.strips, r.legacy_id, r.next_step, r.objectid ? link('Open', nav('form', { rid: r.objectid })) : 'Not yet']),
     section('av', 'Tapes and discs', ['Item', 'Format', 'Label on item', 'Content type', 'Date', 'Condition'], (r) => [r.media_format, r.label_text || r.alt_title || 'No label', r.content_type, r.date || 'Undated', r.condition.split(':')[0]]),
     section('object', 'Objects, books and documents', ['Item', 'Type', 'Name or description', 'Date', 'Condition', 'Storage'], (r) => [r.object_type, r.label_text || r.description, r.date, r.condition, r.storage]),
@@ -67,7 +69,7 @@ export function entryPage(app, nav) {
     after: kind === 'digi' ? (f) => h(SumTool, { form: f }) : null,
     save: (v, version) => (rec ? store.updateRecord(kind, rec.id, v, version) : store.createRecord(kind, box.container_id, v)),
     saved: (newId, v, again) => {
-      app.lastEntry = { box: box.container_id, kind, values: { record_group: v.record_group, theme: v.theme, sorted_by: v.sorted_by, sort_date: v.sort_date } };
+      app.lastEntry = { box: box.container_id, kind, values: { record_group: v.record_group, theme: v.theme, wanted: writeWanted(waiting(v, 'theme').map((w) => ['theme', w])), sorted_by: v.sorted_by, sort_date: v.sort_date } };
       toast(/Mold|Pests|vinegar/i.test(v.problems || '') ? `${newId} is saved. Mold, pests or decay were marked: keep it apart and tell the focal person.` : `${newId} is saved.`);
       if (again) { app.setState({ round: (st.round || 0) + 1 }); scrollTo(0, 0); app.load(); } else back();
     } });

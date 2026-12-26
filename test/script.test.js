@@ -67,6 +67,7 @@ test('what staff may and may not do', () => {
   const { staff, admin } = ready(), no = ok(staff('createAccession', ACC));
   assert.equal(staff('act', no, 'decline', 'x', 1).error, 'role'); ok(staff('act', no, 'clear', '', 1)); ok(staff('saveBulk', no, BULK, null));
   const box = ok(staff('createBox', no, BOX));
+  ok(admin('addHeadings', { kind: 'theme', items: [{ heading: 'Sample' }] }));
   ok(staff('createRecord', 'folder', box, { theme: 'Sample', photo_count: '12', year: '198X' }));
   const id = ok(staff('createCatalog', 'KMU', DESC));
   ok(staff('actCatalog', id, 'submit', null, 1)); assert.equal(staff('actCatalog', id, 'approve', '', 2).error, 'role'); ok(admin('actCatalog', id, 'approve', '', 2));
@@ -116,8 +117,8 @@ test('the public feed: approved Public records only, and never an empty answer b
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
   assert.ok(feed.approved.length > 3 && feed.approved.length < samples.catalog.length);
   assert.deepEqual(collectionFiles(feed.approved), collectionFiles(all));
-  for (const r of feed.approved) { assert.equal(r.access_level, 'Public'); assert.equal(Object.keys(r).length, 26); assert.ok(Object.values(r).every((v) => typeof v === 'string')); }
-  for (const secret of ['restriction', 'current_location', 'updated_by', 'people', 'status']) assert.ok(!JSON.stringify(feed).includes(`"${secret}`), secret);
+  for (const r of feed.approved) { assert.equal(r.access_level, 'Public'); assert.equal(Object.keys(r).length, 30); assert.ok(Object.values(r).every((v) => typeof v === 'string')); }
+  for (const secret of ['restriction', 'current_location', 'updated_by', 'wanted', 'status']) assert.ok(!JSON.stringify(feed).includes(`"${secret}`), secret);
   // A picture is sent only while its record is shown.
   const shown = feed.approved.at(-1).objectid, hidden = samples.catalog.find((r) => !feed.approved.some((a) => a.objectid === r.objectid)).objectid;
   const pic = ok(g.form(['addPhoto', shown, 'a.jpg', PIC])[0]).id, other = ok(g.form(['addPhoto', hidden, 'b.jpg', PIC])[0]).id;
@@ -128,7 +129,7 @@ test('the public feed: approved Public records only, and never an empty answer b
   assert.ok(!g.ask({ what: 'public' }).approved.some((r) => r.objectid === shown)); assert.equal(g.ask({ what: 'picture', id: pic }).ok, false);
   line[col('published')] = '{broken'; assert.equal(g.ask({ what: 'public' }).error, 'unreadable');
   line[col('published')] = cat.grid.slice(2).find((r) => r !== line && r[col('published')])[col('published')]; assert.equal(g.ask({ what: 'public' }).error, 'unreadable', 'the wording of another record');
-  cat.grid.slice(2).forEach((r) => { r[col('published')] = ''; }); assert.deepEqual(g.ask({ what: 'public' }), { ok: true, approved: [], pictures: {} });
+  cat.grid.slice(2).forEach((r) => { r[col('published')] = ''; }); assert.deepEqual(g.ask({ what: 'public' }), { ok: true, approved: [], headings: [], pictures: {} });
 });
 test('typing in the tabs: history, a new version, and back to review', () => {
   const { g, admin } = ready(); fill(g); g.run('openArchive()');

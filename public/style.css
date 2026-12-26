@@ -90,6 +90,18 @@ button:not(:disabled):active{transform:translateY(1px)}
 @media print{#toast,#ask{display:none}.a4 tr{break-inside:avoid}}
 @media (max-width:640px){.a4{padding:24px 18px!important}.a4t{table-layout:fixed}.a4t th,.a4t td{overflow-wrap:anywhere}}
 
+.heads{position:relative;display:flex;flex-direction:column;gap:6px;font-weight:400}
+.head-chips{display:flex;flex-wrap:wrap;gap:6px}
+.head-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 10px;border-radius:14px;background:#E4EEEC;color:#123E3B;font-size:14px;overflow-wrap:anywhere}
+.head-chip.ask,.head-chip.off{background:#F3E3C3;color:#4A3A12}
+.head-chip em{font-size:12px}
+.head-chip button{border:none;background:none;color:inherit;font-size:18px;line-height:1;min-width:28px;min-height:28px;cursor:pointer}
+.head-list{position:absolute;top:100%;left:0;right:0;min-width:min(260px,80vw);z-index:5;margin:2px 0 0;padding:4px;list-style:none;max-height:264px;overflow:auto;background:#FFFFFF;border:1px solid #C9C3B4;border-radius:6px;box-shadow:0 6px 18px rgba(29,33,37,.16);font-size:14px;color:#1D2125}
+.head-list li{padding:9px 10px;border-radius:4px;cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between}
+.head-list li.on,.head-list li:hover{background:#E4EEEC}
+.head-list small{color:#5A6066;font-size:12px}
+.head-list .none{color:#5A6066;cursor:default;background:none}
+
 /* Description */
 .stack{display:flex;flex-direction:column;gap:18px;align-items:stretch}
 .stack>.lnk{align-self:flex-start}

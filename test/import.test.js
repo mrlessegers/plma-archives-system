@@ -5,12 +5,14 @@ import { randomUUID } from 'node:crypto';
 import { fakeGoogle } from './fake-google.js';
 import { ACC, BOX } from './helpers.js';
 import { fitRow, guess, headRow, boxNumber, likeness, readDate, unknownWords } from '../sheet/import-fit.js';
+import { finder } from '../public/heading-lists.js';
 import { parseCsv } from '../sheet/read-file.js';
 
 const ok = (r) => { assert.equal(r?.ok, true, JSON.stringify(r)); return r.result; };
 function ready() {
   const g = fakeGoogle(); g.answers.push('Test Admin', ''); g.run('setupSignIn()');
   const call = (...c) => g.form(c)[0], no = ok(call('createAccession', ACC)); ok(call('act', no, 'clear', '', 1)); ok(call('createBox', no, BOX));
+  ok(call('addHeadings', { kind: 'theme', items: ['A', 'B', 'C', 'D', 'By hand', 'Changed'].map((heading) => ({ heading })) }));
   const send = (kind, rows, more) => ({ part: randomUUID(), batch: 'b'.repeat(8) + '-0000-0000-0000-000000000000', file: 'old.csv', accession: no, kind, rows, ...more });
   return { g, call, no, send, count: (k) => g.run(`open('${k}').rows().length`) };
 }
@@ -34,7 +36,7 @@ test('dates and box names', () => {
   for (const [a, b] of [['Box 12', '12'], ['KMU-BOX-007', '7'], ['EILER A', ''], ['0', '']]) assert.equal(boxNumber(a), b, a);
 });
 test('a row: what does not fit goes to the notes, and a missing answer is a problem', () => {
-  const heads = ['Box', 'Format', 'Title', 'Date', 'Condition', 'Problems', 'Extra'], plan = { kind: 'av', heads, map: ['*box', 'media_format', 'label_text', 'date', 'condition', 'problems', '*notes'], answers: {}, choices: {}, dayFirst: false };
+  const heads = ['Box', 'Format', 'Title', 'Date', 'Condition', 'Problems', 'Extra'], plan = { kind: 'av', heads, map: ['*box', 'media_format', 'label_text', 'date', 'condition', 'problems', '*notes'], answers: {}, choices: {}, dayFirst: false, find: finder([]) };
   const r = fitRow(plan, ['Box 2', 'betamax', 'Rally\n1986', 'c. 1986', 'good', 'Record tab removed; odd', 'N/A']);
   assert.deepEqual([r.box, r.problems, r.data.media_format, r.data.date, r.data.condition], ['Box 2', [], 'Betamax', '1986', 'Good: clean, intact, no visible defects']); assert.equal(r.data.notes, 'Date: c. 1986\nProblems: Record tab removed; odd');
   const bad = ['Box 2', 'Beta tape', 'x', 'Feb 30, 1986', '', '', '']; assert.deepEqual(fitRow(plan, bad).problems, ['Physical media format: missing', 'Physical condition: missing']); assert.match(fitRow(plan, bad).data.notes, /Beta tape\nDate: Feb 30, 1986/);
@@ -66,4 +68,12 @@ test('undo: takes out the whole import, but not what someone has used since', ()
 test('only admins can import', () => {
   const { g, call, send } = ready(); ok(call('saveStaff', { name: 'S', email: 's@example.org', role: 'staff' })); g.user = 's@example.org';
   for (const c of [['importRows', send('folder', [F('A')])], ['listImports'], ['undoImport', 'x']]) assert.equal(call(...c).error, 'role');
+});
+test('themes and names: matched with the list, and the others wait for an admin', () => {
+  const all = [{ id: '1', kind: 'theme', heading: 'Theme A', use_for: 'Old A' }, { id: '2', kind: 'people', heading: 'Sample, Ana', use_for: '' }, { id: '3', kind: 'people', heading: 'Union B', use_for: 'UB' }, { id: '4', kind: 'people', heading: 'Union C', use_for: '' }];
+  const plan = { kind: 'folder', heads: ['Theme', 'People'], map: ['theme', 'people'], answers: { theme: 'Theme A' }, choices: {}, find: finder(all) };
+  const r = fitRow(plan, ['old a', 'sample, ana; ub, Union C; Someone, New']); assert.deepEqual([r.data.theme, r.data.people, r.data.wanted, r.asked, r.problems], ['Theme A', 'Sample, Ana; Union B; Union C', 'people: Someone, New', ['Someone, New'], []]);
+  const q = fitRow(plan, ['Theme Z', '']); assert.deepEqual([q.data.theme, q.data.wanted, q.problems], [undefined, 'theme: Theme Z', []]);
+  const [w] = unknownWords(plan, [['Theme Z', '']]); assert.equal(fitRow({ ...plan, choices: { [w.key]: 'Theme A' } }, ['Theme Z', '']).data.theme, 'Theme A');
+  assert.equal(guess('folder', ['Library of Congress Subject Headings'])[0], 'lcsh');
 });

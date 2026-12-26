@@ -176,7 +176,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       // A guide or a location that nobody has changed yet is saved for the first time.
       const base = { guide: GUIDES, site: SITES }[kind]?.find((d) => d.id === id), saved = await repo.get(kind, id);
       if (!saved && !base) await need(kind, id);
-      const data = valid(kind, input);
+      const data = valid(kind, input, saved);
       if (!saved) { await repo.commit([add(kind, id, '', data), event(kind, id, 'Edited', 'Changed: ' + changed(kind, base, data).join(', '))]); return id; }
       sameVersion(saved, version);
       if (saved.status === 'Removed') throw new Refused('Put it back on the list before changing it.');
