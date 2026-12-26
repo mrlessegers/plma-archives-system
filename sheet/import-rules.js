@@ -2,6 +2,7 @@
 // An import only ever adds records. Which ones is written in the "Other log" tab, so that it can be undone.
 import { boxId, canInventory } from '../public/core.js';
 import { checkWith, finder } from '../public/heading-lists.js';
+import { forgive } from './import-fit.js';
 
 const KINDS = { box: 'box', folder: 'folder', sheet: 'contact sheet', av: 'tape or disc', object: 'item' }, NUMBERED = ['sheet', 'av', 'object'];
 const UUID = /^[0-9a-f-]{36}$/, MAX_ROWS = 200;
@@ -34,7 +35,7 @@ export function makeImports({ repo, remove, who, newId, now = () => new Date() }
       rows.forEach((row, i) => {
         const no = Number(row?.box), box = boxId(acc.collection_code, no), stop = (why) => refuse(`Row ${i + 1} of this part: ${why} Nothing in this part was saved.`);
         if (!Number.isInteger(no) || no < 1 || no > 999) stop('the box number is not between 1 and 999.');
-        const extra = kind === 'box' ? { box_no: String(no), access_limit: 'Staff only' } : {}, { data, errors } = checkWith(find, kind, { ...row.data, ...extra }), wrong = Object.values(errors)[0];
+        const extra = kind === 'box' ? { box_no: String(no), access_limit: 'Staff only' } : {}, { data, errors } = checkWith(find, kind, { ...row.data, ...extra }), wrong = Object.values(forgive(kind, data, errors))[0];
         if (wrong) stop(`${Object.keys(errors)[0]}: ${wrong}`);
         let id, to = acc.accession_no;
         if (kind === 'box') {

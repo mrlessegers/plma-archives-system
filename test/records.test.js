@@ -148,3 +148,18 @@ test('the practice copy follows the same rules', async () => {
   assert.equal((await get()).pct, '20'); assert.equal((await core.getRecord('job', id)).log.length, 3);
   assert.equal((await core.listRecords('report'))[0].parent, id);
 });
+
+test('one box takes folders of photographs, folders of documents and single items', async () => {
+  const { call, add, rec } = await ready(), papers = { holds: 'Documents', folder_title: 'Sample minutes', doc_type: 'Minutes', doc_count: '12', time_value: 'Temporary', retention_period: '5 years', monitoring: 'In progress' };
+  assert.equal((await add('folder', B, FOLDER)).body.id, B + '-F01');
+  assert.equal((await add('folder', B, papers)).body.id, B + '-F02');
+  assert.equal((await add('object', B, { object_type: 'Document', description: 'Sample letter', condition: 'Good' })).body.id, B + '-0001');
+  const f = await rec('folder', B + '-F02');
+  assert.ok(f.encoded_by && f.encode_date);
+  assert.equal((await call('PUT', `/admin/api/records/folder/${f.id}`, { data: { ...papers, doc_count: '13' }, version: f.version })).status, 200);
+  assert.deepEqual([(await rec('folder', f.id)).doc_count, (await rec('folder', f.id)).encoded_by], ['13', f.encoded_by]);
+  const no = (await add('folder', B, { holds: 'Documents' })).body.errors; assert.ok(no.folder_title && no.time_value && no.retention_period && !no.theme);
+  assert.ok((await add('folder', B, { ...papers, retention_period: '' })).body.errors.retention_period);
+  assert.equal((await rec('folder', (await add('folder', B, { ...papers, time_value: 'Permanent', retention_period: '' })).body.id)).retention_period, 'Permanent');
+  assert.ok((await add('folder', B, { ...papers, holds: 'Photographs and documents' })).body.errors.theme);
+});

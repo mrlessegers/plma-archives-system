@@ -16,8 +16,8 @@ export const head = ({ back, over, title, lead, side }) => [back && link('‹ ' 
 export const tiles = (items) => h('div', { class: 'tiles' }, items.filter(Boolean).map((t) => h(t.go ? 'button' : 'div', { type: t.go ? 'button' : undefined, class: 'tile' + (t.on ? ' on' : ''), 'aria-pressed': t.on === undefined ? undefined : t.on ? 'true' : 'false', onClick: t.go }, h('strong', { class: t.warn && t.n ? 'warn' : '' }, t.n), h('span', null, t.label))));
 export const chips = (items) => h('div', { class: 'chips' }, items.map((c) => h('button', { type: 'button', class: 'chip' + (c.on ? ' on' : ''), 'aria-pressed': c.on ? 'true' : 'false', onClick: c.go }, c.label)));
 // rows: arrays of cells; the first cell is the row's heading.
-export const table = (heads, rows, min = 640) => h('div', { class: 'scroll' }, h('table', { class: 't', style: { minWidth: min + 'px' } }, h('thead', null, h('tr', null, heads.map((x) => h('th', { scope: 'col' }, x)))),
-  h('tbody', null, rows.map((r) => h('tr', null, r.map((c, i) => h(i ? 'td' : 'th', i ? null : { scope: 'row' }, c)))))));
+export const table = (heads, rows, min = 640, empty = 'Nothing matches this choice. Pick another one to see the rest.') => h('div', { class: 'scroll' }, h('table', { class: 't', style: { minWidth: min + 'px' } }, h('thead', null, h('tr', null, heads.map((x) => h('th', { scope: 'col' }, x)))),
+  h('tbody', null, rows.length ? rows.map((r) => h('tr', null, r.map((c, i) => h(i ? 'td' : 'th', i ? null : { scope: 'row' }, c)))) : h('tr', null, h('td', { colSpan: heads.length }, empty)))));
 export const pickOne = (label, value, options, onPick, props) => h('label', { class: 'fld', ...props }, label, h('select', { value, onChange: (e) => onPick(e.target.value) }, options.map(([v, text]) => h('option', { value: v, selected: v === value }, text))));
 export const progress = (pct) => h('span', { class: 'bar', role: 'img', 'aria-label': `${pct}% done` }, h('span', { style: { width: pct + '%' } }));
 export const csvLink = (store, kind, label) => link(label || 'Download this list (CSV)', () => store.exportCsv(...recordCsv(kind)).catch((e) => toast(e.message || 'The download did not finish.')));

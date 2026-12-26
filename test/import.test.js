@@ -24,7 +24,8 @@ test('CSV: quotes, line breaks, other separators', () => {
 });
 test('the headings of PLMA\'s older lists find their questions', () => {
   assert.deepEqual(guess('folder', ['Box No.', 'Record Group No.', 'General Theme', 'Particulars 1 (Sub-Theme)', 'Particulars 2 (Event Detail)', 'Personalities/Organizations of Note', 'No. of Photographs', 'Year', 'Month', 'Day', 'Label on Original Enclosure', 'Sorted By', 'Sort Date', 'Encoded By', 'Encode Date', 'Archivist Notes']),
-    ['*box', 'record_group', 'theme', 'sub_theme', 'event_detail', 'people', 'photo_count', 'year', 'month', 'day', 'enclosure_label', 'sorted_by', 'sort_date', '*notes', '*notes', 'notes']);
+    ['*box', 'record_group', 'theme', 'sub_theme', 'event_detail', 'people', 'photo_count', 'year', 'month', 'day', 'enclosure_label', 'sorted_by', 'sort_date', 'encoded_by', 'encode_date', 'notes']);
+  assert.deepEqual(guess('folder', ['Box', 'Title', 'Type', 'Number', 'Status', 'Sorted By', 'Sort Date', 'Encoded By', 'Encode Date'], 'Documents'), ['*box', 'folder_title', 'doc_type', 'doc_count', 'monitoring', 'sorted_by', 'sort_date', 'encoded_by', 'encode_date']);
   assert.deepEqual(guess('sheet', ['Timestamp', 'Photo of Negative Sleeve', 'Title or Description', 'Total No. of Negative Strips', 'Next Step', 'Count']), ['', '*notes', 'label_text', 'strips', 'next_step', '*notes']);
   assert.deepEqual(guess('av', ['Timestamp', 'Email Address', 'Identify Box Name', 'Physical Media Format', 'Title / Label on Item', 'Alternative/Subtitle/Translated Title', 'Category/Content Type', 'Organization(s)/Union(s)/Alliance(s)', 'Key Figures/Speakers/Interviewees', 'Director/Producer/Videographer/Documentor', 'Date/Year', 'Location/Event Place', 'Duration/Runtime', 'Language/Dialect', 'Physical Condition', 'Condition/Preservation Notes', 'General Archival Remarks', 'Old Identifier']),
     ['', '', '*box', 'media_format', 'label_text', 'alt_title', 'content_type', 'organizations', 'people', 'maker', 'date', 'place', 'duration', 'language', 'condition', 'condition_notes', 'notes', 'legacy_id']);
@@ -76,4 +77,23 @@ test('themes and names: matched with the list, and the others wait for an admin'
   const q = fitRow(plan, ['Theme Z', '']); assert.deepEqual([q.data.theme, q.data.wanted, q.problems], [undefined, 'theme: Theme Z', []]);
   const [w] = unknownWords(plan, [['Theme Z', '']]); assert.equal(fitRow({ ...plan, choices: { [w.key]: 'Theme A' } }, ['Theme Z', '']).data.theme, 'Theme A');
   assert.equal(guess('folder', ['Library of Congress Subject Headings'])[0], 'lcsh');
+});
+
+test('folders of documents: the time value may wait, and is not guessed', () => {
+  const { g, call, send } = ready(), row = (data) => ({ box: '1', data: { holds: 'Documents', folder_title: 'Sample', ...data } });
+  ok(call('importRows', send('folder', [row({}), row({ time_value: 'Permanent' })])));
+  assert.deepEqual([...g.run("open('folder').rows().map((r) => r.time_value + '|' + r.retention_period)")], ['|', 'Permanent|Permanent']);
+  assert.equal(call('importRows', send('folder', [{ box: '1', data: { holds: 'Documents' } }])).ok, false);
+  const plan = { kind: 'folder', heads: ['Title', 'Time Value'], map: ['folder_title', 'time_value'], answers: { holds: 'Documents' }, choices: {}, find: finder([]) };
+  assert.deepEqual([fitRow(plan, ['Sample', 'T']).data.time_value, fitRow(plan, ['Sample', '']).problems, fitRow(plan, ['', 'P']).problems], ['Temporary', [], ['Title: missing']]);
+});
+
+test('a Sheet from before gets the new folder columns at the end, and its rows stay as they are', () => {
+  const { g, call } = ready(); ok(call('createRecord', 'folder', 'KMU-BOX-001', { theme: 'A', photo_count: '3', notes: 'Kept' }));
+  const tab = g.tabs.get('Folders'), at = tab.grid[1].indexOf('holds'); tab.grid.forEach((r) => r.splice(at));
+  const before = JSON.stringify(tab.grid); g.run("set('layout', '2')");
+  const r = ok(call('listRecords', 'folder'));
+  assert.equal(JSON.stringify(tab.grid.map((x) => x.slice(0, at))), before);
+  assert.deepEqual([...tab.grid[1].slice(at)], ['holds', 'folder_title', 'doc_type', 'doc_count', 'time_value', 'retention_period', 'restrictions', 'monitoring', 'encoded_by', 'encode_date']);
+  assert.deepEqual([r[0].theme, r[0].notes, r[0].holds || ''], ['A', 'Kept', '']);
 });

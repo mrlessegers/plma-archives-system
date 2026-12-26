@@ -2,6 +2,7 @@
 import { h, Component } from './preact.js';
 import { COLLECTIONS, collectionName } from './fields.js';
 import { waiting } from './heading-lists.js';
+import { folderName } from './lists.js';
 import { button, bar, chips, head, link, need, note, panel, pickOne, pill, table } from './parts.js';
 import { ask, mayGoPublic, plural, shrink, toast } from './ui.js';
 
@@ -41,7 +42,7 @@ export class PhotoIndex extends Component {
       h('ol', { class: 'steps' }, steps.map((x, i) => h('li', { class: i <= at ? 'on' : '' }, x))),
       chips([{ label: `Negatives, by contact sheet (${sheets.length})`, on: isSheet, go: () => reset({ kind: 'sheet' }) }, { label: `Prints, one at a time (${folders.reduce((n, f) => n + left(f, cat), 0)})`, on: !isSheet, go: () => reset({ kind: 'print' }) }]),
       panel('1. Pick an inventoried item', !all.length ? h('p', null, isSheet ? 'No contact sheets are waiting. List the sleeves of a negatives box first. ' : 'No prints are waiting. List the folders of a photo box, with the number of photographs in each. ', link('Open the box lists', nav('folders'))) : [
-        h('div', { class: 'save-bar end' }, pickOne('Collection', s.coll, [['', 'All collections'], ...COLLECTIONS], (coll) => reset({ coll })), pickOne(isSheet ? 'Contact sheet' : 'Folder the print is in', s.id, [['', 'Choose'], ...options.map((r) => [r.id, `${r.id} · ${(r.label_text || r.event_detail || r.theme || waiting(r, 'theme')[0] || '').slice(0, 60)}`])], (id) => reset({ id }), { class: 'fld grow' })),
+        h('div', { class: 'save-bar end' }, pickOne('Collection', s.coll, [['', 'All collections'], ...COLLECTIONS], (coll) => reset({ coll })), pickOne(isSheet ? 'Contact sheet' : 'Folder the print is in', s.id, [['', 'Choose'], ...options.map((r) => [r.id, `${r.id} · ${(r.label_text || folderName(r)).slice(0, 60)}`])], (id) => reset({ id }), { class: 'fld grow' })),
         cur && h('div', { class: 'kv' }, known.map(([k, v]) => h('div', null, h('span', { class: 'note' }, k), h('strong', null, v)))),
         cur && (places.length ? pickOne('Goes under', under, [['', 'Choose the collection or a series'], ...places.map((r) => [r.objectid, `${r.identifier.slice(8)} · ${r.title}`])], (v) => this.setState({ under: v })) : h('p', { class: 'hint-box' }, `The ${collectionName(cur.collection_code)} is not described yet, so there is nowhere to put this. `, link('Describe the collection first', nav('form', { under: cur.collection_code.toLowerCase() }))))]),
       cur && under && panel('2. Add the scan (required)', s.scan ? h('div', { class: 'save-bar' }, h('img', { class: 'scan', src: s.scan.url, alt: 'The scan you added' }), h('div', { class: 'stack tight' }, h('strong', null, s.scan.name), pill('Ready', 'green'), link('Remove and choose another', () => this.setState({ scan: null })))) : h('div', { class: 'drop' }, h('strong', null, isSheet ? 'One reference scan of the whole contact sheet' : 'The scan of this print'), note('A JPEG or PNG. A smaller copy is saved here; keep the full-size master on the archive drive.'), h('label', { class: 'btn main' }, 'Choose the scan', h('input', { type: 'file', accept: 'image/*', class: 'hide', onChange: this.choose })))),
@@ -54,7 +55,7 @@ export class PhotoIndex extends Component {
             if (submit) { try { const { rec } = await store.getCatalog(id); await store.actCatalog(id, 'submit', '', rec.version); toast(`${v.title} is waiting for review.`); } catch (e) { toast(`Saved as a draft. ${e.message}`); } } else toast('Saved as a draft.');
             this.setState({ scan: null, id: isSheet ? '' : cur.id }); app.setState({ round: (st.round || 0) + 1 }); scrollTo(0, 0); app.load();
           } })) : h('p', { class: 'locked' }, h('strong', null, '3. Describe it. '), 'Locked until the scan is added.')),
-      folders.length > 0 && !isSheet && panel('Folders with prints to index', table(['Folder', 'What', 'Photos', 'Left'], folders.slice(0, 50).map((f) => [f.id, f.event_detail || f.theme || waiting(f, 'theme')[0], f.photo_count, left(f, cat)]), 480)),
+      folders.length > 0 && !isSheet && panel('Folders with prints to index', table(['Folder', 'What', 'Photos', 'Left'], folders.slice(0, 50).map((f) => [f.id, folderName(f), f.photo_count, left(f, cat)]), 480)),
       bar(button('+ Job order for indexing', () => app.newJob({ title: 'Index photographs', stage: '6. Description', guides: 'g5; g9', instructions: '1. Open Photo indexing and pick an item that already has a scan.\n2. Add the scan, then describe what you see.\n3. Submit each one for review.\n4. Never guess who someone is.' }))));
   }
 }

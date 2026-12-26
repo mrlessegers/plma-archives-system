@@ -100,7 +100,7 @@ export const BOX = [
     { name: 'staff_flag', label: 'Flag for staff', type: 'select', options: ['None', 'Possible duplicate', 'Review for disposal', 'Urgent: digitize first', 'Sensitive content', 'For reprocessing'] },
   ] },
   { title: 'Next level of listing', fields: [
-    { name: 'listing_method', label: 'List this box by', type: 'select', options: ['Count only', 'Folder list', 'Item list'], required: true, hint: 'Photographs usually go by folder. Audio, video and objects go by item.' },
+    { name: 'listing_method', label: 'List this box by', type: 'select', options: ['Count only', 'Folder list', 'Item list'], required: true, hint: 'Photographs usually go by folder. Audio, video and objects go by item. This is the main way only: any box can also take folders and single items.' },
     { name: 'inventoried_by', label: 'Inventoried by', type: 'text', required: true },
     { name: 'date_inventoried', label: 'Date inventoried', type: 'date', required: true },
   ] },
@@ -165,23 +165,42 @@ export const CATALOG = [
 // ---- Inventory below the box. The folder columns are PLMA's own box and folder inventory notes.
 const DATE_HINT = '1986, 198X or 1986-05-01. Leave blank if undated.';
 const FLAGS = ['None', 'Possible duplicate', 'Review for disposal', 'Urgent: digitize first', 'Sensitive content'];
+// The photo questions are PLMA's own format. So are the document ones: title, type, number and the monitoring.
+// `only` says for which folders a question is asked, `optional` where it may stay empty, and `more` where it goes under More details.
+export const HOLDS = ['Photographs', 'Documents', 'Photographs and documents'];
+const [PHOTOS, PAPERS, BOTH] = HOLDS;
+export const holdsFor = (format) => (format === 'Documents' ? PAPERS : format === 'Mixed' ? BOTH : PHOTOS);
+export const holdsOf = (r) => r?.holds || PHOTOS; // folders listed before this question was asked
+export const isAsked = (f, r) => !f.only || f.only.includes(holdsOf(r));
+export const isRequired = (f, r) => !!f.required && isAsked(f, r) && !f.optional?.includes(holdsOf(r));
 export const FOLDER = [
   { title: 'Folder', fields: [
-    { name: 'record_group', label: 'Record Group No.', type: 'text' },
-    { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme', required: true },
-    { name: 'sub_theme', label: 'Particulars 1 (Sub-Theme)', type: 'heading', heads: 'sub_theme' },
-    { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, hint: 'From the Library of Congress.' },
-    { name: 'event_detail', label: 'Particulars 2 (Event Detail)', type: 'text', hint: 'What event, as specific as you can.' },
-    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true },
+    { name: 'holds', label: 'What the folder holds', type: 'select', options: HOLDS, hint: 'The questions below change with this.' },
+    { name: 'record_group', label: 'Record Group No.', type: 'text', only: [PHOTOS, BOTH] },
+    { name: 'folder_title', label: 'Title', type: 'text', only: [PAPERS, BOTH], required: true },
+    { name: 'doc_type', label: 'Type', type: 'text', only: [PAPERS, BOTH], hint: 'The kind of documents, such as letters, minutes, reports or leaflets.' },
+    { name: 'doc_count', label: 'Number', type: 'int', only: [PAPERS, BOTH], hint: 'How many documents are in the folder.' },
+    // `later`: an imported row may be saved without it, and is then marked as needing an answer. These two only record a decision.
+    { name: 'time_value', label: 'Time Value', type: 'select', options: ['Temporary', 'Permanent'], short: { t: 'Temporary', p: 'Permanent' }, only: [PAPERS, BOTH], required: true, later: true },
+    { name: 'retention_period', label: 'Retention Period', type: 'text', only: [PAPERS, BOTH], required: true, later: true, hint: 'How long a temporary record is kept, such as 5 years. A permanent record has no limit.' },
+    { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme', required: true, optional: [PAPERS], more: [PAPERS] },
+    { name: 'sub_theme', label: 'Particulars 1 (Sub-Theme)', type: 'heading', heads: 'sub_theme', more: [PAPERS] },
+    { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, more: [PAPERS], hint: 'From the Library of Congress.' },
+    { name: 'event_detail', label: 'Particulars 2 (Event Detail)', type: 'text', only: [PHOTOS, BOTH], hint: 'What event, as specific as you can.' },
+    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true, more: [PAPERS] },
     WANTED,
-    { name: 'photo_count', label: 'No. of Photographs', type: 'int', hint: 'Or the number of documents, if this is not a photo folder.' },
-    { name: 'year', label: 'Year', type: 'text', hint: '1986, 198X, or ud for undated.' },
-    { name: 'month', label: 'Month', type: 'text', hint: 'AUG, a range such as AUG-SEP, or ud.' },
-    { name: 'day', label: 'Day', type: 'text', hint: '20, 11-12, various or ud.' },
-    { name: 'enclosure_label', label: 'Label on Original Enclosure', type: 'text', hint: 'Copy it exactly. Leave blank if there is none.' },
+    { name: 'photo_count', label: 'No. of Photographs', type: 'int', only: [PHOTOS, BOTH] },
+    { name: 'year', label: 'Year', type: 'text', more: [PAPERS], hint: '1986, 198X, or ud for undated.' },
+    { name: 'month', label: 'Month', type: 'text', more: [PAPERS], hint: 'AUG, a range such as AUG-SEP, or ud.' },
+    { name: 'day', label: 'Day', type: 'text', more: [PAPERS], hint: '20, 11-12, various or ud.' },
+    { name: 'enclosure_label', label: 'Label on Original Enclosure', type: 'text', more: [PAPERS], hint: 'Copy it exactly. Leave blank if there is none.' },
+    { name: 'restrictions', label: 'Condition or restrictions', type: 'area', only: [PAPERS, BOTH], hint: 'Damage, or personal or sensitive information. Staff only. Do not copy the private details here.' },
+    { name: 'monitoring', label: 'Status', type: 'select', options: ['Not started', 'In progress', 'Partial', 'Completed', 'For reprocessing'], only: [PAPERS, BOTH] },
     { name: 'sorted_by', label: 'Sorted By', type: 'text', hint: 'Initials.' },
     { name: 'sort_date', label: 'Sort Date', type: 'date' },
-    { name: 'notes', label: 'Archivist Notes', type: 'area' },
+    { name: 'encoded_by', label: 'Encoded By', type: 'text', auto: true },
+    { name: 'encode_date', label: 'Encode Date', type: 'date', auto: true },
+    { name: 'notes', label: 'Archivist Notes', type: 'area', more: [PAPERS] },
   ] },
 ];
 export const SHEET = [
@@ -443,13 +462,16 @@ const isDate = (v) => {
   return !isNaN(d) && d.toISOString().slice(0, 10) === v;
 };
 
+// The answers a document folder still needs, because it came from an import or from before they were asked.
+export const unanswered = (form, r) => fieldsOf(form).filter((f) => f.later && isRequired(f, r) && !r[f.name]);
+
 // Returns { data, errors }. Unknown fields are dropped; every value is saved as text.
 export function check(form, input) {
   const data = {}, errors = {};
   for (const f of fieldsOf(form)) {
     const v = String(input?.[f.name] ?? '').trim();
     data[f.name] = v;
-    if (!v) { if (f.required && !(f.type === 'heading' && new RegExp(`^${f.name}: *\\S`, 'm').test(input?.wanted || ''))) errors[f.name] = 'Fill this in.'; continue; }
+    if (!v) { if (isRequired(f, input) && !(f.type === 'heading' && new RegExp(`^${f.name}: *\\S`, 'm').test(input?.wanted || ''))) errors[f.name] = 'Fill this in.'; continue; }
     if (v.length > 4000) errors[f.name] = 'Keep this under 4,000 characters.';
     else if (f.type === 'select' && f.options && !optionValues(f).includes(v)) errors[f.name] = 'Pick one from the list.';
     else if (f.type === 'checks') {
@@ -484,6 +506,8 @@ export function check(form, input) {
     if (!data.files && data.quality && data.quality !== 'Not checked yet') errors.files = 'List the master files before recording a quality check.';
   }
   if (form === 'treat' && !data.treatment) errors.treatment = 'Pick at least one. Use "Checked only" if nothing was done.';
+  if (form === 'folder' && data.time_value === 'Permanent') { data.retention_period = 'Permanent'; delete errors.retention_period; }
+  if (form === 'folder' && data.time_value === 'Temporary' && !/\S/.test(data.retention_period.replace(/^permanent$/i, ''))) errors.retention_period = 'Say how long a temporary record is kept.';
   if (form === 'folder' && data.year && !/^(\d{3}[\dX]|ud)$/i.test(data.year)) errors.year = 'Use 1986, 198X or ud.';
   return { data, errors };
 }

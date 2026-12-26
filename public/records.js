@@ -97,6 +97,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
     async create(kind, parent, data) {
       const b = await boxOpen(kind, parent);
       await covers(kind, b, data);
+      if (kind === 'folder') data = { ...data, encoded_by: data.encoded_by || who, encode_date: data.encode_date || day() };
       const next = { folder: async () => `${b.container_id}-F${pad(highest(await repo.list('folder', parent), /-F(\d+)$/) + 1, 2)}`,
         treat: async () => `${b.container_id}-P${pad(highest(await repo.list('treat', parent), /-P(\d+)$/) + 1, 2)}`,
         digi: async () => `${b.container_id}-D${pad(highest(await repo.list('digi', parent), /-D(\d+)$/) + 1, 2)}` }[kind]
@@ -105,6 +106,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       return insertNumbered(next, (id) => [add(kind, id, parent, { collection_code: b.collection_code, accession_no: b.accession_no, ...data, status: 'Listed' }), log(b.accession_no, { folder: 'Folder listed', treat: 'Preservation work', digi: data.files ? 'Digitized' : 'Queued for digitization' }[kind] || 'Item listed', id)]);
     },
     async update(kind, before, data) {
+      if (kind === 'folder') data = { ...data, encoded_by: data.encoded_by || before.encoded_by || '', encode_date: data.encode_date || before.encode_date || '' };
       const b = await boxOpen(kind, before.parent), what = changed(kind, before, data);
       await covers(kind, b, data);
       if (what.length) await repo.commit([update(kind, before, data), log(b.accession_no, `${KINDS[kind].label} edited`, `${before.id}. Changed: ${what.join(', ')}`)]);

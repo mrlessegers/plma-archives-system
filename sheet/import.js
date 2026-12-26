@@ -4,10 +4,10 @@ import { h, Component } from '../public/preact.js';
 import { boxId, canInventory } from '../public/core.js';
 import { finder, words } from '../public/heading-lists.js';
 import { HeadingPicker } from '../public/heading-picker.js';
-import { collectionName } from '../public/fields.js';
+import { HOLDS, collectionName, unanswered } from '../public/fields.js';
 import { button, head, note, panel, pill, table } from '../public/parts.js';
 import { ask, plural, toast, today, when } from '../public/ui.js';
-import { BOX, IMPORTS, NOTES, SKIP, boxNumber, fitRow, guess, headRow, likeness, questions, unknownWords } from './import-fit.js';
+import { BOX, IMPORTS, NOTES, SKIP, boxNumber, fitRow, guess, headRow, likeness, needed, questions, unknownWords } from './import-fit.js';
 import { readFile } from './read-file.js';
 import { PAGE } from './staff.js';
 
@@ -34,9 +34,9 @@ export class ImportPage extends Component {
   pick = async (e) => {
     const file = e.currentTarget.files[0]; e.currentTarget.value = '';
     if (!file) return;
-    try { const sheets = await readFile(file); this.setState({ ...NEW, sheets, file: file.name, problem: '' }); this.open(sheets, 0); } catch (x) { this.setState({ ...NEW, problem: x.message }); }
+    try { const sheets = await readFile(file); const { holds } = this.state.answers; this.setState({ ...NEW, answers: { holds }, sheets, file: file.name, problem: '' }); this.open(sheets, 0, undefined, undefined, holds); } catch (x) { this.setState({ ...NEW, problem: x.message }); }
   };
-  open(sheets, tab, headAt = headRow(sheets[tab].rows), kind = this.state.kind) { this.setState({ tab, headAt, map: guess(kind, this.heads(sheets[tab].rows, headAt)), numbers: {}, picks: {}, choices: {}, batch: crypto.randomUUID() }); }
+  open(sheets, tab, headAt = headRow(sheets[tab].rows), kind = this.state.kind, holds = this.state.answers.holds) { this.setState({ tab, headAt, map: guess(kind, this.heads(sheets[tab].rows, headAt), holds), numbers: {}, picks: {}, choices: {}, batch: crypto.randomUUID() }); }
   heads(rows, at) { const wide = Math.max(...rows.map((r) => r.length)); return Array.from({ length: wide }, (_, i) => rows[at]?.[i] || ''); }
   setIn = (what, key, value) => this.setState((s) => ({ [what]: { ...s[what], [key]: value } }));
 
@@ -122,15 +122,16 @@ export class ImportPage extends Component {
       panel('1. The list', h('div', { class: 'stack' },
         !open.length && h('p', { class: 'alert' }, 'No accession is open for inventory yet. First log an intake for this material and clear it. Old material without a record needs one too.'),
         h('div', { class: 'kv' },
-          h('label', { class: 'fld' }, 'What does it list?', h('select', { value: s.kind, disabled: busy, onChange: (e) => { const kind = e.currentTarget.value; this.setState({ kind, answers: {}, done: null }); if (s.sheets) this.open(s.sheets, s.tab, s.headAt, kind); } }, h('option', { value: '' }, 'Choose'), Object.entries(IMPORTS).map(([k, i]) => h('option', { value: k }, i.label)))),
+          h('label', { class: 'fld' }, 'What does it list?', h('select', { value: s.kind, disabled: busy, onChange: (e) => { const kind = e.currentTarget.value; this.setState({ kind, answers: {}, done: null }); if (s.sheets) this.open(s.sheets, s.tab, s.headAt, kind, ''); } }, h('option', { value: '' }, 'Choose'), Object.entries(IMPORTS).map(([k, i]) => h('option', { value: k }, i.label)))),
+          s.kind === 'folder' && h('label', { class: 'fld' }, 'What do the folders hold?', h('select', { value: s.answers.holds || HOLDS[0], disabled: busy, onChange: (e) => { const holds = e.currentTarget.value; this.setState({ answers: { holds }, done: null }); if (s.sheets) this.open(s.sheets, s.tab, s.headAt, s.kind, holds); } }, HOLDS.map((x) => h('option', { value: x }, x)))),
           h('label', { class: 'fld' }, 'Which accession does it belong to?', h('select', { value: s.accession, disabled: busy, onChange: (e) => this.setState({ accession: e.currentTarget.value }) }, h('option', { value: '' }, 'Choose'), open.map((a) => h('option', { value: a.accession_no }, `${a.accession_no} · ${collectionName(a.collection_code)}`))))),
         h('div', { class: 'save-bar' }, h('label', { class: 'btn' + (s.sheets ? '' : ' main'), style: ready && !busy ? null : { opacity: 0.5 } }, s.sheets ? 'Pick another file' : 'Pick the file', h('input', { type: 'file', accept: '.csv,.tsv,.txt,.xlsx', class: 'hide', disabled: !ready || busy, onChange: this.pick })), s.file && note(s.file)))),
       w && this.matching(w, busy), w && this.preview(w, busy), !w && s.saving && note(s.saving.text), this.past(busy));
   }
 
   matching(w, busy) {
-    const s = this.state, fields = questions(s.kind), left = fields.filter((f) => f.required), text = (r, i) => (r.cells[i] || '').slice(0, 60);
-    const targets = [...(s.kind === 'box' ? [[BOX, 'Box number']] : [[BOX, 'Box']]), ...fields.map((f) => [f.name, f.label + (f.required ? ' (required)' : '')]), [NOTES, 'Keep it in the notes'], [SKIP, 'Leave it out']];
+    const s = this.state, fields = questions(s.kind, s.answers.holds), left = needed(s.kind, s.answers.holds), must = new Set(left.map((f) => f.name)), text = (r, i) => (r.cells[i] || '').slice(0, 60);
+    const targets = [...(s.kind === 'box' ? [[BOX, 'Box number']] : [[BOX, 'Box']]), ...fields.map((f) => [f.name, f.label + (must.has(f.name) ? ' (required)' : '')]), [NOTES, 'Keep it in the notes'], [SKIP, 'Leave it out']];
     return [panel('2. The columns', h('fieldset', { class: 'stack', disabled: busy, style: { border: 0, padding: 0, margin: 0 } },
       h('div', { class: 'kv' },
         s.sheets.length > 1 && h('label', { class: 'fld' }, 'Sheet in the workbook', h('select', { value: s.tab, onChange: (e) => this.open(s.sheets, Number(e.currentTarget.value)) }, s.sheets.map((x, i) => h('option', { value: i }, x.name)))),
@@ -142,7 +143,7 @@ export class ImportPage extends Component {
       w.boxAt >= 0 && s.kind !== 'box' && h('label', { class: 'save-bar' }, h('input', { type: 'checkbox', checked: s.carry, onChange: (e) => this.setState({ carry: e.currentTarget.checked }) }), 'Where the box is blank, use the box from the row above'),
       w.boxAt < 0 && s.kind !== 'box' && h('label', { class: 'fld' }, 'No column says which box. Box number for every row', h('input', { type: 'text', value: s.oneBox, onInput: (e) => this.setState({ oneBox: e.currentTarget.value }) })))),
     panel('3. What the file does not say', h('fieldset', { class: 'stack', disabled: busy, style: { border: 0, padding: 0, margin: 0 } },
-      note('These answers are required. What you give here is used for every row where the file has none.'),
+      left.length > 0 && note('These answers are required. What you give here is used for every row where the file has none.'),
       h('div', { class: 'kv' }, left.map((f) => h(f.type === 'heading' ? 'div' : 'label', { class: 'fld', key: f.name }, f.label, this.input(f, s.answers[f.name] || '', (v) => this.setIn('answers', f.name, v))))),
       w.names.size > 0 && h('details', { open: [...w.names.keys()].some((n) => !(s.numbers[n] ?? boxNumber(n))) }, h('summary', null, `Box names in the file (${w.names.size})`),
         table(['In the file', 'Rows', 'Box number here'], [...w.names].map(([n, times]) => [n, times, h('div', { class: 'fld' }, h('input', { type: 'text', inputMode: 'numeric', 'aria-label': `Number for ${n}`, value: s.numbers[n] ?? boxNumber(n), onInput: (e) => this.setIn('numbers', n, e.currentTarget.value.trim()) }))]), 400)),
@@ -151,9 +152,9 @@ export class ImportPage extends Component {
   }
 
   preview(w, busy) {
-    const s = this.state, on = w.rows.filter((r) => r.on), bad = w.rows.filter((r) => r.problems.length), twins = w.rows.filter((r) => r.twin && !r.problems.length);
+    const s = this.state, on = w.rows.filter((r) => r.on), later = on.filter((r) => unanswered(s.kind, r.data).length).length, bad = w.rows.filter((r) => r.problems.length), twins = w.rows.filter((r) => r.twin && !r.problems.length);
     const list = { all: w.rows, bad, twins, on }[s.show], tab = (k, l, n) => h('button', { type: 'button', class: 'btn', 'aria-pressed': s.show === k, style: s.show === k ? { background: '#E4EEEC' } : null, onClick: () => this.setState({ show: k }) }, `${l} (${n})`);
-    const cols = questions(s.kind).filter((f) => w.rows.some((r) => r.data[f.name])), boxForm = questions('box').filter((f) => f.required);
+    const cols = questions(s.kind, s.answers.holds).filter((f) => w.rows.some((r) => r.data[f.name])), boxForm = questions('box').filter((f) => f.required);
     const answers = s.boxAnswers || {}, boxDone = boxForm.every((f) => answers[f.name]);
     return [w.missing.length > 0 && panel(plural(w.missing.length, 'box') + ' in the file ' + (w.missing.length === 1 ? 'is' : 'are') + ' not in the archive yet', h('div', { class: 'stack' },
       note(`Numbers: ${w.missing.join(', ')}. Make them here with the same answers for all, and correct each box later. If you have a list of boxes, import that first. They start as Staff only, and undoing this import takes them out too.`),
@@ -167,6 +168,7 @@ export class ImportPage extends Component {
         r.problems.length ? h('div', null, pill('Problem', 'red'), ' ', r.problems.join('. ')) : r.twin ? h('div', null, pill('Probably here', 'amber'), ' ', r.twin) : r.moved.length || r.asked.length ? h('div', null, pill('Ready', 'green'), r.moved.length > 0 && ` In the notes: ${r.moved.join(', ')}.`, r.asked.length > 0 && [' ', pill('Not on the list', 'amber'), ' ' + r.asked.join('; ')]) : pill('Ready', 'green'),
         r.no || r.box, ...cols.map((f) => (r.data[f.name] || '').slice(0, 120))]), 700 + cols.length * 130) : note('No rows here.'),
       list.length > SHOWN && note(`The first ${SHOWN} of ${list.length} rows are shown.`),
+      later > 0 && note(`${things(later, s.kind)} ${later === 1 ? 'has' : 'have'} no time value or retention period. They can be saved now, and are marked on the box list until someone fills them in.`),
       h('div', { class: 'save-bar' }, button(`Save ${things(on.length, s.kind)}`, () => this.saveRows(w), true, { disabled: busy || !on.length }), s.saving && note(s.saving.text), s.saving?.retry && button('Try again', s.saving.retry))))];
   }
 

@@ -55,6 +55,8 @@ button:not(:disabled):active{transform:translateY(1px)}
 .live-form{display:flex;flex-direction:column;gap:20px}
 .live-form fieldset{border:1px solid #D9D4C7;border-radius:8px;padding:16px;margin:0;min-width:0;background:#FFFFFF;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
 .live-form legend{font-weight:600;color:#1F5F5B;padding:0 6px}
+.live-form .more summary{cursor:pointer;font-weight:600;color:#1F5F5B;padding:12px 0}
+.live-form .more-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;padding-top:6px}
 .live-form .wide{grid-column:1/-1}
 .live-form .note{margin:0;font-size:13px;line-height:1.5;color:#4A4F55}
 .fld .hint{font-weight:400;color:#5A6066;line-height:1.4;display:flex;flex-direction:column;gap:2px}

@@ -1,16 +1,17 @@
 // Stage 2 below the box, and the forms of stages 4 and 5: everything that hangs on one box.
 import { h } from './preact.js';
-import { collectionName } from './fields.js';
+import { collectionName, holdsFor, holdsOf, unanswered } from './fields.js';
 import { canInventory } from './core.js';
 import { waiting, writeWanted } from './heading-lists.js';
 import { ITEM_KINDS } from './records.js';
-import { bar, button, chips, csvLink, head, jobLink, link, need, note, panel, pickOne, table } from './parts.js';
+import { bar, button, chips, csvLink, head, jobLink, link, need, note, panel, pickOne, pill, table } from './parts.js';
 import { ask, plural, toast, today } from './ui.js';
 import { SumTool } from './care.js';
 
 export const FORM_TITLES = { folder: ['Folder list', 'folder', '+ Folder'], sheet: ['Contact sheet', 'contact sheet', '+ Contact sheet'], av: ['AV inventory form', 'tape or disc', '+ Tape or disc'], object: ['Object inventory form', 'item', '+ Object, book or document'], treat: ['Preservation form', 'preservation entry', ''], digi: ['Digitization form', 'digitization entry', ''] };
 export const kindFor = (format) => (/Audio|Video/.test(format) ? 'av' : /Negatives/.test(format) ? 'sheet' : /Books|Objects|Digital/.test(format) ? 'object' : 'folder');
-export const nameOf = (kind, r) => (kind === 'folder' ? [r.event_detail || r.theme || waiting(r, 'theme')[0], r.enclosure_label].filter(Boolean).join(' · ') : r.alt_title || r.label_text || r.description || 'No label');
+export const folderName = (r) => r.folder_title || r.event_detail || r.theme || waiting(r, 'theme')[0] || '';
+export const nameOf = (kind, r) => (kind === 'folder' ? [folderName(r), r.enclosure_label].filter(Boolean).join(' · ') : r.alt_title || r.label_text || r.description || 'No label');
 const heads = (r, f) => [r[f], ...waiting(r, f).map((w) => w + ' (waiting for an admin)')].filter(Boolean).join('; ');
 const live = (rows) => rows.filter((r) => r.status !== 'Removed');
 export const inBox = (recs, box) => ITEM_KINDS.flatMap((k) => (recs[k] || []).filter((r) => r.parent === box && r.status !== 'Removed').map((r) => ({ ...r, kind: k })));
@@ -31,21 +32,27 @@ export function boxLists(app, nav) {
   }
   const acc = list.find((a) => a.accession_no === box.accession_no), open = acc && canInventory(acc), first = kindFor(box.main_format), coll = collectionName(box.collection_code);
   const of = (k) => live(recs[k]).filter((r) => r.parent === id), edit = (k, r) => link(r.id.slice(id.length + 1), nav('entry', { x: `${k}-${r.id}` })), job = (r) => jobLink(app, { label: r.id, coll: box.collection_code, stage: '2. Inventory' });
-  const total = inBox(recs, id).length, photos = of('folder').reduce((n, r) => n + Number(r.photo_count || 0), 0), gone = ITEM_KINDS.flatMap((k) => recs[k].filter((r) => r.parent === id && r.status === 'Removed').map((r) => ({ ...r, kind: k })));
-  const section = (k, title, heads, row, min) => of(k).length > 0 && h('div', { class: 'stack tight' }, h('h3', { class: 'serif' }, title), table([...heads, ''], of(k).map((r) => [edit(k, r), ...row(r), job(r)]), min));
+  const total = inBox(recs, id).length, sum = (f) => of('folder').reduce((n, r) => n + Number(r[f] || 0), 0), photos = sum('photo_count'), papers = sum('doc_count'), gone = ITEM_KINDS.flatMap((k) => recs[k].filter((r) => r.parent === id && r.status === 'Removed').map((r) => ({ ...r, kind: k })));
+  const section = (k, title, heads, row, min, rows = of(k)) => rows.length > 0 && h('div', { class: 'stack tight' }, h('h3', { class: 'serif' }, title), table([...heads, ''], rows.map((r) => [edit(k, r), ...row(r), job(r)]), min));
+  const undecided = of('folder').filter((r) => unanswered('folder', r).length);
+  const isPhotos = (r) => holdsOf(r) === 'Photographs', both = of('folder').some((r) => !isPhotos(r) && r.photo_count);
   const order = (dig) => ({ title: `${dig ? 'Digitize' : first === 'folder' || first === 'sheet' ? 'Index the photos in' : 'Describe'} ${id}`, collection_code: box.collection_code, stage: dig ? '5. Digitization' : '6. Description', scope: id, guides: dig ? 'g6; g1' : 'g5; g9',
     instructions: dig ? `1. Take ${id} from its shelf (${box.shelf_location}) and keep everything in order.\n2. Scan as the guide says, and name each file with its ID.\n3. Record the files and checksums on the Digitization page.\n4. Return the box to its shelf.` : `1. Open Photo indexing and pick what already has a scan from ${id}.\n2. Fill in what is new. The inventory details are already there.\n3. Submit each one for review.\n4. Do not start on anything without a scan; note it in your report.` });
   const send = (dig) => app.newJob(order(dig));
   return h('div', { class: 'stack' }, link('‹ All boxes', nav('folders')),
     h('section', { class: 'panel edge' }, note(`${coll} · ${box.sub_collection || 'No sub-collection yet'} · Accession ${box.accession_no}`), h('h2', { class: 'serif' }, `Box inventory list · ${id}`),
-      h('div', { class: 'kv' }, [['Main format', box.main_format], ['Listing method', box.listing_method], ['Where', `${box.site}, ${box.shelf_location}`], ['Condition', box.condition], ['Entries', total], photos > 0 && ['Photographs', photos]].filter(Boolean).map(([k, v]) => h('div', null, h('span', { class: 'note' }, k), h('strong', null, v)))),
+      h('div', { class: 'kv' }, [['Main format', box.main_format], ['Listing method', box.listing_method], ['Where', `${box.site}, ${box.shelf_location}`], ['Condition', box.condition], ['Entries', total], photos > 0 && ['Photographs', photos], papers > 0 && ['Documents', papers]].filter(Boolean).map(([k, v]) => h('div', null, h('span', { class: 'note' }, k), h('strong', null, v)))),
       bar(link('Open the box form', nav('boxform', { aid: box.accession_no, bid: id })), link('Open the manifest', nav('manifest', { aid: box.accession_no, mStage: 2, mTab: 'box', mMsg: '' })))),
     h('div', { class: 'save-bar end' }, pickOne('Go to another box', id, boxes.map((b) => [b.container_id, `${b.container_id} · ${b.main_format}`]), (x) => app.setState({ screen: 'folders', x })),
-      (first === 'folder' || first === 'sheet') && total > 0 && button('Next: photo indexing', nav('index')), jobLink(app, { label: id, coll: box.collection_code, stage: '2. Inventory' })),
+      (photos > 0 || of('sheet').length > 0) && button('Next: photo indexing', nav('index')), jobLink(app, { label: id, coll: box.collection_code, stage: '2. Inventory' })),
     !open ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase() || 'not found'}, so nothing can be added to its lists for now.`)
-      : panel('Add to this list', bar([first, ...ITEM_KINDS.filter((k) => k !== first)].map((k, i) => button(FORM_TITLES[k][2], nav('entry', { x: `${k}-${id}` }), !i)))),
-    !total && note('Nothing is listed yet.'),
-    section('folder', 'Folders', ['Folder', 'Rec. group', 'General theme', 'Sub-theme', 'LC headings', 'Event detail', 'People / orgs', 'Photos', 'Year', 'Month', 'Day', 'Label on enclosure', 'Sorted'], (r) => [r.record_group, heads(r, 'theme'), heads(r, 'sub_theme'), heads(r, 'lcsh'), r.event_detail, heads(r, 'people'), r.photo_count, r.year, r.month, r.day, r.enclosure_label, [r.sorted_by, r.sort_date].filter(Boolean).join(' ')], 1400),
+      : panel('Add to this list', note('A box can hold folders and single items together. Use the buttons you need.'),
+        [['By folder or sheet', ['folder', 'sheet']], ['Item by item', ['av', 'object']]].map(([label, kinds]) => h('div', { class: 'stack tight' }, h('strong', null, label), bar(kinds.map((k) => button(FORM_TITLES[k][2], nav('entry', { x: `${k}-${id}` }), k === first)))))),
+    !total && note('Nothing is listed yet. ' + (open ? 'Add the first entry with a button above.' : '')),
+    undecided.length > 0 && note(`${plural(undecided.length, 'folder')} ${undecided.length === 1 ? 'needs' : 'need'} a time value or a retention period. Open each one to fill them in.`),
+    section('folder', 'Folders of documents', ['Folder', 'Title', 'Type', 'Number', ...(both ? ['Photos'] : []), 'Time value', 'Retention period', 'Condition or restrictions', 'Status', 'Sorted', 'Encoded', 'General theme', 'People / orgs', 'Year'],
+      (r) => [r.folder_title, r.doc_type, r.doc_count, ...(both ? [r.photo_count] : []), r.time_value || pill('Needs an answer', 'amber'), r.retention_period || pill('Needs an answer', 'amber'), r.restrictions, r.monitoring, [r.sorted_by, r.sort_date].filter(Boolean).join(' '), [r.encoded_by, r.encode_date].filter(Boolean).join(' '), heads(r, 'theme'), heads(r, 'people'), r.year], 1400, of('folder').filter((r) => !isPhotos(r))),
+    section('folder', 'Folders of photographs', ['Folder', 'Rec. group', 'General theme', 'Sub-theme', 'LC headings', 'Event detail', 'People / orgs', 'Photos', 'Year', 'Month', 'Day', 'Label on enclosure', 'Sorted'], (r) => [r.record_group, heads(r, 'theme'), heads(r, 'sub_theme'), heads(r, 'lcsh'), r.event_detail, heads(r, 'people'), r.photo_count, r.year, r.month, r.day, r.enclosure_label, [r.sorted_by, r.sort_date].filter(Boolean).join(' ')], 1400, of('folder').filter(isPhotos)),
     section('sheet', 'Contact sheets', ['Sheet', 'Sleeve label (as written)', 'Strips', 'Old ID', 'Next step', 'Described'], (r) => [r.label_text, r.strips, r.legacy_id, r.next_step, r.objectid ? link('Open', nav('form', { rid: r.objectid })) : 'Not yet']),
     section('av', 'Tapes and discs', ['Item', 'Format', 'Label on item', 'Content type', 'Date', 'Condition'], (r) => [r.media_format, r.label_text || r.alt_title || 'No label', r.content_type, r.date || 'Undated', r.condition.split(':')[0]]),
     section('object', 'Objects, books and documents', ['Item', 'Type', 'Name or description', 'Date', 'Condition', 'Storage'], (r) => [r.object_type, r.label_text || r.description, r.date, r.condition, r.storage]),
@@ -64,12 +71,12 @@ export function entryPage(app, nav) {
   const acc = list.find((a) => a.accession_no === box.accession_no), shut = kind !== 'treat' && !(acc && canInventory(acc));
   const covers = [[box.container_id, `The whole box (${box.container_id})`], ...inBox(recs, box.container_id).map((r) => [r.id, `${r.id.slice(box.container_id.length + 1)} · ${nameOf(r.kind, r).slice(0, 70)}`])];
   const last = app.lastEntry?.box === box.container_id && app.lastEntry.kind === kind ? app.lastEntry.values : {}, [priority, target] = captureFor(box);
-  const start = { treat: { covers: st.covers || box.container_id, condition: box.condition, done_by: who, date_done: today() }, digi: { covers: st.covers || box.container_id, priority, target }, folder: last }[kind] || {};
+  const start = { treat: { covers: st.covers || box.container_id, condition: box.condition, done_by: who, date_done: today() }, digi: { covers: st.covers || box.container_id, priority, target }, folder: { holds: holdsFor(box.main_format), ...last } }[kind] || {};
   const form = !shut && rec?.status !== 'Removed' && app.makeForm(`${kind}-${id}-${rec?.version || 0}-${st.round || 0}`, { kind, rec, values: rec || start, parent: rec ? rec.id : null, choices: { covers }, cancel: back, again: !care, againLabel: `Save and add the next ${thing}`, label: rec ? 'Save changes' : 'Save',
     after: kind === 'digi' ? (f) => h(SumTool, { form: f }) : null,
     save: (v, version) => (rec ? store.updateRecord(kind, rec.id, v, version) : store.createRecord(kind, box.container_id, v)),
     saved: (newId, v, again) => {
-      app.lastEntry = { box: box.container_id, kind, values: { record_group: v.record_group, theme: v.theme, wanted: writeWanted(waiting(v, 'theme').map((w) => ['theme', w])), sorted_by: v.sorted_by, sort_date: v.sort_date } };
+      app.lastEntry = { box: box.container_id, kind, values: { ...(v.holds && { holds: v.holds }), record_group: v.record_group, theme: v.theme, wanted: writeWanted(waiting(v, 'theme').map((w) => ['theme', w])), sorted_by: v.sorted_by, sort_date: v.sort_date } };
       toast(/Mold|Pests|vinegar/i.test(v.problems || '') ? `${newId} is saved. Mold, pests or decay were marked: keep it apart and tell the focal person.` : `${newId} is saved.`);
       if (again) { app.setState({ round: (st.round || 0) + 1 }); scrollTo(0, 0); app.load(); } else back();
     } });

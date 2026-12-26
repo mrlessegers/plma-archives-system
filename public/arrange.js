@@ -1,6 +1,6 @@
 // Stage 3, Arrangement: one project for each collection, in the seven steps of the NYU manual. Every change saves at once.
+import { folderName } from './lists.js';
 import { h } from './preact.js';
-import { waiting } from './heading-lists.js';
 import { COLLECTIONS, DECISIONS, SURVEY, collectionName } from './fields.js';
 import { FINISH, HOURS, LEVELS_OF_WORK, PREP, RATINGS, list, parse, planActions, seriesTree } from './records.js';
 import { bar, button, chips, csvLink, head, link, need, note, pill, table } from './parts.js';
@@ -22,7 +22,7 @@ export function arrangePage(app, nav) {
   const ticks = (key) => list(plan?.[key]), toggle = (key, i) => save((p) => { const on = list(p[key]); return { [key]: (on.includes(String(i)) ? on.filter((x) => x !== String(i)) : [...on, String(i)]).join('; ') }; });
   const checklist = (key, rows) => [h('ul', { class: 'ticks' }, rows.map(([t, d], i) => { const on = ticks(key).includes(String(i)); return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: on, onChange: () => toggle(key, i) }), h('span', null, h('strong', null, t), h('span', { class: 'note' }, d)))); })), note(`${ticks(key).length} of ${rows.length} done.`)];
   const area = (label, key, patch, hint, off) => h('label', { class: 'fld wide' }, label, h('textarea', { rows: 3, key: code + key, maxLength: 4000, defaultValue: plan?.[key] || '', disabled: off, onChange: (e) => patch(e.target.value) }), hint && h('span', { class: 'hint' }, hint));
-  const assign = parse(plan?.assign, {}), units = level === '3' ? folders.map((f) => [f.id, f.event_detail || f.theme || waiting(f, 'theme')[0]]) : boxes.map((b) => [b.container_id, [b.main_format, sv(b).outline || b.contents_summary].filter(Boolean).join(' · ')]);
+  const assign = parse(plan?.assign, {}), units = level === '3' ? folders.map((f) => [f.id, folderName(f)]) : boxes.map((b) => [b.container_id, [b.main_format, sv(b).outline || b.contents_summary].filter(Boolean).join(' · ')]);
   const done = [ticks('prep').length === PREP.length, boxes.length > 0 && boxes.every((b) => sv(b).outline), boxes.length > 0 && boxes.every((b) => sv(b).decision), approved, approved && (level === '1' || (units.length > 0 && units.every(([u]) => assign[u]))), tree.length > 0 && tree.every((n) => cat.some((r) => r.objectid === codeOf(n))), ticks('finish').length === FINISH.length];
   function codeOf(n) { const up = n.parent && tree.find((t) => t.id === n.parent); return [code, up?.code, n.code].filter(Boolean).join('_').toLowerCase(); }
   const act = (a) => async () => { const got = a.note ? await ask({ title: a.label, label: a.note, ok: a.label, required: true }) : { note: '' }; if (got) app.saveSoon(() => store.actPlan(code, a.key, got.note, app.planNow.plan?.version), 'Saved.'); };

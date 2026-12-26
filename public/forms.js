@@ -1,6 +1,6 @@
 // The saving forms, drawn from public/fields.js and placed inside the pages.
 import { h, Component, createRef } from './preact.js';
-import { FORMS, fieldsOf } from './fields.js';
+import { FORMS, fieldsOf, holdsOf, isAsked, isRequired } from './fields.js';
 import { checkWith, headingFields, waiting, words, writeWanted } from './heading-lists.js';
 import { HeadingPicker } from './heading-picker.js';
 import { ask, plural, shrink, toast } from './ui.js';
@@ -55,12 +55,16 @@ export class Form extends Component {
 
   read() {
     const el = this.form.current, out = {};
-    for (const f of fieldsOf(this.props.kind)) out[f.name] = f.type === 'wanted' ? (this.usesLists ? writeWanted(Object.entries(this.heads).flatMap(([n, x]) => x.asked.map((w) => [n, w]))) : this.start[f.name]) : f.type === 'heading' && this.usesLists ? this.heads[f.name].value.join('; ') : f.type === 'checks' ? [...el.querySelectorAll(`[name="${f.name}"]:checked`)].map((c) => c.value).join('; ') : el.elements[f.name].value;
+    for (const f of fieldsOf(this.props.kind)) out[f.name] = f.auto || !this.shows(f) ? this.start[f.name] : f.type === 'wanted' ? (this.usesLists ? writeWanted(Object.entries(this.heads).flatMap(([n, x]) => x.asked.map((w) => [n, w]))) : this.start[f.name]) : f.type === 'heading' && this.usesLists ? this.heads[f.name].value.join('; ') : f.type === 'checks' ? [...el.querySelectorAll(`[name="${f.name}"]:checked`)].map((c) => c.value).join('; ') : el.elements[f.name].value;
     return out;
   }
   touch = (e) => {
     const f = fieldsOf(this.props.kind).find((x) => x.name === e.target.name);
     if (f?.exclusive && e.target.checked) this.form.current.querySelectorAll(`[name="${f.name}"]`).forEach((c) => { if ((c.value === f.exclusive) !== (e.target.value === f.exclusive)) c.checked = false; });
+    // Another answer here changes the questions. What is already filled in stays, and stays in sight.
+    if (f?.name === 'holds') { this.start = this.read(); this.forceUpdate(); }
+    const period = f?.name === 'time_value' && this.form.current.elements.retention_period;
+    if (period && (e.target.value === 'Permanent' || period.value === 'Permanent')) period.value = e.target.value === 'Permanent' ? 'Permanent' : '';
     if (f) { this.dirty = true; this.props.touched(this); }
   };
   fail(errors, message) {
@@ -100,11 +104,12 @@ export class Form extends Component {
         onChange: (next) => { this.heads[f.name] = next; this.dirty = true; this.props.touched(this); this.forceUpdate(); } }) : h('input', { id, disabled: true, placeholder: 'Opening the list…' }), extra);
   }
 
+  shows = (f) => f.type === 'wanted' || isAsked(f, this.start) || !!this.start[f.name];
   field(f) {
-    if (f.type === 'wanted') return null;
+    if (f.type === 'wanted' || f.auto || !this.shows(f)) return null;
     const err = this.state.errors[f.name], v = this.start[f.name], id = 'f-' + f.name;
     const about = { 'aria-describedby': `${id}-h`, 'aria-invalid': err ? 'true' : undefined };
-    const label = [f.label, f.required && h('span', { class: 'req' }, ' (required)')];
+    const label = [f.label, isRequired(f, this.start) && h('span', { class: 'req' }, ' (required)')];
     const extra = h('span', { id: id + '-h', class: 'hint' }, f.hint, err && h('span', { class: 'err' }, err));
     if (f.type === 'heading' && this.usesLists) return this.pickHeading(f, label, extra, id, err);
     if (f.type === 'checks') {
@@ -119,10 +124,18 @@ export class Form extends Component {
     return h('div', { class: 'fld' + (f.type === 'area' ? ' wide' : '') }, h('label', { for: id }, label), input, extra);
   }
 
+  isMore = (f) => !!f.more?.includes(holdsOf(this.start));
+  more(s) {
+    const fields = s.fields.filter(this.isMore);
+    if (!fields.length) return null;
+    const open = fields.some((f) => this.state.errors[f.name] || this.start[f.name]);
+    return h('details', { class: 'wide more', open: open || undefined }, h('summary', null, 'More details (optional)'), h('div', { class: 'live-form more-in' }, fields.map((f) => this.field(f))));
+  }
+
   render({ kind, rec, parent, store, again, againLabel, cancel, label, photoTitle, photoNote, noPhotos, after }, { busy, message, files }) {
     return h('form', { ref: this.form, class: 'live-form', noValidate: true, onInput: this.touch, onSubmit: this.submit },
       FORMS[kind].map((s, i) => h('fieldset', null, h('legend', null, `${FORMS[kind].length > 1 ? i + 1 + '. ' : ''}${s.title}`),
-        (s.note || s.std) && h('p', { class: 'wide note' }, s.note, s.note && s.std ? ' ' : '', s.std && `(${s.std})`), s.fields.map((f) => this.field(f)))),
+        (s.note || s.std) && h('p', { class: 'wide note' }, s.note, s.note && s.std ? ' ' : '', s.std && `(${s.std})`), s.fields.map((f) => (this.isMore(f) ? null : this.field(f))), this.more(s))),
       after && after(this),
       !noPhotos && h('div', { class: 'refphotos' }, h('strong', null, photoTitle || 'Reference photos (optional)'),
         h('span', { class: 'note' }, photoNote || 'Quick phone photos of the material as found: the box, labels, condition. They are made smaller when saved and are not the preservation scans.'),

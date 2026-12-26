@@ -216,9 +216,12 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '2';
+const LAYOUT = '3';
 const MORE_COLUMNS = {
-  folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']], av: [['wanted', 'Headings waiting for an admin']],
+  folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
+    ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
+    ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date']],
+  av: [['wanted', 'Headings waiting for an admin']],
   catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']],
 };
 const HEADING_TAB = [['id', 'Heading ID'], ['kind', 'Kind'], ['heading', 'Heading'], ['source', 'Source'], ['uri', 'Library of Congress address'], ['use_for', 'Other spellings'], ['broader', 'Theme above it'], ['related', 'Related headings'], ['note', 'Note'], ['shown', 'Show to researchers'],

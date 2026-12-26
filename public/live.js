@@ -6,11 +6,16 @@ import { STAGES, actionsFor, canInventory, isHazard, pathOf, stageNow } from './
 import { PUBLIC_PAGES, practice, recordsPlace, CSV_FILES } from './store.js';
 import { Form, Photos } from './forms.js';
 import { describePages } from './describe.js';
+import { FORM_TITLES, kindFor } from './lists.js';
 import { ask, plural, toast, today, when } from './ui.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
 export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', 'tasks', 'vols', 'howto', 'sites', 'access', 'refs', 'invh', 'intro'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
+const LEVELS = {
+  folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
+  item: { kinds: ['av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as tapes, digital files, objects, books, and documents that need their own entry.' },
+};
 const LISTS = ['folder', 'sheet', 'av', 'object'], NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet'], tasks: ['report', 'volunteer', 'guide', 'site'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
 export const isReady = (s) => ['job', ...(NEEDS[s.screen] || [])].every((k) => s.recs?.[k]);
 const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form'];
@@ -159,12 +164,13 @@ export class LivePages extends Component {
       rows: list.filter((a) => !AF || a.status === AF).map((a) => ({ ...row(a), next: nextStep(a), open: record(a) })),
       chips: statuses.map((k) => chip(`${k || 'All'} (${list.filter((a) => !k || a.status === k).length})`, AF === k, () => this.setState({ accf: k }))),
       csv: CSV_FILES.map(([kind, file, label]) => ({ label, go: () => store.exportCsv(kind, file).catch((e) => toast(e.message || 'The download did not finish.')) })),
-      newIntake: nav('flow'), none: !list.length, noneText: st.list ? 'No accessions yet. Log the first one when material arrives.' : wait,
+      newIntake: nav('flow'), none: !list.some((a) => !AF || a.status === AF), noneText: list.length ? 'No accession has this status now. Choose All to see the others.' : st.list ? 'No accessions yet. Log the first one when material arrives.' : wait,
     };
-    const manifests = { rows: list.map((a) => ({ ...row(a), ...heldRow(a),
+    const noManifests = { none: !list.length, noneText: st.list ? 'No accessions yet. Log an intake first, and it appears here.' : wait };
+    const manifests = { ...noManifests, rows: list.map((a) => ({ ...row(a), ...heldRow(a),
       levels: !canInventory(a) ? 'Held: not cleared for inventory' : [a.status === 'Bulk inventoried' && 'Bulk', a.boxes_done && `Box (${a.boxes_done}${a.boxes_counted ? ' of ' + a.boxes_counted : ''})`].filter(Boolean).join(', ') || 'None yet',
       open: canInventory(a) ? open(a.accession_no, lastTab(a)) : record(a) })) };
-    const later = { title: 'Accession manifest for ' + (STAGES[st.pstage - 1] || ''), rows: list.map((a) => ({ ...row(a), ...heldRow(a),
+    const later = { ...noManifests, title: 'Accession manifest for ' + (STAGES[st.pstage - 1] || ''), rows: list.map((a) => ({ ...row(a), ...heldRow(a),
       prog: !canInventory(a) ? 'Held: not cleared for inventory' : { done: 'Done for this accession', skipped: 'Skipped' }[pathOf(a)[st.pstage]] || 'Not done yet',
       open: canInventory(a) ? open(a.accession_no, 'bulk', { mStage: st.pstage }) : record(a) })) };
     const IF = st.ivf || '', cleared = list.filter((a) => a.status === 'Cleared');
@@ -178,7 +184,7 @@ export class LivePages extends Component {
           l1: can ? open(b.accession_no, 'bulk') : a && record(a), l2: can ? nav('boxform', { aid: b.accession_no, bid: b.container_id }) : a && record(a), l3: lists(b.container_id), l4: lists(b.container_id), job: job(b, '2. Inventory', `Inventory ${b.container_id}`) };
       }),
       chips: ['', 'Count only', 'Folder list', 'Item list'].map((k) => chip(`${k || 'All boxes'} (${boxes.filter((b) => !k || b.listing_method === k).length})`, IF === k, () => this.setState({ ivf: k }))),
-      none: !boxes.length, noneText: st.boxes ? 'No boxes yet. Open a cleared accession above, count its boxes, then fill in a form for each one.' : wait,
+      none: !boxes.some((b) => !IF || b.listing_method === IF), noneText: boxes.length ? 'No box is set to this. Choose All boxes to see the others.' : st.boxes ? 'No boxes yet. Open a cleared accession above, count its boxes, then fill in a form for each one.' : wait,
       goBulk: cleared.length ? open(cleared.at(-1).accession_no, 'bulk') : () => toast('Every cleared accession is already counted. Clear one in Intake first.'),
       goBox: nav('boxform'), goLists: nav('folders'), goArr: nav('arr'),
     };
@@ -216,7 +222,15 @@ export class LivePages extends Component {
         return { name, state: { Current: 'You are here', Checking: 'Check condition' }[state] || state, sym: sym || String(n), bg, fg, border, stFg, lineDisp: n === 1 ? 'none' : 'block', lineBg: n > 1 && passed(n - 1) ? '#1F5F5B' : '#C9C3B4' };
       });
       const listBy = (b) => ({ id: b.container_id, fmt: b.main_format, listing: b.listing_method, where: `${b.site}, ${b.shelf_location}`, condition: [b.condition, b.hazards].filter(Boolean).join('. '), what: b.contents_summary, open: nav('boxform', { aid: no, bid: b.container_id }), go: lists(b.container_id), n: LISTS.reduce((n, k) => n + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0) });
-      const folderBoxes = rec.boxes.filter((b) => b.listing_method === 'Folder list').map(listBy), itemBoxes = rec.boxes.filter((b) => b.listing_method === 'Item list').map(listBy);
+      // Levels 3 and 4 show every box, the ones meant for that level first: a box can hold folders and single items together.
+      const level = LEVELS[tab], levelBoxes = level && {
+        listLead: level.lead, listHead: level.head,
+        listBoxes: rec.boxes.map((b) => {
+          const first = kindFor(b.main_format), n = level.kinds.reduce((sum, k) => sum + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0);
+          return { ...listBy(b), found: n || 'None yet', top: b.listing_method === level.method || n > 0,
+            add: [...level.kinds].sort((x, y) => (y === first) - (x === first)).map((k) => ({ label: FORM_TITLES[k][2], go: nav('entry', { x: `${k}-${b.container_id}` }) })) };
+        }).sort((x, y) => y.top - x.top),
+      };
       const go = (k, label) => chip(label, tab === k, () => this.setState({ mTab: k, mMsg: '' }));
       Object.assign(mf, {
         a: { ...row(acc), boxLine: rec.boxes.map((b) => b.container_id).join(', ') || 'None listed yet' }, status: acc.status, held: !can, hasMsg: !!st.mMsg, msg: st.mMsg || '',
@@ -226,18 +240,18 @@ export class LivePages extends Component {
           openCur: { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit'), 6: nav('desc'), 7: nav('access'), 8: nav('refs') }[now] || nav('manifest', { mStage: now, aid: no, mTab: lastTab(acc), mMsg: '' }),
           markCur: stage('done', `${STAGES[now - 1]} is marked done.`), skipCur: stage('skipped', `${STAGES[now - 1]} is skipped.`),
           undoDisp: now > 2 ? 'inline' : 'none', undoName: STAGES[now - 2] || '', undo: stage('', `${STAGES[now - 2]} is open again.`),
-          noBoxes: !rec.boxes.length,
+          noBoxes: !rec.boxes.length, hasBoxes: rec.boxes.length > 0,
           boxRows: rec.boxes.map((b) => { const n = can ? Number(b.box_stage) || Math.min(now, 8) : 1, move = (k) => () => this.change(() => store.moveBox(b.container_id, k, b.version), `${b.container_id} is now at ${STAGES[k - 1]}.`);
             return { id: b.container_id, fmt: b.main_format, label: `${n}. ${STAGES[n - 1]}${can ? '' : ' (held)'}`, pct: Math.round(100 * n / 8) + '%', advDisp: can && n < 8 ? 'inline' : 'none', backDisp: can && n > 2 ? 'inline' : 'none', adv: move(n + 1), prev: move(n - 1) }; }) },
-        isBulk: can && stg === 2 && tab === 'bulk', isBox: can && stg === 2 && tab === 'box', isFolder: can && stg === 2 && tab === 'folder', isItem: can && stg === 2 && tab === 'item',
+        isBulk: can && stg === 2 && tab === 'bulk', isBox: can && stg === 2 && tab === 'box', isFolder: can && stg === 2 && tab === 'folder', isList: can && stg === 2 && !!LEVELS[tab],
         notInv: can && stg !== 2, 
         bulkForm: this.makeForm(`bulk-${no}-${rec.bulk?.version || 0}`, { kind: 'bulk', rec: rec.bulk, values: rec.bulk || { date_counted: today() }, parent: null, label: 'Save bulk inventory',
           save: async (values, version) => { await store.saveBulk(no, values, version); return no; },
           saved: () => { this.setState({ mTab: 'box', mMsg: `Bulk inventory saved for ${no}. Next: a form for each box.` }); this.load(); } }),
-        boxes: rec.boxes.map(listBy), noBoxes: !rec.boxes.length, addBox: nav('boxform', { aid: no }),
+        boxes: rec.boxes.map(listBy), noBoxes: !rec.boxes.length, hasBoxes: rec.boxes.length > 0, addBox: nav('boxform', { aid: no }),
         progress: counted ? (left > 0 ? `${rec.boxes.length} of ${plural(counted, 'counted box')} have a form. ${left} to go.` : `Every counted box has a form (${rec.boxes.length}).`) : 'The boxes are not counted yet. A bulk inventory first gives you a number to work toward.',
         toFolder: go('folder').pick, toItem: go('item').pick, toArr: nav('arr', { x: acc.collection_code }),
-        folderBoxes, folderNone: !folderBoxes.length, itemBoxes, itemNone: !itemBoxes.length,
+        ...levelBoxes,
 stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: 'Open Digitization' }[stg] || '', { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit') }[stg], 'main')],
         refBoxes: rec.boxes.map((b) => ({ ...listBy(b), cta: 'Open the box list' })),
       });
