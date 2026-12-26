@@ -1,6 +1,6 @@
 <footer class="plma-foot mt-auto">
     <div class="container">
         <p>{{ site.organization-name }}. Some records are not shown here. <a href="{{ '/request.html' | relative_url }}">File a request</a> to ask about them, or to have something taken down.</p>
-        <p>Pages built {{ site.time | date: '%B %-d, %Y' }} with <a href="https://collectionbuilder.github.io/" rel="noopener">CollectionBuilder-CSV</a>.</p>
+        <p>Pages built {{ site.time | date: '%B %-d, %Y' }} with <a href="https://collectionbuilder.github.io/" rel="noopener">CollectionBuilder-CSV</a>.{% unless site.embedded %} <a class="plma-out" href="/admin/">Staff sign-in</a>{% endunless %}</p>
     </div>
 </footer>

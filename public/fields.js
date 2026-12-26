@@ -10,6 +10,7 @@ export const COLLECTIONS = [
   ['EILER', 'EILER Collection'],
   ['MDM', 'MayDay Multimedia Collection'],
   ['PISTON', 'PISTON Collection'],
+  ['TAMBISAN', 'Tambisan sa Sining Collection'],
 ];
 const FIRST = COLLECTIONS.length, NAMES = COLLECTIONS.map((c) => c[1]);
 // The collections that came later are saved as records: the code is the ID. Every list in the forms and pages follows these two.

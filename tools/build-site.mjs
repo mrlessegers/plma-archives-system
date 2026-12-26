@@ -36,8 +36,6 @@ for (const f of fs.readdirSync(to('collections'), { recursive: true }).map(Strin
     const form = hasForms(text);
     if (form) text = putForms(text);
     text = rules(text, form ? formRules : publicRules, quiet + (ids.has(id) ? `\n<meta name="plma-record" content="${id}">` : '')).replace('</body>', () => staff + (form ? '\n' + sender : '') + '\n</body>');
-    // Until the Sheet has its first approved Public record, every page says that what it shows is made up.
-    if (source === 'practice') text = text.replace('</header>', '</header>\n<p class="plma-sample">The records on these pages are made-up samples. The archive\'s own records will appear here once they are approved.</p>');
     if (!text.includes('Content-Security-Policy') || !/noindex/.test(text) || !text.includes(staff)) throw new Error(`${f} has lost its safety settings.`);
   }
   // Only pictures that a public page shows are copied.

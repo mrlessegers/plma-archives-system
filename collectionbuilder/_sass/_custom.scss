@@ -54,6 +54,7 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
     p { margin: 0; }
     a { color: $teal; text-decoration: underline; }
 }
+.plma-foot a.plma-out { color: $grey; display: inline-block; padding: 6px 0; }
 #scroll-to-top { font-size: 32px; }
 
 /* home */
@@ -80,7 +81,7 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
 }
 .plma-card:nth-child(3n+2) .cover { background: #D3CEC4; }
 .plma-card:nth-child(3n) .cover { background: #C2D1CD; }
-.plma-all { display: flex; align-items: center; justify-content: center; min-height: 160px; padding: 20px; border-radius: 4px; background: $teal; font: 600 22px "Source Serif 4", serif; text-align: center; }
+.plma-all { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 72px; padding: 16px; border-radius: 4px; background: $teal; font: 600 22px "Source Serif 4", serif; text-align: center; }
 main a.plma-all:not(.btn) { color: #FFFFFF; text-decoration: none; }
 main a.plma-all:not(.btn):hover { color: #FFFFFF; text-decoration: underline; }
 .plma-about { display: flex; flex-wrap: wrap; margin-top: 40px; background: #FFFFFF; border: 1px solid $line; border-radius: 4px; overflow: hidden;
@@ -91,7 +92,6 @@ main a.plma-all:not(.btn):hover { color: #FFFFFF; text-decoration: underline; }
 }
 
 .plma-kinds { display: flex; flex-wrap: wrap; gap: 8px; .btn { background: #FFFFFF; min-height: 40px; } }
-.plma-sample { background: #F3E3C3; color: #4A3A12; padding: 8px 24px; margin: 0; font-size: 14px; text-align: center; flex-shrink: 0; }
 
 /* the forms that anyone can fill in */
 .plma-ways .plma-card > div { min-height: 0; }
