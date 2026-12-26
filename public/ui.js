@@ -18,6 +18,9 @@ export function ask({ title, label, ok, required }) {
   return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'ok' ? { note: note.value } : null), { once: true }));
 }
 
+// Asked before anything is approved for people outside the archive.
+export const mayGoPublic = (rec) => rec.access_level !== 'Public' || ask({ title: `Approve "${rec.title}" for the public pages? Anyone will be able to see it.`, ok: 'Approve for the public' });
+
 // Redrawing the picture makes it small and drops hidden details such as the GPS location.
 export async function shrink(file) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });

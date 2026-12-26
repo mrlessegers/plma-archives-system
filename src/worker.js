@@ -55,12 +55,14 @@ const HEADERS = {
 };
 // CollectionBuilder writes some styles inside its pages, so those pages allow them. Scripts must be files of this site.
 const CB_HEADERS = { ...HEADERS, 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
+// Anyone may open the collection pages. They stay out of search engines until PLMA decides otherwise.
+const PUBLIC_HEADERS = { ...CB_HEADERS, 'Cache-Control': 'no-cache' };
 const json = (body, status = 200) => Response.json(body, { status, headers: HEADERS });
 const MAX_PHOTO = 1_400_000; // characters of base64, safely under D1's 2 MB row limit
 
 async function api(request, env, url, who) {
   const core = makeCore(d1Repo(env.DB, env.PHOTOS), who);
-  const [, , what, rawId, rawSub] = url.pathname.split('/');
+  const [, , , what, rawId, rawSub] = url.pathname.split('/');
   const id = rawId && decodeURIComponent(rawId), sub = rawSub && decodeURIComponent(rawSub), m = request.method, route = `${m} ${what}${id ? '/:id' : ''}${sub ? '/' + (what === 'records' ? ':sub' : sub) : ''}`;
   if (m !== 'GET' && (request.headers.get('Origin') !== url.origin || !request.headers.get('X-PLMA'))) return json({ error: 'This request did not come from the PLMA site.' }, 403);
   const body = async () => { try { return (await request.json()) || {}; } catch { throw Object.assign(new Error('The form could not be read.'), { status: 400, safe: true }); } };
@@ -133,20 +135,62 @@ async function api(request, env, url, who) {
   return json({ error: 'Not found.' }, 404);
 }
 
-// Pictures on the collection pages. Only pictures of approved records that researchers may see are sent.
+// Pictures on the collection pages. Only pictures of approved records marked Public are sent.
 async function media(env, id) {
   const row = await env.PHOTOS.prepare('SELECT parent_id, data FROM photos WHERE id = ?').bind(id).first();
   if (!row || !(await makeCore(d1Repo(env.DB, env.PHOTOS), '').onPages(row.parent_id))) return new Response('Not found.', { status: 404, headers: HEADERS });
-  return new Response(Uint8Array.from(atob(row.data), (c) => c.charCodeAt(0)), { headers: { ...HEADERS, 'Content-Type': 'image/jpeg' } });
+  return new Response(Uint8Array.from(atob(row.data), (c) => c.charCodeAt(0)), { headers: { ...HEADERS, 'Cache-Control': 'no-cache', 'Content-Type': 'image/jpeg' } });
+}
+
+// Who has logged in through Cloudflare Access, or '' for a visitor. Cloudflare signs a token for each request; it is
+// checked here against Cloudflare's public keys, so a wrong or missing Access setting closes the admin pages.
+// ACCESS_TEAM and ACCESS_AUD are set in wrangler.jsonc. Without them only the pretend login of `npm run dev` works.
+let keys = { team: '', at: 0, list: [] };
+const bytes = (s) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+async function signedIn(request, env, ctx) {
+  if (!env.ACCESS_AUD || !env.ACCESS_TEAM) return (ctx.access && (await ctx.access.getIdentity())?.email) || '';
+  try {
+    const [head, body, signature, extra] = (request.headers.get('Cf-Access-Jwt-Assertion') || '').split('.');
+    if (!signature || extra !== undefined) return '';
+    const parse = (s) => JSON.parse(new TextDecoder().decode(bytes(s))), { alg, kid } = parse(head), claims = parse(body), team = `https://${env.ACCESS_TEAM}.cloudflareaccess.com`, now = Date.now() / 1000;
+    if (alg !== 'RS256' || claims.iss !== team || ![].concat(claims.aud).includes(env.ACCESS_AUD) || !(claims.exp > now) || claims.nbf > now + 60) return '';
+    const find = () => keys.team === team && keys.list.find((k) => k.kid === kid);
+    // Cloudflare changes its keys every few weeks. An unknown key is looked up again, at most once a minute.
+    if (keys.team !== team || Date.now() - keys.at > (find() ? 36e5 : 6e4)) { const r = await fetch(team + '/cdn-cgi/access/certs'); if (r.ok) keys = { team, at: Date.now(), list: (await r.json()).keys }; }
+    if (!find()) return '';
+    const key = await crypto.subtle.importKey('jwk', find(), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return (await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, bytes(signature), new TextEncoder().encode(`${head}.${body}`))) ? String(claims.email || '') : '';
+  } catch (e) { console.error('Login check', e.message); return ''; }
+}
+
+const plain = (text, status) => new Response(text, { status, headers: HEADERS });
+const go = (to) => new Response(null, { status: 302, headers: { ...HEADERS, Location: to } });
+async function file(env, request, url, path, headers, missing) {
+  const page = await env.ASSETS.fetch(new Request(new URL(path + url.search, url), { method: request.method, headers: request.headers }));
+  if (page.status === 404) return plain(missing, 404);
+  const out = new Headers(page.headers);
+  for (const [k, v] of Object.entries(headers)) out.set(k, v);
+  return new Response(page.body, { status: page.status, headers: out });
 }
 
 export default {
   async fetch(request, env, ctx) {
-    // Closed unless Cloudflare Access has signed this person in. This covers the pages as well as the data.
-    const email = ctx.access && (await ctx.access.getIdentity())?.email;
-    if (!email) return new Response('This site is for signed-in PLMA staff only.', { status: 403, headers: HEADERS });
-    const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) {
+    const url = new URL(request.url), path = url.pathname, reading = ['GET', 'HEAD'].includes(request.method);
+
+    // 1. Open to everyone: the collection pages. They are built only from approved records marked Public, and share the fonts.
+    if (path === '/' && reading) return go('/collections/');
+    if ((path === '/collections' || path.startsWith('/collections/')) && reading) {
+      const picture = path.match(/^\/collections\/media\/([\w-]+)\.jpg$/);
+      return picture ? media(env, picture[1]) : file(env, request, url, path, PUBLIC_HEADERS, 'This page is not on the collection pages. They may not have been built yet.');
+    }
+    if (path.startsWith('/fonts/') && reading) return file(env, request, url, path, PUBLIC_HEADERS, 'Not found.');
+
+    // 2. Admins only: the system, its data and the volunteer program. Anything else does not exist.
+    if (path === '/admin') return go('/admin/');
+    if (!path.startsWith('/admin/')) return plain('Not found.', 404);
+    const email = await signedIn(request, env, ctx);
+    if (!email) return plain('This part of the site is for PLMA admins who have logged in.', 403);
+    if (path.startsWith('/admin/api/')) {
       try { return await api(request, env, url, email); } catch (e) {
         if (e.name === 'URIError') return json({ error: 'Not found.' }, 404);
         if (e.status && !e.taken) return json({ error: e.message, errors: e.errors }, e.status);
@@ -154,13 +198,7 @@ export default {
         return json({ error: 'The record could not be saved or opened. Nothing was changed. Try again.' }, 500);
       }
     }
-    const cb = url.pathname === '/collections' || url.pathname.startsWith('/collections/');
-    const picture = url.pathname.match(/^\/collections\/media\/([\w-]+)\.jpg$/);
-    if (picture) return media(env, picture[1]);
-    const page = await env.ASSETS.fetch(request);
-    if (cb && page.status === 404) return new Response('This page is not on the collection pages. They may not have been built yet.', { status: 404, headers: HEADERS });
-    const headers = new Headers(page.headers);
-    for (const [k, v] of Object.entries(cb ? CB_HEADERS : HEADERS)) headers.set(k, v);
-    return new Response(page.body, { status: page.status, headers });
+    const inside = path.slice('/admin'.length);
+    return file(env, request, url, inside === '/index.html' ? '/' : inside, HEADERS, 'Not found.');
   },
 };

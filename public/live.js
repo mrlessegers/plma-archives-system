@@ -3,7 +3,7 @@
 import { h, Component } from './preact.js';
 import { FORMS, collectionName } from './fields.js';
 import { STAGES, actionsFor, canInventory, isHazard, pathOf, stageNow } from './core.js';
-import { practice, CSV_FILES } from './store.js';
+import { PUBLIC_PAGES, practice, CSV_FILES } from './store.js';
 import { Form, Photos } from './forms.js';
 import { describePages } from './describe.js';
 import { ask, plural, toast, today, when } from './ui.js';
@@ -17,7 +17,7 @@ const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form']
 const PLACE = ['x', 'screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
 // The collection pages are built by CollectionBuilder and live in public/collections/.
 const PAGES = { home: 'index', browse: 'browse', photos: 'photos', bb: 'bb', kmu: 'kmu', eiler: 'eiler', mdm: 'mdm', piston: 'piston' };
-const pageUrl = (page) => `collections/${PAGES[page] || 'index'}.html`;
+const pageUrl = (page) => `${PUBLIC_PAGES}${PAGES[page] || 'index'}.html`;
 const TABS = ['bulk', 'box', 'folder', 'item'];
 const dash = (no) => no.replace('.', '-');
 
@@ -40,7 +40,7 @@ export function fromHash(hash) {
   if (d) return d[1] === 'pages' ? { screen: 'cb', page: d[2] } : { screen: 'form', rid: '', under: '', [d[1] === 'form' ? 'rid' : 'under']: d[2].replaceAll('-', '_') };
   if (/^#?(form|under)-?$/.test(hash)) return { screen: 'desc' };
   const m = hash.replace(/^#/, '').match(/^([a-z]+)(?:-(\d{4})-(\d{3,}))?(?:-([2-5])-([a-z]+))?(?:-([A-Z]+-BOX-\d{3}))?(?:-([1-8]))?$/);
-  if (!m || !['home', 'login', 'proc', 'flow', 'acc', 'manifest', 'boxform', 'desc'].includes(m[1])) return null;
+  if (!m || !['home', 'login', 'visit', 'proc', 'flow', 'acc', 'manifest', 'boxform', 'desc'].includes(m[1])) return null;
   const no = m[2] ? `${m[2]}.${m[3]}` : '';
   if (['acc', 'manifest'].includes(m[1]) && !no) return { screen: 'proc', pstage: 1 };
   if (m[1] === 'flow') return { screen: 'flow', edit: no };
@@ -83,7 +83,7 @@ export class LivePages extends Component {
   }
   async load() {
     const me = (this.loadNo = (this.loadNo || 0) + 1), s = this.state;
-    if (s.screen === 'login') return;
+    if (s.screen === 'login' || s.screen === 'visit') return;
     const no = s.screen === 'flow' ? s.edit : ['acc', 'manifest', 'boxform'].includes(s.screen) ? s.aid : '';
     const set = (x) => { if (me === this.loadNo) super.setState(x); };
     if (s.rec && s.rec.acc.accession_no !== no) set({ rec: null });
@@ -94,11 +94,11 @@ export class LivePages extends Component {
       set({ list, boxes, rec });
       if (me === this.loadNo) super.setState((now) => ({ recs: { ...now.recs, ...Object.fromEntries(kinds.map((k, i) => [k, rows[i]])) } }));
       if (NEEDS_CATALOG.includes(s.screen) && !['desc', 'form'].includes(s.screen)) set({ cat: await store.listCatalog() });
-      if (s.screen === 'home' || s.screen === 'desc') set({ built: await fetch('collections/built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) });
+      if (s.screen === 'home' || s.screen === 'desc') set({ built: await fetch(PUBLIC_PAGES + 'built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) });
       if (s.screen === 'arr') await this.loadPlan(s.x.split('-')[0] || 'BB', me);
       if (s.screen === 'tasks') { const job = s.x.match(/JO-\d+$/)?.[0]; set({ reclog: job && rows[0].some((j) => j.id === job) ? (await store.getRecord('job', job)).log : null }); }
       if (['desc', 'form'].includes(s.screen)) {
-        const [cat, one, built] = await Promise.all([this.props.store.listCatalog(), s.screen === 'form' && s.rid ? this.props.store.getCatalog(s.rid).catch(() => null) : null, fetch('collections/built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
+        const [cat, one, built] = await Promise.all([this.props.store.listCatalog(), s.screen === 'form' && s.rid ? this.props.store.getCatalog(s.rid).catch(() => null) : null, fetch(PUBLIC_PAGES + 'built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
         set({ cat, catlog: one?.log, built });
       }
     } catch (e) { set({ problem: e.message }); }
@@ -267,10 +267,10 @@ stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: '
 
     const describing = ['desc', 'form'].includes(st.screen), dsc = describing ? describePages(this, nav) : null;
     const live = X_PAGES.includes(st.screen) || ['home', 'proc', 'desc', 'form', 'cb', 'acc', 'manifest', 'flow', 'boxform'].includes(st.screen);
-    return { dsc, cbFrame: st.screen === 'cb' && practice ? h('iframe', { class: 'cb-frame', title: 'Collection pages', src: pageUrl(st.page), key: st.page }) : null, ac, mf, intake, bx, accessions, manifests, later, inv,
+    return { dsc, cbFrame: ['cb', 'visit'].includes(st.screen) && practice ? h('iframe', { class: 'cb-frame', title: 'Collection pages', src: pageUrl(st.page), key: st.screen + st.page }) : null, ac, mf, intake, bx, accessions, manifests, later, inv,
       left: list.reduce((n, a) => n + (canInventory(a) ? Math.max(0, a.boxes_counted - a.boxes_done) : 0), 0),
       problem: st.problem, who: practice ? 'Practice user' : this.props.who,
-      banner: st.screen === 'cb' ? 'Practice copy. These pages were built by CollectionBuilder from the made-up descriptions in Processing > Description.' : live ? (practice ? 'Practice copy. This page saves what you enter, so use made-up records only.' : '')
+      banner: st.screen === 'cb' ? 'Practice copy. This is what the public sees: only made-up records that are approved and marked Public.' : live ? (practice ? 'Practice copy. This page saves what you enter, so use made-up records only.' : '')
         : '' };
   }
 }

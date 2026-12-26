@@ -23,7 +23,7 @@ export const ACC = { collection_code: 'KMU', date_received: '2026-12-01', receiv
 export const BULK = { box_count: '3', rough_extent: '3 boxes', overall_condition: 'Good', priority: 'Normal', counted_by: 'Sample', date_counted: '2026-12-02' };
 export const BOX = { box_no: '1', site: 'PLMA Office', shelf_location: 'Room A', container_type: 'Box', main_format: 'Documents', contents_summary: 'Sample', condition: 'Good', access_limit: 'Staff only', listing_method: 'Count only', inventoried_by: 'Sample', date_inventoried: '2026-12-03' };
 
-export async function step(call, id, key, note) { const { rec } = (await call('GET', '/api/catalog/' + id)).body; return call('POST', `/api/catalog/${id}/actions`, { key, note, version: rec.version }); }
+export async function step(call, id, key, note) { const { rec } = (await call('GET', '/admin/api/catalog/' + id)).body; return call('POST', `/admin/api/catalog/${id}/actions`, { key, note, version: rec.version }); }
 export function memoryDb() {
   const docs = new Map();
   const snap = (k) => ({ id: k.split('/')[1], exists: docs.has(k), data: () => Object.freeze({ ...docs.get(k) }) });

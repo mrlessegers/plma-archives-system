@@ -2,12 +2,12 @@
 // Used by tools/export-collections.mjs. Only the columns named here ever leave the database.
 import { COLLECTIONS, LEVELS, RIGHTS } from './fields.js';
 
-// Why an approved record is still kept off the pages, or '' when it may appear. A level inherits the limits above it.
+// Anyone can open these pages. Why an approved record is still kept off them, or '' when it may appear. A level inherits the limits above it.
 export function hiddenBecause(rec, byId) {
   for (let r = rec, i = 0; r; r = byId.get(r.part_of), i++) {
-    if (r.access_level === 'Staff only') return r === rec ? 'Staff only' : `${r.title} is staff only`;
+    if (r.access_level !== 'Public') return r === rec ? 'it is not marked Public' : `${r.title}, above it, is not marked Public`;
     if (r.level === 'Fonds') return '';
-    if (!byId.has(r.part_of) || i > LEVELS.length) return 'The level above it is not approved yet';
+    if (!byId.has(r.part_of) || i > LEVELS.length) return 'the level above it is not approved yet';
   }
   return '';
 }

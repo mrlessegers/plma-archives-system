@@ -14,4 +14,3 @@ subject,Subjects,true,,DCTERMS.subject,keywords
 location,Place,true,,DCTERMS.coverage,contentLocation
 language,Language and script,,,DCTERMS.language,
 legacy_id,Old ID,,,,
-access_level,Who may see it,,,,

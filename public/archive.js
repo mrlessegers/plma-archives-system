@@ -15,7 +15,7 @@ import { accessPage, howtoPage, referencePage, sitesPage } from './guides.js';
 const PAGES = { home: homePage, intro: introPage, invh: pathPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage };
 // Each menu entry: its label, its page, what to open it with, and the other pages that belong to it.
 const MENU = [
-  ['Collections', [['Home', 'home', {}, ['intro']], ['Collection pages', 'cb', { page: 'home' }], ['Browse', 'cb', { page: 'browse' }], ['Photo index', 'cb', { page: 'photos' }]]],
+  ['Collections', [['Home', 'home', {}, ['intro']], ['Public pages', 'cb', { page: 'home' }], ['Browse', 'cb', { page: 'browse' }], ['Photo index', 'cb', { page: 'photos' }]]],
   ['Processing', [['Overview', 'proc', {}, ['acc', 'manifest']], ['Log an intake', 'flow'], ['Inventory path', 'invh', {}, ['boxform']], ['Box lists', 'folders'], ['Arrangement', 'arr'], ['Preservation', 'pres'], ['Digitization', 'digit'], ['Photo indexing', 'index'], ['Description', 'desc', {}, ['form']], ['Access', 'access'], ['Reference', 'refs']]],
   ['Volunteer program', [['Tasks', 'tasks'], ['Volunteers', 'vols'], ['How-To guides', 'howto'], ['Locations', 'sites']]],
 ];
@@ -43,7 +43,7 @@ export class Archive extends LivePages {
       groups: MENU.map((g) => ({ label: g[0], open: nav(g[1][0][1]), cur: g === group ? 'true' : 'false', weight: g === group ? '600' : '400', bg: g === group ? '#2C3238' : 'transparent' })),
       subs: group[1].map((it) => ({ label: it[0], open: nav(it[1], it[2] || {}), cur: on(it) ? 'page' : 'false', line: on(it) ? '#7FC4BC' : 'transparent', fg: on(it) ? '#FFFFFF' : '#C9C5BA' })),
       pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n >= 1 && n <= 5 ? null : !isReady(st) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: { ...live.inv, job: () => this.newJob({ stage: '2. Inventory' }) }, stw: live.later } : {},
-      go: { home: nav('home'), login: practice ? nav('login') : () => { location.href = '/cdn-cgi/access/logout'; } },
-      show: { login: d(sc === 'login'), app: d(sc !== 'login'), page: d(!!PAGES[sc] || sc === 'desc' || sc === 'form'), ...Object.fromEntries(['acc', 'manifest', 'flow', 'boxform', 'proc', 'cb'].map((k) => [k, d(sc === k)])) } };
+      go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : () => { location.href = '/cdn-cgi/access/logout'; } },
+      show: { visit: d(sc === 'visit'), login: d(sc === 'login'), app: d(!['login', 'visit'].includes(sc)), page: d(!!PAGES[sc] || sc === 'desc' || sc === 'form'), ...Object.fromEntries(['acc', 'manifest', 'flow', 'boxform', 'proc', 'cb'].map((k) => [k, d(sc === k)])) } };
   }
 }

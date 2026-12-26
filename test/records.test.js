@@ -7,12 +7,12 @@ import { site, ACC, BULK, BOX, step, memoryDb } from './helpers.js';
 
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 async function ready() {
-  const s = site(), { call } = s, P = '/api/accessions/2026.001';
-  await call('POST', '/api/accessions', { data: ACC }); await call('POST', P + '/actions', { key: 'clear', version: 1 });
+  const s = site(), { call } = s, P = '/admin/api/accessions/2026.001';
+  await call('POST', '/admin/api/accessions', { data: ACC }); await call('POST', P + '/actions', { key: 'clear', version: 1 });
   await call('PUT', P + '/bulk', { data: BULK }); await call('POST', P + '/boxes', { data: BOX });
-  const rec = (kind, id) => call('GET', `/api/records/${kind}/${id}`).then((r) => r.body.rec);
-  return { ...s, rec, add: (kind, parent, data) => call('POST', '/api/records/' + kind, { parent, data }),
-    act: async (kind, id, key, input) => call('POST', `/api/records/${kind}/${id}`, { key, input, version: (await rec(kind, id)).version }) };
+  const rec = (kind, id) => call('GET', `/admin/api/records/${kind}/${id}`).then((r) => r.body.rec);
+  return { ...s, rec, add: (kind, parent, data) => call('POST', '/admin/api/records/' + kind, { parent, data }),
+    act: async (kind, id, key, input) => call('POST', `/admin/api/records/${kind}/${id}`, { key, input, version: (await rec(kind, id)).version }) };
 }
 const B = 'KMU-BOX-001', FOLDER = { theme: 'Sample', photo_count: '12', year: '198X' }, SHEET = { label_text: 'Sample label', strips: '6' };
 const JOB = { title: 'Sample job', collection_code: 'KMU', stage: '2. Inventory', instructions: 'Do it', site: 'plma', focal: 'Sample' };
@@ -31,16 +31,16 @@ test('box lists: numbers, removal, and the accession log', async () => {
   assert.equal((await act('folder', B + '-F01', 'remove', { note: 'Twice' })).status, 200);
   assert.equal((await add('folder', B, FOLDER)).body.id, B + '-F03', 'a number is not used again');
   const f = await rec('folder', B + '-F02');
-  assert.equal((await call('PUT', `/api/records/folder/${f.id}`, { data: { ...FOLDER, theme: 'New' }, version: f.version })).status, 200);
-  assert.equal((await call('PUT', `/api/records/folder/${f.id}`, { data: FOLDER, version: f.version })).status, 409);
-  const log = (await call('GET', '/api/accessions/2026.001')).body.log.map((l) => l.action);
+  assert.equal((await call('PUT', `/admin/api/records/folder/${f.id}`, { data: { ...FOLDER, theme: 'New' }, version: f.version })).status, 200);
+  assert.equal((await call('PUT', `/admin/api/records/folder/${f.id}`, { data: FOLDER, version: f.version })).status, 409);
+  const log = (await call('GET', '/admin/api/accessions/2026.001')).body.log.map((l) => l.action);
   assert.ok(log.includes('Folder listed') && log.includes('Removed from a list'));
-  assert.match((await call('GET', '/api/export/folder.csv')).body, /KMU-BOX-001-F02/);
-  assert.equal((await call('GET', '/api/records/nope')).status, 404); assert.equal((await call('GET', '/api/records/constructor')).status, 404);
-  assert.equal((await call('POST', `/api/photos?parent=${B}-F02&name=a.jpg`, '/9j/AAAA')).status, 201);
+  assert.match((await call('GET', '/admin/api/export/folder.csv')).body, /KMU-BOX-001-F02/);
+  assert.equal((await call('GET', '/admin/api/records/nope')).status, 404); assert.equal((await call('GET', '/admin/api/records/constructor')).status, 404);
+  assert.equal((await call('POST', `/admin/api/photos?parent=${B}-F02&name=a.jpg`, '/9j/AAAA')).status, 201);
   // Quarantine closes the lists but not the treatment.
-  const a = (await call('GET', '/api/accessions/2026.001')).body.acc;
-  await call('POST', '/api/accessions/2026.001/actions', { key: 'quarantine', note: 'Mold', version: a.version });
+  const a = (await call('GET', '/admin/api/accessions/2026.001')).body.acc;
+  await call('POST', '/admin/api/accessions/2026.001/actions', { key: 'quarantine', note: 'Mold', version: a.version });
   assert.equal((await add('folder', B, FOLDER)).status, 422);
   const T = { covers: B, condition: 'Poor', treatment: 'Isolated', more_needed: 'Yes, more treatment is needed', done_by: 'Sample', date_done: day(0) };
   assert.equal((await add('treat', B, T)).body.id, B + '-P01');
@@ -54,13 +54,13 @@ test('digitization: files need real checksums before a quality check', async () 
   assert.equal((await add('digi', B, { ...D, files: `a b.tif ${'a'.repeat(64)}`, digitized_by: 'x', kept_at: 'x', date_digitized: day(0), quality: 'Passed' })).status, 201);
 });
 test('arrangement: nothing is assigned before an admin approves the plan', async () => {
-  const { call, add } = await ready(), U = '/api/plans/KMU';
+  const { call, add } = await ready(), U = '/admin/api/plans/KMU';
   const plan = async () => (await call('GET', U)).body.plan, act = async (key, note) => call('POST', U + '/actions', { key, note, version: (await plan()).version });
   const save = async (data) => call('PUT', U, { data, version: (await plan())?.version });
   const series = JSON.stringify([{ id: 'a', title: 'Minutes' }, { id: 'b', title: 'Events' }, { id: 'c', parent: 'b', title: 'Strikes' }]);
   assert.equal((await save({ level: '2', order_note: 'As received', series })).status, 200);
   assert.equal((await act('submit')).status, 422, 'the box is not surveyed');
-  assert.equal((await call('PUT', '/api/surveys/' + B, { data: { outline: 'Letters', decision: 'Keep as it is' } })).status, 200);
+  assert.equal((await call('PUT', '/admin/api/surveys/' + B, { data: { outline: 'Letters', decision: 'Keep as it is' } })).status, 200);
   assert.equal((await save({ assign: '{}' })).status, 422);
   assert.equal((await act('submit')).status, 200);
   assert.equal((await save({ level: '3' })).status, 422, 'locked while it waits');
@@ -70,30 +70,30 @@ test('arrangement: nothing is assigned before an admin approves the plan', async
   assert.equal((await save({ assign: JSON.stringify({ [B]: 'c' }) })).status, 200);
   assert.deepEqual(seriesTree(await plan()).map((n) => n.ref), ['Series I.', 'Series II.', 'Series II.A.']);
   assert.equal((await call('POST', U + '/series', {})).status, 422, 'the collection is not described yet');
-  await call('POST', '/api/catalog', { parent: 'KMU', data: { level: 'Fonds', record_code: 'KMU', title: 'KMU', access_level: 'Staff only' } });
+  await call('POST', '/admin/api/catalog', { parent: 'KMU', data: { level: 'Fonds', record_code: 'KMU', title: 'KMU', access_level: 'Staff only' } });
   assert.equal((await call('POST', U + '/series', {})).body.made, 3);
   assert.equal((await call('POST', U + '/series', {})).body.made, 0, 'not made twice');
-  assert.equal((await call('GET', '/api/catalog/kmu_s2_a')).body.rec.current_location, B);
+  assert.equal((await call('GET', '/admin/api/catalog/kmu_s2_a')).body.rec.current_location, B);
   assert.equal((await act('reopen', 'New series')).status, 200);
   assert.equal((await save({ series: '[{"id":"x","parent":"gone","title":"T"}]' })).status, 422);
-  assert.equal((await call('GET', '/api/plans/NOPE')).status, 404);
+  assert.equal((await call('GET', '/admin/api/plans/NOPE')).status, 404);
   void add;
 });
 test('photo indexing: the inventory entry, the scan and the review are tied together', async () => {
   const { call, add, rec } = await ready();
   await add('sheet', B, SHEET); await add('folder', B, FOLDER);
-  await call('POST', '/api/catalog', { parent: 'KMU', data: { level: 'Fonds', record_code: 'KMU', title: 'KMU', access_level: 'Staff only' } });
-  const I = { record_code: 'NG0001', title: 'Sample sheet', access_level: 'Staff only', people: 'Sample Name' }, idx = (id, data, under = 'kmu') => call('POST', '/api/index/' + id, { under, data });
+  await call('POST', '/admin/api/catalog', { parent: 'KMU', data: { level: 'Fonds', record_code: 'KMU', title: 'KMU', access_level: 'Staff only' } });
+  const I = { record_code: 'NG0001', title: 'Sample sheet', access_level: 'Staff only', people: 'Sample Name' }, idx = (id, data, under = 'kmu') => call('POST', '/admin/api/index/' + id, { under, data });
   assert.equal((await idx(B + '-0001', I, 'bb')).status, 422);
   assert.ok((await idx(B + '-0001', { ...I, title: '' })).body.errors.title);
   assert.equal((await idx(B + '-0001', I)).body.id, 'kmu_ng0001');
   assert.equal((await idx(B + '-0001', { ...I, record_code: 'NG2' })).status, 422, 'already described');
   assert.equal((await rec('sheet', B + '-0001')).objectid, 'kmu_ng0001');
   assert.equal((await step(call, 'kmu_ng0001', 'submit')).status, 422, 'no scan yet');
-  await call('POST', '/api/photos?parent=kmu_ng0001&name=a.jpg', '/9j/AAAA');
+  await call('POST', '/admin/api/photos?parent=kmu_ng0001&name=a.jpg', '/9j/AAAA');
   assert.equal((await step(call, 'kmu_ng0001', 'submit')).status, 200);
   assert.equal((await idx(B + '-F01', { ...I, record_code: '00001', sheet_id: 'kmu_ng0001', frame_no: '7' })).body.id, 'kmu_00001');
-  assert.equal((await call('POST', `/api/records/sheet/${B}-0001`, { key: 'remove', input: { note: 'x' }, version: 2 })).status, 422);
+  assert.equal((await call('POST', `/admin/api/records/sheet/${B}-0001`, { key: 'remove', input: { note: 'x' }, version: 2 })).status, 422);
 });
 test('jobs: claim, report, hand over, finish, review', async () => {
   const { call, add, act, rec } = await ready();
@@ -121,23 +121,23 @@ test('jobs: claim, report, hand over, finish, review', async () => {
   assert.equal((await act('job', 'JO-001', 'approve')).status, 200);
   assert.equal((await rec('job', 'JO-001')).status, 'Done'); assert.equal((await claim('JO-002')).status, 200, 'now it is open');
   j = await rec('job', 'JO-001');
-  assert.equal((await call('PUT', '/api/records/job/JO-001', { data: { ...J, after: 'JO-002' }, version: j.version })).status, 422, 'closed');
+  assert.equal((await call('PUT', '/admin/api/records/job/JO-001', { data: { ...J, after: 'JO-002' }, version: j.version })).status, 422, 'closed');
   assert.equal((await act('job', 'JO-002', 'attach', { item: B })).status, 200); assert.equal((await rec('job', 'JO-002')).items, B);
-  assert.equal((await call('GET', '/api/records/report')).body.length, 3);
+  assert.equal((await call('GET', '/admin/api/records/report')).body.length, 3);
 });
 test('guides, locations, researchers, requests', async () => {
-  const { call, add, act } = await ready(), G = '/api/records/guide';
+  const { call, add, act } = await ready(), G = '/admin/api/records/guide';
   assert.equal((await call('GET', G)).body.length, 10);
   assert.equal((await call('PUT', G + '/g1', { data: { title: 'New', stage: 'All', steps: 'One\nTwo' }, version: 0 })).status, 200);
   const all = (await call('GET', G)).body; assert.equal(all.length, 10); assert.equal(all.find((g) => g.id === 'g1').title, 'New');
   assert.equal((await add('guide', '', { title: 'T', stage: 'S', steps: 'x' })).body.id, 'g11');
-  assert.equal((await call('POST', '/api/photos?parent=g1-step-1&name=a.jpg', '/9j/AAAA')).status, 201); assert.equal((await call('POST', '/api/photos?parent=g99-step-1&name=a.jpg', '/9j/AAAA')).status, 404);
+  assert.equal((await call('POST', '/admin/api/photos?parent=g1-step-1&name=a.jpg', '/9j/AAAA')).status, 201); assert.equal((await call('POST', '/admin/api/photos?parent=g99-step-1&name=a.jpg', '/9j/AAAA')).status, 404);
   assert.equal((await add('site', '', { name: 'N', address: 'A' })).body.id, 'site1');
   const R = { name: 'R', email: 'r@example.org', purpose: 'P', agreement: 'Not yet signed' };
   assert.equal((await add('researcher', '', R)).body.id, 'R-001'); assert.equal((await act('researcher', 'R-001', 'approve')).status, 422);
   assert.equal((await add('request', '', { researcher: 'R', date_asked: '2026-12-01', channel: 'Email', purpose: 'P', handled_by: 'S' })).body.id, 'REF-2026-001');
   assert.equal((await act('request', 'REF-2026-001', 'close')).status, 200);
-  assert.equal((await call('PUT', '/api/records/home/home', { data: { intro: 'Hello' } })).status, 200); assert.equal((await call('GET', '/api/records/home')).body[0].intro, 'Hello');
+  assert.equal((await call('PUT', '/admin/api/records/home/home', { data: { intro: 'Hello' } })).status, 200); assert.equal((await call('GET', '/admin/api/records/home')).body[0].intro, 'Hello');
 });
 test('the practice copy follows the same rules', async () => {
   const core = makeCore(practiceRepo(memoryDb()), 'Practice user');

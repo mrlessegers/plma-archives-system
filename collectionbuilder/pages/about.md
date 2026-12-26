@@ -8,7 +8,7 @@ toc: false
 
 ## About these pages
 
-These pages show the approved descriptions of the Philippine Labor Movement Archive to staff and approved researchers. Everything here needs a sign-in. Please do not pass records or pictures on to people who are not approved.
+These pages show the approved descriptions of the Philippine Labor Movement Archive that are open to the public. Other records are described too, but are kept off these pages to protect the people in them.
 
 [SHORT INTRODUCTION TO THE ARCHIVE]
 
@@ -18,4 +18,4 @@ Each collection is described from the top down, following ISAD(G): the collectio
 
 ## Where the records come from
 
-Staff write each description in the archive system. When an archivist approves it, it is added here at the next rebuild. Records marked "Staff only", and everything under them, never appear on these pages.
+Staff write each description in the archive system. When an archivist approves it, it is added here at the next rebuild. Only records marked "Public", under levels that are also marked "Public", appear on these pages.

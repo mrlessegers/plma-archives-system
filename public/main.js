@@ -7,7 +7,7 @@ async function start(saved) {
   const app = document.getElementById('app'), draft = saved?.values ? saved : null;
   let store, who;
   try { store = await openStore(); who = await store.me(); } catch (e) { app.firstElementChild.textContent = e.message; return; }
-  const place = fromHash(draft?.hash || location.hash) || { screen: practice ? 'login' : 'home' };
+  const place = fromHash(draft?.hash || location.hash) || { screen: practice ? 'visit' : 'home' };
   app.textContent = '';
   render(h(Archive, { store, who, draft, start: place }), app);
 }

@@ -246,7 +246,7 @@ export function makeCore(repo, who, now = () => new Date()) {
       if (!what.length) return id;
       // The approved wording stays up until the edit is approved, except that a new restriction applies at once.
       let { published } = before;
-      if (published && data.access_level === 'Staff only') published = JSON.stringify({ ...JSON.parse(published), access_level: 'Staff only' });
+      if (published && data.access_level !== 'Public') published = JSON.stringify({ ...JSON.parse(published), access_level: data.access_level });
       const status = before.status === 'Approved' ? 'Submitted for review' : before.status;
       await repo.commit([
         { op: 'update', kind: 'catalog', id, version: before.version, data: { ...data, status, published, ...stamp() } },

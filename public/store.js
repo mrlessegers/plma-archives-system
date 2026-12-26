@@ -3,6 +3,8 @@
 import { makeCore, toCsv } from './core.js';
 
 export const practice = 'claude' in globalThis;
+// The public collection pages. On the site everything else lives under /admin/, behind the login.
+export const PUBLIC_PAGES = practice ? 'collections/' : '/collections/';
 export const CSV_FILES = [['accession', 'accessions.csv', 'Accessions'], ['bulk', 'bulk.csv', 'Bulk counts'], ['box', 'boxes.csv', 'Boxes'], ['log', 'log.csv', 'Action log']];
 export const recordCsv = (kind) => [kind, kind + '.csv'];
 export const CATALOG_CSV = ['catalog', 'descriptions.csv'];
@@ -11,9 +13,9 @@ function siteStore() {
   const call = async (method, path, body, raw) => {
     let res;
     try {
-      res = await fetch('/api/' + path, { method, redirect: 'manual', headers: method === 'GET' ? {} : { 'X-PLMA': '1', 'Content-Type': raw ? 'text/plain' : 'application/json' }, body: raw ? body : body && JSON.stringify(body) });
+      res = await fetch('/admin/api/' + path, { method, redirect: 'manual', headers: method === 'GET' ? {} : { 'X-PLMA': '1', 'Content-Type': raw ? 'text/plain' : 'application/json' }, body: raw ? body : body && JSON.stringify(body) });
     } catch { throw new Error('No connection. Nothing was saved. Check the internet and try again.'); }
-    if (res.type === 'opaqueredirect') throw new Error('Your sign-in has expired. Open this site in a new tab, sign in, then come back here and save again.');
+    if (res.type === 'opaqueredirect') throw new Error('Your sign-in has expired. Open this page in a new tab, log in, then come back here and save again.');
     if (path.startsWith('photos/') && method === 'GET' && res.ok) return res.text();
     const out = await res.json().catch(() => ({ error: 'The site did not answer properly. Try again.' }));
     if (!res.ok) throw Object.assign(new Error(out.error), { errors: out.errors });
@@ -60,7 +62,7 @@ function siteStore() {
       return call('POST', `photos?parent=${e(parent)}&name=${e(name)}`, url.slice(url.indexOf(',') + 1), true);
     },
     removePhoto: (p) => call('DELETE', 'photos/' + e(p.id)),
-    async exportCsv(kind, file) { const a = document.createElement('a'); a.href = '/api/export/' + file; a.download = 'plma-' + file; a.click(); },
+    async exportCsv(kind, file) { const a = document.createElement('a'); a.href = '/admin/api/export/' + file; a.download = 'plma-' + file; a.click(); },
   };
 }
 

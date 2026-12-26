@@ -127,7 +127,7 @@ export const CATALOG = [
   ] },
   { title: 'Context', std: 'ISAD(G) 3.2', fields: [
     { name: 'creator', label: 'Name of creator', type: 'text', hint: 'Write "Unknown photographer" if nobody knows.' },
-    { name: 'archival_history', label: 'Archival history', type: 'area', hint: 'How it came to PLMA. Researchers can read this, so leave out private details about donors.' },
+    { name: 'archival_history', label: 'Archival history', type: 'area', hint: 'How it came to PLMA. The public can read this, so leave out private details about donors.' },
     { name: 'bio_history', label: 'Biographical or historical note', type: 'area', hint: 'Brief and verifiable. Do not assume how someone identifies.' },
   ] },
   { title: 'Content and structure', std: 'ISAD(G) 3.3', fields: [
@@ -139,7 +139,7 @@ export const CATALOG = [
     { name: 'location', label: 'Place', type: 'text', hint: 'City, province.' },
   ] },
   { title: 'Conditions of access and use', std: 'ISAD(G) 3.4', fields: [
-    { name: 'access_level', label: 'Who may see it', type: 'select', options: ['Staff only', 'Approved researchers', 'Public candidate'], required: true, hint: 'Staff only keeps it, and everything under it, off the collection pages.' },
+    { name: 'access_level', label: 'Who may see it', type: 'select', options: ['Staff only', 'Approved researchers', 'Public'], required: true, hint: 'Public: anyone can see it once it is approved, if every level above it is Public too. The other two stay behind the admin login.' },
     { name: 'restriction_end', label: 'Restriction ends on', type: 'date' },
     { name: 'restriction_reason', label: 'Why it is restricted', type: 'text', hint: 'Staff only see this.' },
     { name: 'rightsstatement', label: 'Rights (RightsStatements.org)', type: 'select', options: RIGHTS },

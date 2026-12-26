@@ -1,16 +1,27 @@
 <div style="min-height: 100vh; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #1D2125; display: flex; flex-direction: column">
 
+<!-- PUBLIC PAGES, AS A VISITOR SEES THEM (practice copy only; on the site these are the pages in /collections/) -->
+<div style="display: {{ show.visit }}; flex-direction: column; flex: 1">
+<header class="shell" style="background: #1D2125; color: #FFFFFF; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 64px">
+<span style="font-family: 'IBM Plex Serif', serif; font-size: 20px; font-weight: 600; flex: 1">PLMA Archive</span>
+<button class="nav" onClick="{{ go.enter }}">Admin login</button>
+</header>
+<div style="background: #F3E3C3; color: #4A3A12; font-size: 13px; padding: 8px 24px">Practice copy. This is what the public sees without a login. Every record here is made up.</div>
+<div style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 16px; box-sizing: border-box">{{ cbFrame }}</div>
+</div>
+
 <!-- LOGIN -->
 <div style="display: {{ show.login }}; flex: 1; align-items: center; justify-content: center; padding: 48px 20px">
 <div class="logc" style="width: 100%; max-width: 420px; background: #FFFFFF; border: 1px solid #D9D4C7; border-radius: 12px; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
 <div style="display: flex; flex-direction: column; gap: 6px">
-<span style="font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5A6066">Restricted archive</span>
+<span style="font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5A6066">Admins only</span>
 <h1 style="margin: 0; font-family: 'IBM Plex Serif', serif; font-size: 30px; font-weight: 600">PLMA Archive</h1>
-<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F55">Only staff and approved researchers can enter. Sign in with the email address you were approved under.</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F55">The collection pages are open to everyone. Everything else, including the volunteer program, is for admins. Log in with your approved email address.</p>
 </div>
 <label class="fld">Email address<input type="email" placeholder="name@example.org"></label>
-<button onClick="{{ go.home }}" style="min-height: 44px; border: none; border-radius: 6px; background: #1F5F5B; color: #FFFFFF; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer">Send me a sign-in code</button>
-<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #5A6066">In the real site this screen is provided by Cloudflare Access. Nothing on the archive, including this homepage, loads until you sign in.</p>
+<button onClick="{{ go.home }}" style="min-height: 44px; border: none; border-radius: 6px; background: #1F5F5B; color: #FFFFFF; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer">Send me a login code</button>
+<button class="lnk" onClick="{{ go.login }}" style="align-self: flex-start; font-size: 14px">Back to the public pages</button>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #5A6066">In the real site this screen is provided by Cloudflare Access. None of the admin pages load until you log in. In this practice copy the button simply lets you in.</p>
 </div>
 </div>
 
