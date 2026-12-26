@@ -1,5 +1,6 @@
 import { makeCore, toCsv } from '../public/core.js';
 import { fieldsOf } from '../public/fields.js';
+import { KINDS } from '../public/records.js';
 
 const STAMP = ['updated_by', 'updated_at'];
 // Table and column names come only from this list, never from a request.
@@ -8,14 +9,19 @@ export const TABLES = {
   bulk: { table: 'bulk_inventories', key: 'accession_no', cols: ['accession_no', ...fieldsOf('bulk').map((f) => f.name), ...STAMP] },
   box: { table: 'boxes', key: 'container_id', cols: ['container_id', 'accession_no', 'collection_code', ...fieldsOf('box').map((f) => f.name), 'box_stage', ...STAMP] },
   log: { table: 'accession_log', key: 'id', cols: ['id', 'accession_no', 'at', 'action', 'notes', 'by'] },
-  catalog: { table: 'catalog', key: 'objectid', cols: ['objectid', 'part_of', 'collection_code', 'identifier', ...fieldsOf('catalog').map((f) => f.name), 'status', 'published', ...STAMP] },
+  catalog: { table: 'catalog', key: 'objectid', cols: ['objectid', 'part_of', 'collection_code', 'identifier', 'source_id', ...fieldsOf('catalog').map((f) => f.name), 'status', 'published', ...STAMP] },
   history: { table: 'catalog_log', key: 'id', by: 'objectid', cols: ['id', 'objectid', 'at', 'action', 'notes', 'by'] },
 };
 
-function d1Repo(db) {
+// Every other kind of record (KINDS in public/records.js) is one row in the table "records", with its answers as JSON.
+const unpack = (row) => row && { ...JSON.parse(row.data), version: row.version };
+
+function d1Repo(db, photos) {
   return {
-    get: (kind, id) => db.prepare(`SELECT * FROM ${TABLES[kind].table} WHERE ${TABLES[kind].key} = ?`).bind(id).first(),
+    photoCount: async (id) => (await photos.prepare('SELECT count(*) AS n FROM photos WHERE parent_id = ?').bind(id).first()).n,
+    get: async (kind, id) => (!TABLES[kind] ? unpack(await db.prepare('SELECT data, version FROM records WHERE kind = ? AND id = ?').bind(kind, id).first()) : db.prepare(`SELECT * FROM ${TABLES[kind].table} WHERE ${TABLES[kind].key} = ?`).bind(id).first()),
     async list(kind, no) {
+      if (!TABLES[kind]) return (await (no ? db.prepare('SELECT data, version FROM records WHERE kind = ? AND parent = ?').bind(kind, no) : db.prepare('SELECT data, version FROM records WHERE kind = ?').bind(kind)).all()).results.map(unpack);
       const q = `SELECT * FROM ${TABLES[kind].table}`;
       return (await (no ? db.prepare(q + ` WHERE ${TABLES[kind].by || 'accession_no'} = ?`).bind(no) : db.prepare(q)).all()).results;
     },
@@ -24,6 +30,8 @@ function d1Repo(db) {
     },
     async commit(ops) {
       const statements = ops.map(({ op, kind, id, data, version }) => {
+        if (!TABLES[kind]) return op === 'insert' ? db.prepare('INSERT INTO records (kind, id, parent, data) VALUES (?, ?, ?, ?)').bind(kind, id, data.parent || '', JSON.stringify({ id, ...data }))
+          : db.prepare('UPDATE records SET data = json_patch(data, ?), version = CASE WHEN version = ? THEN version + 1 END WHERE kind = ? AND id = ?').bind(JSON.stringify(data), version, kind, id);
         const t = TABLES[kind], cols = t.cols.filter((c) => c !== t.key && c in data), q = (c) => `"${c}"`;
         if (op === 'insert') return db.prepare(`INSERT INTO ${t.table} (${[t.key, ...cols].map(q)}) VALUES (${['?', ...cols.map(() => '?')]})`).bind(id, ...cols.map((c) => data[c]));
         // If the version moved on, this writes NULL into a NOT NULL column, so the whole batch is undone.
@@ -51,9 +59,9 @@ const json = (body, status = 200) => Response.json(body, { status, headers: HEAD
 const MAX_PHOTO = 1_400_000; // characters of base64, safely under D1's 2 MB row limit
 
 async function api(request, env, url, who) {
-  const core = makeCore(d1Repo(env.DB), who);
-  const [, , what, rawId, sub] = url.pathname.split('/');
-  const id = rawId && decodeURIComponent(rawId), m = request.method, route = `${m} ${what}${id ? '/:id' : ''}${sub ? '/' + sub : ''}`;
+  const core = makeCore(d1Repo(env.DB, env.PHOTOS), who);
+  const [, , what, rawId, rawSub] = url.pathname.split('/');
+  const id = rawId && decodeURIComponent(rawId), sub = rawSub && decodeURIComponent(rawSub), m = request.method, route = `${m} ${what}${id ? '/:id' : ''}${sub ? '/' + (what === 'records' ? ':sub' : sub) : ''}`;
   if (m !== 'GET' && (request.headers.get('Origin') !== url.origin || !request.headers.get('X-PLMA'))) return json({ error: 'This request did not come from the PLMA site.' }, 403);
   const body = async () => { try { return (await request.json()) || {}; } catch { throw Object.assign(new Error('The form could not be read.'), { status: 400, safe: true }); } };
 
@@ -75,6 +83,17 @@ async function api(request, env, url, who) {
     case 'GET catalog/:id': return json(await core.getCatalog(id));
     case 'PUT catalog/:id': { const b = await body(); return json({ id: await core.updateCatalog(id, b.data, b.version) }); }
     case 'POST catalog/:id/actions': { const b = await body(); await core.actCatalog(id, b.key, b.note, b.version); return json({ ok: true }); }
+    case 'GET records/:id': return json(await core.listRecords(id));
+    case 'GET records/:id/:sub': return json(await core.getRecord(id, sub));
+    case 'POST records/:id': { const b = await body(); return json({ id: await core.createRecord(id, String(b.parent || ''), b.data) }, 201); }
+    case 'PUT records/:id/:sub': { const b = await body(); return json({ id: await core.updateRecord(id, sub, b.data, b.version) }); }
+    case 'POST records/:id/:sub': { const b = await body(); return json({ id: await core.actRecord(id, sub, String(b.key), b.input || {}, b.version) || '' }); }
+    case 'GET plans/:id': return json(await core.getPlan(id));
+    case 'PUT plans/:id': { const b = await body(); await core.savePlan(id, b.data, b.version); return json({ ok: true }); }
+    case 'POST plans/:id/actions': { const b = await body(); await core.actPlan(id, b.key, b.note, b.version); return json({ ok: true }); }
+    case 'POST plans/:id/series': return json({ made: await core.describeSeries(id) });
+    case 'PUT surveys/:id': { const b = await body(); await core.saveSurvey(id, b.data, b.version); return json({ ok: true }); }
+    case 'POST index/:id': { const b = await body(); return json({ id: await core.indexPhoto(id, String(b.under || ''), b.data) }, 201); }
     // DEPLOY_HOOK is a secret address from Cloudflare that starts a new build of the site.
     case 'POST rebuild': {
       if (!env.DEPLOY_HOOK) return json({ error: 'The rebuild button is not connected yet. See "Update the collection pages" in README.md.' }, 422);
@@ -107,7 +126,7 @@ async function api(request, env, url, who) {
       return json({ ok: true });
     }
     case 'GET export/:id': {
-      const kind = { 'accessions.csv': 'accession', 'bulk.csv': 'bulk', 'boxes.csv': 'box', 'log.csv': 'log', 'descriptions.csv': 'catalog' }[id];
+      const kind = { 'accessions.csv': 'accession', 'bulk.csv': 'bulk', 'boxes.csv': 'box', 'log.csv': 'log', 'descriptions.csv': 'catalog' }[id] || (/^[a-z]+\.csv$/.test(id) && Object.hasOwn(KINDS, id.slice(0, -4)) && id.slice(0, -4));
       if (kind) return new Response(toCsv(await core.exportRows(kind)), { headers: { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="plma-${id}"` } });
     }
   }
@@ -117,7 +136,7 @@ async function api(request, env, url, who) {
 // Pictures on the collection pages. Only pictures of approved records that researchers may see are sent.
 async function media(env, id) {
   const row = await env.PHOTOS.prepare('SELECT parent_id, data FROM photos WHERE id = ?').bind(id).first();
-  if (!row || !(await makeCore(d1Repo(env.DB), '').onPages(row.parent_id))) return new Response('Not found.', { status: 404, headers: HEADERS });
+  if (!row || !(await makeCore(d1Repo(env.DB, env.PHOTOS), '').onPages(row.parent_id))) return new Response('Not found.', { status: 404, headers: HEADERS });
   return new Response(Uint8Array.from(atob(row.data), (c) => c.charCodeAt(0)), { headers: { ...HEADERS, 'Content-Type': 'image/jpeg' } });
 }
 

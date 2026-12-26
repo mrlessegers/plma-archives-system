@@ -1,0 +1,96 @@
+// Stage 2 below the box, and the forms of stages 4 and 5: everything that hangs on one box.
+import { h } from './preact.js';
+import { collectionName } from './fields.js';
+import { canInventory } from './core.js';
+import { ITEM_KINDS } from './records.js';
+import { bar, button, chips, csvLink, head, jobLink, link, need, note, panel, pickOne, table } from './parts.js';
+import { ask, plural, toast, today } from './ui.js';
+import { SumTool } from './care.js';
+
+export const FORM_TITLES = { folder: ['Folder list', 'folder', '+ Folder'], sheet: ['Contact sheet', 'contact sheet', '+ Contact sheet'], av: ['AV inventory form', 'tape or disc', '+ Tape or disc'], object: ['Object inventory form', 'item', '+ Object, book or document'], treat: ['Preservation form', 'preservation entry', ''], digi: ['Digitization form', 'digitization entry', ''] };
+export const kindFor = (format) => (/Audio|Video/.test(format) ? 'av' : /Negatives/.test(format) ? 'sheet' : /Books|Objects|Digital/.test(format) ? 'object' : 'folder');
+export const nameOf = (kind, r) => (kind === 'folder' ? [r.event_detail || r.theme, r.enclosure_label].filter(Boolean).join(' · ') : r.alt_title || r.label_text || r.description || 'No label');
+const live = (rows) => rows.filter((r) => r.status !== 'Removed');
+export const inBox = (recs, box) => ITEM_KINDS.flatMap((k) => (recs[k] || []).filter((r) => r.parent === box && r.status !== 'Removed').map((r) => ({ ...r, kind: k })));
+
+export function boxLists(app, nav) {
+  const { st, recs, boxes, list } = app.data(), id = st.x;
+  if (!recs.folder || !boxes) return need(app);
+  const count = (b) => inBox(recs, b.container_id).length;
+  const box = boxes.find((b) => b.container_id === id);
+  if (!box) {
+    const f = st.lf || 'all', wants = (b) => b.listing_method !== 'Count only', groups = { all: () => true, todo: (b) => wants(b) && !count(b), done: (b) => count(b) > 0 };
+    const chip = (k, label) => ({ label: `${label} (${boxes.filter(groups[k]).length})`, on: f === k, go: () => app.setState({ lf: k }) });
+    return h('div', { class: 'stack' }, head({ over: 'Processing · Stage 2 Inventory', title: 'Folder and item lists', lead: 'Pick a box to list what is in it. Photographs are listed by folder, negatives by contact sheet, and tapes, objects and books item by item.' }),
+      id && note('There is no box with that ID. Pick one here.'), chips([chip('all', 'All boxes'), chip('todo', 'Waiting for a list'), chip('done', 'Started')]),
+      boxes.length ? table(['Box', 'Collection', 'Main format', 'List by', 'Entries', ''], boxes.filter(groups[f]).map((b) => [b.container_id, collectionName(b.collection_code), b.main_format, b.listing_method, count(b), link('Open the list', nav('folders', { x: b.container_id }))]))
+        : note('No boxes yet. Log an intake, clear it, then fill in a form for each box.'),
+      bar(csvLink(app.props.store, 'folder', 'Folders (CSV)'), csvLink(app.props.store, 'sheet', 'Contact sheets (CSV)'), csvLink(app.props.store, 'av', 'Tapes and discs (CSV)'), csvLink(app.props.store, 'object', 'Objects (CSV)')));
+  }
+  const acc = list.find((a) => a.accession_no === box.accession_no), open = acc && canInventory(acc), first = kindFor(box.main_format), coll = collectionName(box.collection_code);
+  const of = (k) => live(recs[k]).filter((r) => r.parent === id), edit = (k, r) => link(r.id.slice(id.length + 1), nav('entry', { x: `${k}-${r.id}` })), job = (r) => jobLink(app, { label: r.id, coll: box.collection_code, stage: '2. Inventory' });
+  const total = inBox(recs, id).length, photos = of('folder').reduce((n, r) => n + Number(r.photo_count || 0), 0), gone = ITEM_KINDS.flatMap((k) => recs[k].filter((r) => r.parent === id && r.status === 'Removed').map((r) => ({ ...r, kind: k })));
+  const section = (k, title, heads, row, min) => of(k).length > 0 && h('div', { class: 'stack tight' }, h('h3', { class: 'serif' }, title), table([...heads, ''], of(k).map((r) => [edit(k, r), ...row(r), job(r)]), min));
+  const order = (dig) => ({ title: `${dig ? 'Digitize' : first === 'folder' || first === 'sheet' ? 'Index the photos in' : 'Describe'} ${id}`, collection_code: box.collection_code, stage: dig ? '5. Digitization' : '6. Description', scope: id, guides: dig ? 'g6; g1' : 'g5; g9',
+    instructions: dig ? `1. Take ${id} from its shelf (${box.shelf_location}) and keep everything in order.\n2. Scan as the guide says, and name each file with its ID.\n3. Record the files and checksums on the Digitization page.\n4. Return the box to its shelf.` : `1. Open Photo indexing and pick what already has a scan from ${id}.\n2. Fill in what is new. The inventory details are already there.\n3. Submit each one for review.\n4. Do not start on anything without a scan; note it in your report.` });
+  const send = (dig) => app.newJob(order(dig));
+  return h('div', { class: 'stack' }, link('‹ All boxes', nav('folders')),
+    h('section', { class: 'panel edge' }, note(`${coll} · ${box.sub_collection || 'No sub-collection yet'} · Accession ${box.accession_no}`), h('h2', { class: 'serif' }, `Box inventory list · ${id}`),
+      h('div', { class: 'kv' }, [['Main format', box.main_format], ['Listing method', box.listing_method], ['Where', `${box.site}, ${box.shelf_location}`], ['Condition', box.condition], ['Entries', total], photos > 0 && ['Photographs', photos]].filter(Boolean).map(([k, v]) => h('div', null, h('span', { class: 'note' }, k), h('strong', null, v)))),
+      bar(link('Open the box form', nav('boxform', { aid: box.accession_no, bid: id })), link('Open the manifest', nav('manifest', { aid: box.accession_no, mStage: 2, mTab: 'box', mMsg: '' })))),
+    h('div', { class: 'save-bar end' }, pickOne('Go to another box', id, boxes.map((b) => [b.container_id, `${b.container_id} · ${b.main_format}`]), (x) => app.setState({ screen: 'folders', x })),
+      (first === 'folder' || first === 'sheet') && total > 0 && button('Next: photo indexing', nav('index')), jobLink(app, { label: id, coll: box.collection_code, stage: '2. Inventory' })),
+    !open ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase() || 'not found'}, so nothing can be added to its lists for now.`)
+      : panel('Add to this list', bar([first, ...ITEM_KINDS.filter((k) => k !== first)].map((k, i) => button(FORM_TITLES[k][2], nav('entry', { x: `${k}-${id}` }), !i)))),
+    !total && note('Nothing is listed yet.'),
+    section('folder', 'Folders', ['Folder', 'Rec. group', 'General theme', 'Sub-theme', 'Event detail', 'People / orgs', 'Photos', 'Year', 'Month', 'Day', 'Label on enclosure', 'Sorted'], (r) => [r.record_group, r.theme, r.sub_theme, r.event_detail, r.people, r.photo_count, r.year, r.month, r.day, r.enclosure_label, [r.sorted_by, r.sort_date].filter(Boolean).join(' ')], 1240),
+    section('sheet', 'Contact sheets', ['Sheet', 'Sleeve label (as written)', 'Strips', 'Old ID', 'Next step', 'Described'], (r) => [r.label_text, r.strips, r.legacy_id, r.next_step, r.objectid ? link('Open', nav('form', { rid: r.objectid })) : 'Not yet']),
+    section('av', 'Tapes and discs', ['Item', 'Format', 'Label on item', 'Content type', 'Date', 'Condition'], (r) => [r.media_format, r.label_text || r.alt_title || 'No label', r.content_type, r.date || 'Undated', r.condition.split(':')[0]]),
+    section('object', 'Objects, books and documents', ['Item', 'Type', 'Name or description', 'Date', 'Condition', 'Storage'], (r) => [r.object_type, r.label_text || r.description, r.date, r.condition, r.storage]),
+    h('section', { class: 'panel dashed' }, h('h3', null, 'Send this box to volunteers'), note('Starts a job order with the box, instructions and guides already filled in. You check it before it is posted.'), bar(button('+ Digitization job order', () => send(true)), button('+ Description job order', () => send(false)), button('+ Both, one after the other', () => app.newJob({ ...order(true), next: order(false) })))),
+    gone.length > 0 && h('details', { class: 'panel' }, h('summary', null, `Removed from this list (${gone.length})`), h('ul', { class: 'tree' }, gone.map((r) => h('li', null, h('span', { class: 'grow' }, `${r.id} · ${nameOf(r.kind, r)} · ${r.removed_why}`), open && link('Put it back', () => app.change(() => app.props.store.actRecord(r.kind, r.id, 'restore', {}, r.version), 'Back on the list.')))))));
+}
+
+// One form page for folders, contact sheets, tapes, objects, preservation and digitization.
+export function entryPage(app, nav) {
+  const { st, recs, boxes, list, who } = app.data(), { store } = app.props, [, kind, id = ''] = st.x.match(/^([a-z]+)-(.+)$/) || [];
+  if (!FORM_TITLES[kind]) return h('p', null, 'There is no such form. ', link('Open the box lists', nav('folders')));
+  if (!recs[kind] || !boxes) return need(app);
+  const care = kind === 'treat' || kind === 'digi', isNew = /^[A-Z]+-BOX-\d{3}$/.test(id), rec = isNew ? null : recs[kind].find((r) => r.id === id), box = boxes.find((b) => b.container_id === (isNew ? id : rec?.parent));
+  const [title, thing] = FORM_TITLES[kind], back = care ? nav(kind === 'treat' ? 'pres' : 'digit') : nav('folders', { x: box?.container_id || '' });
+  if (!box) return h('div', { class: 'stack' }, head({ back: ['Back', back], title }), h('p', null, 'There is no such entry.'));
+  const acc = list.find((a) => a.accession_no === box.accession_no), shut = kind !== 'treat' && !(acc && canInventory(acc));
+  const covers = [[box.container_id, `The whole box (${box.container_id})`], ...inBox(recs, box.container_id).map((r) => [r.id, `${r.id.slice(box.container_id.length + 1)} · ${nameOf(r.kind, r).slice(0, 70)}`])];
+  const last = app.lastEntry?.box === box.container_id && app.lastEntry.kind === kind ? app.lastEntry.values : {}, [priority, target] = captureFor(box);
+  const start = { treat: { covers: st.covers || box.container_id, condition: box.condition, done_by: who, date_done: today() }, digi: { covers: st.covers || box.container_id, priority, target }, folder: last }[kind] || {};
+  const form = !shut && rec?.status !== 'Removed' && app.makeForm(`${kind}-${id}-${rec?.version || 0}-${st.round || 0}`, { kind, rec, values: rec || start, parent: rec ? rec.id : null, choices: { covers }, cancel: back, again: !care, againLabel: `Save and add the next ${thing}`, label: rec ? 'Save changes' : 'Save',
+    after: kind === 'digi' ? (f) => h(SumTool, { form: f }) : null,
+    save: (v, version) => (rec ? store.updateRecord(kind, rec.id, v, version) : store.createRecord(kind, box.container_id, v)),
+    saved: (newId, v, again) => {
+      app.lastEntry = { box: box.container_id, kind, values: { record_group: v.record_group, theme: v.theme, sorted_by: v.sorted_by, sort_date: v.sort_date } };
+      toast(/Mold|Pests|vinegar/i.test(v.problems || '') ? `${newId} is saved. Mold, pests or decay were marked: keep it apart and tell the focal person.` : `${newId} is saved.`);
+      if (again) { app.setState({ round: (st.round || 0) + 1 }); scrollTo(0, 0); app.load(); } else back();
+    } });
+  return h('div', { class: 'stack narrow' }, head({ back: [care ? 'Back' : `Box list · ${box.container_id}`, back], over: `${collectionName(box.collection_code)} · ${box.container_id} · ${box.main_format}`, title: rec ? `${title} · ${rec.id}` : title, lead: !rec && !care ? 'The ID is made for you when you save. Your name and the time come from your sign-in.' : '' }),
+    rec?.objectid && h('p', { class: 'panel' }, 'This is already described. ', link('Open its description', nav('form', { rid: rec.objectid }))),
+    shut ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase()}, so its lists are closed for now.`) : rec?.status === 'Removed' ? h('p', { class: 'alert' }, `This entry was removed: ${rec.removed_why}`) : form,
+    rec && !rec.objectid && rec.status !== 'Removed' && !shut && h('div', null, link('Remove from the list', async () => {
+      const got = await ask({ title: `Remove ${rec.id}?`, label: 'Why is it being removed? The entry is kept, and its number is not used again.', ok: 'Remove', required: true });
+      if (got) { if (app.form) app.form.dirty = false; await app.change(() => store.actRecord(kind, rec.id, 'remove', { note: got.note }, rec.version), 'Removed from the list.'); back(); }
+    })));
+}
+// The usual priority and capture target for each format (FADGI for images, IASA TC-04 for sound).
+export function captureFor(box) {
+  const f = box.main_format, prints = ['3. Prints and documents', 'Still image: FADGI 3-star, TIFF'];
+  return { Audio: ['1. At-risk AV and audio', 'Audio: WAV (BWF) 96 kHz / 24-bit'], Video: ['1. At-risk AV and audio', 'Video: lossless (FFV1/MKV)'], Negatives: [/Vinegar/.test(box.hazards) ? '2. Deteriorating film' : '3. Prints and documents', 'Contact sheet reference scan'], 'Digital files': ['3. Prints and documents', 'Born-digital: copy with fixity check'] }[f] || prints;
+}
+
+export function pathPage(app, nav) {
+  const steps = [['Bulk survey', 'Count every box in the accession: how many, what formats, what condition, what comes first. It comes before any processing level is set.', [button('Open Inventory', nav('proc', { pstage: 2 }))]],
+    ['Box', 'Every box gets one form: ID, location, date range, extent, a contents summary, condition, and how deep it will be listed.', [button('Fill in a box form', nav('boxform'))]],
+    ['Folder, envelope or sleeve', 'Photographs are listed folder by folder, and negatives contact sheet by contact sheet. Skip this level if the box is counted only or listed by item.', [button('Open the box lists', nav('folders')), link('Skip to Arrangement', nav('arr'))]],
+    ['Item', 'One entry per thing, only for material that needs it: tapes, discs, objects such as flags and banners, books, and at-risk items.', [button('Open the box lists', nav('folders'))]]];
+  return h('div', { class: 'stack narrow' }, head({ over: 'Processing · Stage 2 Inventory', title: 'Inventory path: bulk, box, folder, item', lead: 'Always do the level above first, and go lower only when the material needs it. Handle as little as you can: do not sort, re-folder or disturb the order.' }),
+    h('ol', { class: 'path' }, steps.map(([t, text, go], i) => h('li', { class: 'panel' }, h('span', { class: 'num' }, i + 1), h('div', { class: 'stack tight' }, h('strong', null, t), h('span', null, text), bar(go))))),
+    h('p', { class: 'panel' }, h('span', null, h('strong', null, 'How deep to go. '), 'Ask what a researcher needs to find it, and what is at risk. Uniform runs such as newsletters stay at box level. Photographs go to folder level. Tapes and objects go to item level.')));
+}

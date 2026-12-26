@@ -1,5 +1,5 @@
 // The parts of the archive that work with saved records: accessions, the manifest and the box inventory.
-// public/archive.js holds the pages that are still samples, and takes everything here through liveValues().
+// It also loads the records and keeps the place in the address. public/archive.js puts these together with the other pages.
 import { h, Component } from './preact.js';
 import { FORMS, collectionName } from './fields.js';
 import { STAGES, actionsFor, canInventory, isHazard, pathOf, stageNow } from './core.js';
@@ -8,7 +8,13 @@ import { Form, Photos } from './forms.js';
 import { describePages } from './describe.js';
 import { ask, plural, toast, today, when } from './ui.js';
 
-const PLACE = ['screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
+// Pages that keep their place in one short text, `x`, such as a box ID or a job number.
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', 'tasks', 'vols', 'howto', 'sites', 'access', 'refs', 'invh', 'intro'];
+// The records each page needs besides accessions, boxes and jobs, which are always loaded.
+const LISTS = ['folder', 'sheet', 'av', 'object'], NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet'], tasks: ['report', 'volunteer', 'guide', 'site'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
+export const isReady = (s) => ['job', ...(NEEDS[s.screen] || [])].every((k) => s.recs?.[k]);
+const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form'];
+const PLACE = ['x', 'screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
 // The collection pages are built by CollectionBuilder and live in public/collections/.
 const PAGES = { home: 'index', browse: 'browse', photos: 'photos', bb: 'bb', kmu: 'kmu', eiler: 'eiler', mdm: 'mdm', piston: 'piston' };
 const pageUrl = (page) => `collections/${PAGES[page] || 'index'}.html`;
@@ -23,15 +29,18 @@ export function toHash(s) {
   if (s.screen === 'boxform') return ['boxform', s.aid && dash(s.aid), s.bid].filter(Boolean).join('-');
   if (s.screen === 'form') return s.rid ? `form-${s.rid.replaceAll('_', '-')}` : `under-${(s.under || '').replaceAll('_', '-')}`;
   if (s.screen === 'cb') return `pages-${s.page || 'home'}`;
+  if (X_PAGES.includes(s.screen)) return s.x ? `${s.screen}-${s.x}` : s.screen;
   if (s.screen === 'proc') return s.pstage ? `proc-${s.pstage}` : 'proc';
   return s.screen;
 }
 export function fromHash(hash) {
+  const [, page, x] = hash.match(/^#?([a-z]+)(?:-([A-Za-z0-9-]+))?$/) || [];
+  if (X_PAGES.includes(page)) return { screen: page, x: x || '' };
   const d = hash.replace(/^#/, '').match(/^(form|under|pages)-([a-z0-9-]+)$/);
   if (d) return d[1] === 'pages' ? { screen: 'cb', page: d[2] } : { screen: 'form', rid: '', under: '', [d[1] === 'form' ? 'rid' : 'under']: d[2].replaceAll('-', '_') };
   if (/^#?(form|under)-?$/.test(hash)) return { screen: 'desc' };
   const m = hash.replace(/^#/, '').match(/^([a-z]+)(?:-(\d{4})-(\d{3,}))?(?:-([2-5])-([a-z]+))?(?:-([A-Z]+-BOX-\d{3}))?(?:-([1-8]))?$/);
-  if (!m) return null;
+  if (!m || !['home', 'login', 'proc', 'flow', 'acc', 'manifest', 'boxform', 'desc'].includes(m[1])) return null;
   const no = m[2] ? `${m[2]}.${m[3]}` : '';
   if (['acc', 'manifest'].includes(m[1]) && !no) return { screen: 'proc', pstage: 1 };
   if (m[1] === 'flow') return { screen: 'flow', edit: no };
@@ -46,14 +55,18 @@ export class LivePages extends Component {
     this.arrive();
   }
   componentDidUpdate(_, before) { if (toHash(before) !== toHash(this.state)) this.arrive(); }
+  // On a phone the menus and the guide list scroll sideways, so the chosen one is brought into view.
+  showChosen() { document.querySelectorAll('.navrow [aria-current=page], .split .choice.on').forEach((el) => { const row = el.parentElement; if (row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.offsetLeft - 16; }); }
   arrive() {
     if (location.hash.slice(1) !== toHash(this.state)) location.hash = toHash(this.state);
     scrollTo(0, 0);
-    this.load();
+    this.load().then(() => this.showChosen());
   }
   // Every change of page passes here, so a half-filled form is never lost without asking.
   setState(next, done) {
     if (typeof next === 'object' && next.screen) {
+      if (X_PAGES.includes(next.screen)) next = { x: '', covers: '', ...next };
+      if (next.screen !== this.state.screen) next = { attDone: '', att: null, ...next };
       if (next.screen === 'boxform') next = { bid: '', aid: '', bxMsg: '', ...next };
       if (next.screen === 'flow') next = { edit: '', ...next };
       if (next.screen === 'form') next = { rid: '', under: '', editing: false, ...next };
@@ -76,14 +89,34 @@ export class LivePages extends Component {
     if (s.rec && s.rec.acc.accession_no !== no) set({ rec: null });
     set({ problem: '' });
     try {
-      const [list, boxes, rec] = await Promise.all([this.props.store.listAccessions(), this.props.store.listBoxes(), no ? this.props.store.getAccession(no) : null]);
+      const { store } = this.props, kinds = ['job', ...(NEEDS[s.screen] || [])];
+      const [list, boxes, rec, ...rows] = await Promise.all([store.listAccessions(), store.listBoxes(), no ? store.getAccession(no) : null, ...kinds.map((k) => store.listRecords(k))]);
       set({ list, boxes, rec });
+      if (me === this.loadNo) super.setState((now) => ({ recs: { ...now.recs, ...Object.fromEntries(kinds.map((k, i) => [k, rows[i]])) } }));
+      if (NEEDS_CATALOG.includes(s.screen) && !['desc', 'form'].includes(s.screen)) set({ cat: await store.listCatalog() });
+      if (s.screen === 'home' || s.screen === 'desc') set({ built: await fetch('collections/built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) });
+      if (s.screen === 'arr') await this.loadPlan(s.x.split('-')[0] || 'BB', me);
+      if (s.screen === 'tasks') { const job = s.x.match(/JO-\d+$/)?.[0]; set({ reclog: job && rows[0].some((j) => j.id === job) ? (await store.getRecord('job', job)).log : null }); }
       if (['desc', 'form'].includes(s.screen)) {
         const [cat, one, built] = await Promise.all([this.props.store.listCatalog(), s.screen === 'form' && s.rid ? this.props.store.getCatalog(s.rid).catch(() => null) : null, fetch('collections/built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
         set({ cat, catlog: one?.log, built });
       }
     } catch (e) { set({ problem: e.message }); }
   }
+  async loadPlan(code, me = this.loadNo) {
+    const plan = { ...(await this.props.store.getPlan(code)), code };
+    if (me === this.loadNo) { this.planNow = plan; super.setState({ plan }); }
+  }
+  // The arrangement project saves each change at once, one after another, always from the newest copy.
+  saveSoon(work, message) {
+    this.queue = (this.queue || Promise.resolve()).then(async () => {
+      try { await work(); toast(message); } catch (e) { toast(e.message); }
+      await this.load();
+    });
+  }
+  newJob(seed) { this.seed = { days: '', slots: '', ...seed }; this.setState({ screen: 'tasks', x: 'new', role: 'admin' }); }
+  // What the pages in the other files read.
+  data() { const st = this.state; return { st, recs: st.recs || {}, boxes: st.boxes, list: st.list || [], cat: st.cat, who: practice ? 'Practice user' : this.props.who }; }
   async change(work, message) {
     if (this.changing) return;
     this.changing = true;
@@ -136,18 +169,18 @@ export class LivePages extends Component {
       open: canInventory(a) ? open(a.accession_no, 'bulk', { mStage: st.pstage }) : record(a) })) };
     const IF = st.ivf || '', cleared = list.filter((a) => a.status === 'Cleared');
     const on = (yes) => [yes ? '#1F5F5B' : '#FFFFFF', yes ? '#FFFFFF' : '#1F5F5B'];
-    const itemPage = (f) => (/Audio|Video|Digital/.test(f) ? nav('avform') : /Photo|Negative/.test(f) ? nav('folders', { fAdd: false }) : nav('objform'));
+    const recs = st.recs || {}, listed = (k, id) => (recs[k] || []).some((r) => r.parent === id && r.status !== 'Removed');
+    const lists = (id) => nav('folders', { x: id }), job = (b, stage, title) => () => this.newJob({ title, stage, scope: b.container_id, collection_code: b.collection_code });
     const inv = {
       rows: boxes.filter((b) => !IF || b.listing_method === IF).map((b) => {
-        const a = list.find((x) => x.accession_no === b.accession_no), can = a && canInventory(a), [b1, f1] = on(a?.status === 'Bulk inventoried'), [b2, f2] = on(true), [b3, f3] = on(false);
-        return { id: b.container_id, statusLabel: `Accession ${b.accession_no}`, coll: collectionName(b.collection_code), sub: b.sub_collection || 'No sub-collection yet', type: b.main_format, listing: b.listing_method, b1, f1, b2, f2, b3, f3, b4: b3, f4: f3,
-          l1: can ? open(b.accession_no, 'bulk') : a && record(a), l2: can ? nav('boxform', { aid: b.accession_no, bid: b.container_id }) : a && record(a), l3: nav('folders', { fAdd: false }), l4: itemPage(b.main_format),
-          job: () => this.setState({ screen: 'tasks', role: 'admin', tnew: true, nj: { ...st.nj, stage: '2. Inventory', scope: b.container_id, coll: collectionName(b.collection_code), title: 'Inventory ' + b.container_id } }) };
+        const a = list.find((x) => x.accession_no === b.accession_no), can = a && canInventory(a), [b1, f1] = on(a?.status === 'Bulk inventoried'), [b2, f2] = on(true), [b3, f3] = on(listed('folder', b.container_id) || listed('sheet', b.container_id)), [b4, f4] = on(listed('av', b.container_id) || listed('object', b.container_id));
+        return { id: b.container_id, statusLabel: `Accession ${b.accession_no}`, coll: collectionName(b.collection_code), sub: b.sub_collection || 'No sub-collection yet', type: b.main_format, listing: b.listing_method, b1, f1, b2, f2, b3, f3, b4, f4,
+          l1: can ? open(b.accession_no, 'bulk') : a && record(a), l2: can ? nav('boxform', { aid: b.accession_no, bid: b.container_id }) : a && record(a), l3: lists(b.container_id), l4: lists(b.container_id), job: job(b, '2. Inventory', `Inventory ${b.container_id}`) };
       }),
       chips: ['', 'Count only', 'Folder list', 'Item list'].map((k) => chip(`${k || 'All boxes'} (${boxes.filter((b) => !k || b.listing_method === k).length})`, IF === k, () => this.setState({ ivf: k }))),
       none: !boxes.length, noneText: st.boxes ? 'No boxes yet. Open a cleared accession above, count its boxes, then fill in a form for each one.' : wait,
       goBulk: cleared.length ? open(cleared.at(-1).accession_no, 'bulk') : () => toast('Every cleared accession is already counted. Clear one in Intake first.'),
-      goBox: nav('boxform'), goFolder: nav('folders', { fAdd: false }), goPhoto: nav('folders', { fAdd: false }), goAv: nav('avform'), goObj: nav('objform'), goArr: nav('plan', { fBox: 'BB-BOX-002' }),
+      goBox: nav('boxform'), goLists: nav('folders'), goArr: nav('arr'),
     };
 
     // ---- one accession
@@ -182,7 +215,7 @@ export class LivePages extends Component {
         const [bg, fg, border, stFg, sym] = NODE[state], passed = (k) => (k === 1 ? can : !!path[k]);
         return { name, state: { Current: 'You are here', Checking: 'Check condition' }[state] || state, sym: sym || String(n), bg, fg, border, stFg, lineDisp: n === 1 ? 'none' : 'block', lineBg: n > 1 && passed(n - 1) ? '#1F5F5B' : '#C9C3B4' };
       });
-      const listBy = (b) => ({ id: b.container_id, fmt: b.main_format, listing: b.listing_method, where: `${b.site}, ${b.shelf_location}`, condition: [b.condition, b.hazards].filter(Boolean).join('. '), what: b.contents_summary, open: nav('boxform', { aid: no, bid: b.container_id }), item: itemPage(b.main_format) });
+      const listBy = (b) => ({ id: b.container_id, fmt: b.main_format, listing: b.listing_method, where: `${b.site}, ${b.shelf_location}`, condition: [b.condition, b.hazards].filter(Boolean).join('. '), what: b.contents_summary, open: nav('boxform', { aid: no, bid: b.container_id }), go: lists(b.container_id), n: LISTS.reduce((n, k) => n + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0) });
       const folderBoxes = rec.boxes.filter((b) => b.listing_method === 'Folder list').map(listBy), itemBoxes = rec.boxes.filter((b) => b.listing_method === 'Item list').map(listBy);
       const go = (k, label) => chip(label, tab === k, () => this.setState({ mTab: k, mMsg: '' }));
       Object.assign(mf, {
@@ -190,25 +223,23 @@ export class LivePages extends Component {
         openRecord: record(acc), tabs: [go('bulk', '1 Bulk inventory'), go('box', '2 Box inventory'), go('folder', '3 Folder inventory'), go('item', '4 Item level')], tabsDisp: stg === 2 && can ? 'flex' : 'none',
         path: { nodes, curName: STAGES[now - 1] || '', actDisp: can ? 'flex' : 'none', openDisp: finished ? 'none' : 'inline-block',
           curLine: declined ? 'Declined or returned: no further processing' : !can ? 'Held at Intake: ' + (acc.status === 'Quarantined' ? 'in quarantine' : 'not cleared yet') : finished ? 'All stages finished' : `Now at stage ${now}: ${STAGES[now - 1]}`,
-          openCur: now < 6 ? nav('manifest', { mStage: now, aid: no, mTab: lastTab(acc), mMsg: '' }) : now === 6 ? nav('desc') : now === 7 ? nav('cb', { page: 'browse' }) : nav('mod', { mod: 7 }),
+          openCur: { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit'), 6: nav('desc'), 7: nav('access'), 8: nav('refs') }[now] || nav('manifest', { mStage: now, aid: no, mTab: lastTab(acc), mMsg: '' }),
           markCur: stage('done', `${STAGES[now - 1]} is marked done.`), skipCur: stage('skipped', `${STAGES[now - 1]} is skipped.`),
           undoDisp: now > 2 ? 'inline' : 'none', undoName: STAGES[now - 2] || '', undo: stage('', `${STAGES[now - 2]} is open again.`),
           noBoxes: !rec.boxes.length,
           boxRows: rec.boxes.map((b) => { const n = can ? Number(b.box_stage) || Math.min(now, 8) : 1, move = (k) => () => this.change(() => store.moveBox(b.container_id, k, b.version), `${b.container_id} is now at ${STAGES[k - 1]}.`);
             return { id: b.container_id, fmt: b.main_format, label: `${n}. ${STAGES[n - 1]}${can ? '' : ' (held)'}`, pct: Math.round(100 * n / 8) + '%', advDisp: can && n < 8 ? 'inline' : 'none', backDisp: can && n > 2 ? 'inline' : 'none', adv: move(n + 1), prev: move(n - 1) }; }) },
         isBulk: can && stg === 2 && tab === 'bulk', isBox: can && stg === 2 && tab === 'box', isFolder: can && stg === 2 && tab === 'folder', isItem: can && stg === 2 && tab === 'item',
-        notInv: can && stg !== 2, isArr: stg === 3, isPres: stg === 4, isDig: stg === 5,
+        notInv: can && stg !== 2, 
         bulkForm: this.makeForm(`bulk-${no}-${rec.bulk?.version || 0}`, { kind: 'bulk', rec: rec.bulk, values: rec.bulk || { date_counted: today() }, parent: null, label: 'Save bulk inventory',
           save: async (values, version) => { await store.saveBulk(no, values, version); return no; },
           saved: () => { this.setState({ mTab: 'box', mMsg: `Bulk inventory saved for ${no}. Next: a form for each box.` }); this.load(); } }),
         boxes: rec.boxes.map(listBy), noBoxes: !rec.boxes.length, addBox: nav('boxform', { aid: no }),
         progress: counted ? (left > 0 ? `${rec.boxes.length} of ${plural(counted, 'counted box')} have a form. ${left} to go.` : `Every counted box has a form (${rec.boxes.length}).`) : 'The boxes are not counted yet. A bulk inventory first gives you a number to work toward.',
-        toFolder: go('folder').pick, toItem: go('item').pick, toArr: nav('arr'),
-        folderBoxes: folderBoxes.map((b) => ({ ...b, go: nav('folders', { fAdd: false }) })), folderNone: !folderBoxes.length, itemBoxes, itemNone: !itemBoxes.length,
-        planBtns: [btn('Open the arrangement project (sample page)', nav('arr', { arrColl: { BB: 'bb', KMU: 'kmu', EILER: 'eiler', MDM: 'mdm', PISTON: 'piston' }[acc.collection_code] }))],
-        digRows: rec.boxes.map((b) => { const f = b.main_format, [prio, target] = f === 'Audio' ? ['1. At-risk AV and audio', 'Audio: WAV (BWF) 96 kHz / 24-bit'] : f === 'Video' ? ['1. At-risk AV and audio', 'Video: lossless (FFV1/MKV)'] : f === 'Negatives' ? ['2. Deteriorating film', 'Still image: FADGI 3-star, TIFF'] : f === 'Digital files' ? ['3. Born-digital: copy and check', 'Copy with fixity check'] : ['3. Prints and documents', 'Still image: FADGI 3-star, TIFF'];
-          return { id: b.container_id, prio, target, job: () => this.setState({ screen: 'tasks', role: 'admin', tnew: true, nj: { ...st.nj, stage: '5. Digitization', scope: b.container_id, coll: collectionName(acc.collection_code), title: 'Digitize ' + b.container_id } }) }; }),
-        goUpload: nav('index'), goAv: nav('avform'), goObj: nav('objform'), goPhoto: nav('folders', { fAdd: false }), refBoxes: rec.boxes.map((b) => ({ ...listBy(b), cta: 'Open box form', go: listBy(b).open })),
+        toFolder: go('folder').pick, toItem: go('item').pick, toArr: nav('arr', { x: acc.collection_code }),
+        folderBoxes, folderNone: !folderBoxes.length, itemBoxes, itemNone: !itemBoxes.length,
+stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: 'Open Digitization' }[stg] || '', { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit') }[stg], 'main')],
+        refBoxes: rec.boxes.map((b) => ({ ...listBy(b), cta: 'Open the box list' })),
       });
     }
 
@@ -224,7 +255,7 @@ export class LivePages extends Component {
     const bx = { title: st.bid ? `Edit ${st.bid}` : 'Box inventory form', isNew: !st.bid, aid: st.aid || '', pick: (e) => this.setState({ screen: 'boxform', aid: e.target.value, bid: '' }),
       options: [{ v: '', label: usable.length ? 'Choose' : 'No accession is cleared for inventory yet' }, ...usable.map((a) => ({ v: a.accession_no, label: `${a.accession_no} · ${collectionName(a.collection_code)}` }))],
       back: st.aid ? open(st.aid, 'box') : nav('proc', { pstage: 2 }), hasMsg: !!st.bxMsg, msg: st.bxMsg || '', held: ready && !can, openRecord: ready && record(acc), wait, waiting: !!st.aid && !ready, missing: ready && !!st.bid && !box, coll: ready ? collectionName(acc.collection_code) : '' };
-    if (st.screen === 'boxform' && can && (!st.bid || box)) bx.form = this.makeForm(`box-${no}-${st.bid || 'new-' + rec.next_box}-${box?.version || 0}`, { kind: 'box', rec: box || null, parent: box ? st.bid : null, again: true, label: 'Save box', cancel: bx.back,
+    if (st.screen === 'boxform' && can && recs.site && (!st.bid || box)) bx.form = this.makeForm(`box-${no}-${st.bid || 'new-' + rec.next_box}-${box?.version || 0}`, { kind: 'box', rec: box || null, choices: { site: [...new Set([...(recs.site || []).map((s) => s.name), box?.site].filter(Boolean))] }, parent: box ? st.bid : null, again: true, label: 'Save box', cancel: bx.back,
       values: box || { box_no: String(rec.next_box), date_inventoried: today(), ...last },
       save: (values, version) => (box ? store.updateBox(st.bid, values, version) : store.createBox(no, values)),
       saved: (id, values, again) => {
@@ -235,13 +266,12 @@ export class LivePages extends Component {
     else bx.form = null;
 
     const describing = ['desc', 'form'].includes(st.screen), dsc = describing ? describePages(this, nav) : null;
-    const live = ['desc', 'form', 'cb', 'acc', 'manifest', 'flow', 'boxform'].includes(st.screen) || (st.screen === 'proc' && st.pstage >= 1 && st.pstage <= 5);
+    const live = X_PAGES.includes(st.screen) || ['home', 'proc', 'desc', 'form', 'cb', 'acc', 'manifest', 'flow', 'boxform'].includes(st.screen);
     return { dsc, cbFrame: st.screen === 'cb' && practice ? h('iframe', { class: 'cb-frame', title: 'Collection pages', src: pageUrl(st.page), key: st.page }) : null, ac, mf, intake, bx, accessions, manifests, later, inv,
       left: list.reduce((n, a) => n + (canInventory(a) ? Math.max(0, a.boxes_counted - a.boxes_done) : 0), 0),
       problem: st.problem, who: practice ? 'Practice user' : this.props.who,
       banner: st.screen === 'cb' ? 'Practice copy. These pages were built by CollectionBuilder from the made-up descriptions in Processing > Description.' : live ? (practice ? 'Practice copy. This page saves what you enter, so use made-up records only.' : '')
-        : st.screen === 'home' || st.screen === 'proc' ? 'The figures and collection summaries on this page are still samples. The collection pages, the boxes waiting for a form, and stages 1 and 2 of the Overview, use saved records.'
-          : 'This page is still a sample from the mock-up. Nothing you change here is saved.' };
+        : '' };
   }
 }
 

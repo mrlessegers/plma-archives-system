@@ -10,7 +10,6 @@ export const COLLECTIONS = [
 ];
 export const collectionName = (code) => (COLLECTIONS.find((c) => c[0] === code) || [code, code])[1];
 
-const SITES = ['PLMA Office', 'MayDay Multimedia Office'];
 const FORMATS = ['Documents', 'Photographs (prints)', 'Negatives', 'Books and periodicals', 'Audio', 'Video', 'Objects', 'Digital files'];
 const CONDITION = ['Good', 'Fair', 'Poor', 'Needs conservation', 'Urgent'];
 const RATING = ['1', '2', '3', '4', '5'];
@@ -81,7 +80,7 @@ export const BOX = [
   { title: 'Which box', fields: [
     { name: 'box_no', label: 'Box number', type: 'int', required: true, fixed: true, hint: 'Numbers run across the whole collection. Change it only if the box already has one.' },
     { name: 'sub_collection', label: 'Sub-collection', type: 'text' },
-    { name: 'site', label: 'Site', type: 'select', options: SITES, required: true },
+    { name: 'site', label: 'Site', type: 'select', options: null, required: true, hint: 'Add or change places in Volunteer program > Locations.' },
     { name: 'shelf_location', label: 'Room and shelf', type: 'text', required: true },
   ] },
   { title: 'What is in it', std: 'ISAD(G) 3.1.3, 3.1.5', fields: [
@@ -98,7 +97,7 @@ export const BOX = [
     { name: 'condition', label: 'Overall condition', type: 'select', options: CONDITION, required: true },
     { name: 'hazards', label: 'Problems seen', type: 'checks', options: ['Mold', 'Pests', 'Water damage', 'Vinegar smell', 'Brittle paper', 'Needs rehousing'] },
     { name: 'access_limit', label: 'Who may see it (first guess)', type: 'select', options: ['Staff only', 'Approved researchers', 'Not sure'], required: true, default: 'Staff only' },
-    { name: 'staff_flag', label: 'Flag for staff', type: 'select', options: ['None', 'Possible duplicate', 'Review for disposal', 'Urgent: digitize first', 'Sensitive content'] },
+    { name: 'staff_flag', label: 'Flag for staff', type: 'select', options: ['None', 'Possible duplicate', 'Review for disposal', 'Urgent: digitize first', 'Sensitive content', 'For reprocessing'] },
   ] },
   { title: 'Next level of listing', fields: [
     { name: 'listing_method', label: 'List this box by', type: 'select', options: ['Count only', 'Folder list', 'Item list'], required: true, hint: 'Photographs usually go by folder. Audio, video and objects go by item.' },
@@ -135,6 +134,7 @@ export const CATALOG = [
     { name: 'abstract', label: 'Abstract (collection level)', type: 'area', hint: '3 to 5 sentences.' },
     { name: 'description', label: 'Scope and content', type: 'area', hint: 'General first, then specific: what is here, its context, and what is missing.' },
     { name: 'arrangement', label: 'Arrangement and processing information', type: 'area' },
+    { name: 'people', label: 'People and organizations', type: 'text', hint: 'Separate them with a semicolon. Staff only see this. Never guess who someone is.' },
     { name: 'subject', label: 'Subjects (TGM)', type: 'text', hint: 'Separate them with a semicolon: Demonstrations; Labor unions.' },
     { name: 'location', label: 'Place', type: 'text', hint: 'City, province.' },
   ] },
@@ -156,7 +156,275 @@ export const CATALOG = [
   ] },
 ];
 
-export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG };
+// ---- Inventory below the box. The folder columns are PLMA's own box and folder inventory notes.
+const DATE_HINT = '1986, 198X or 1986-05-01. Leave blank if undated.';
+const FLAGS = ['None', 'Possible duplicate', 'Review for disposal', 'Urgent: digitize first', 'Sensitive content'];
+export const FOLDER = [
+  { title: 'Folder', fields: [
+    { name: 'record_group', label: 'Record Group No.', type: 'text' },
+    { name: 'theme', label: 'General Theme', type: 'text', required: true },
+    { name: 'sub_theme', label: 'Particulars 1 (Sub-Theme)', type: 'select', options: ['Protest', 'Event documentation', 'Meeting or conference', 'Strike or picket', 'Portrait', 'Cultural activity', 'Other'] },
+    { name: 'event_detail', label: 'Particulars 2 (Event Detail)', type: 'text', hint: 'What event, as specific as you can.' },
+    { name: 'people', label: 'Personalities / Organizations of Note', type: 'text', hint: 'Separate them with a semicolon.' },
+    { name: 'photo_count', label: 'No. of Photographs', type: 'int', hint: 'Or the number of documents, if this is not a photo folder.' },
+    { name: 'year', label: 'Year', type: 'text', hint: '1986, 198X, or ud for undated.' },
+    { name: 'month', label: 'Month', type: 'text', hint: 'AUG, a range such as AUG-SEP, or ud.' },
+    { name: 'day', label: 'Day', type: 'text', hint: '20, 11-12, various or ud.' },
+    { name: 'enclosure_label', label: 'Label on Original Enclosure', type: 'text', hint: 'Copy it exactly. Leave blank if there is none.' },
+    { name: 'sorted_by', label: 'Sorted By', type: 'text', hint: 'Initials.' },
+    { name: 'sort_date', label: 'Sort Date', type: 'date' },
+    { name: 'notes', label: 'Archivist Notes', type: 'area' },
+  ] },
+];
+export const SHEET = [
+  { title: 'Negative sleeve or contact sheet', note: 'One entry for each sleeve, which becomes one contact sheet. Add a photo of the sleeve below.', fields: [
+    { name: 'label_text', label: 'Title or label on the sleeve', type: 'area', required: true, hint: 'Copy it exactly, even if it is only a box number and a date.' },
+    { name: 'strips', label: 'Total number of negative strips', type: 'int', required: true },
+    { name: 'next_step', label: 'Next step', type: 'select', options: ['For scanning', 'For A-D testing', 'For description', 'Rehouse first'], default: 'For scanning' },
+    { name: 'legacy_id', label: 'Old ID', type: 'text', hint: 'For example, the ID it has in the earlier negatives database.' },
+    { name: 'date', label: 'Date', type: 'year', hint: DATE_HINT },
+    { name: 'notes', label: 'Notes', type: 'area' },
+  ] },
+];
+export const AV = [
+  { title: 'Item', note: 'Copy the label exactly as written. Leave a field blank if you do not know; do not type N/A. Do not play a tape to check it.', fields: [
+    { name: 'media_format', label: 'Physical media format', type: 'select', options: ['Betamax', 'VHS', 'U-matic', 'Video8 / Hi8', 'MiniDV', 'Audio cassette', 'Open reel audio', 'VCD / DVD', 'Other'], required: true },
+    { name: 'legacy_id', label: 'Old identifier', type: 'text', hint: 'Number or code already on the item.' },
+  ] },
+  { title: 'Label and content', fields: [
+    { name: 'label_text', label: 'Title / label on item', type: 'area', hint: 'Copied exactly. Leave blank if there is no label.' },
+    { name: 'alt_title', label: 'Alternative, subtitle or translated title', type: 'text', hint: 'A short title in your own words, if the label is unclear.' },
+    { name: 'content_type', label: 'Category / content type', type: 'select', options: ['Documentary / labor movement film', 'Rally or event coverage', 'News footage', 'Interview', 'Speech or forum', 'Cultural performance', 'Education or training', 'Raw footage', 'Unknown'] },
+    { name: 'language', label: 'Language / dialect spoken', type: 'text', hint: 'Filipino; English; Cebuano.' },
+  ] },
+  { title: 'People and organizations', fields: [
+    { name: 'organizations', label: 'Organizations / unions / alliances', type: 'text' },
+    { name: 'people', label: 'Key figures / speakers / interviewees', type: 'text', hint: 'Surname, Given name. Separate them with a semicolon.' },
+    { name: 'maker', label: 'Director / producer / videographer', type: 'text' },
+    { name: 'maker_role', label: 'Their role', type: 'select', options: ['Director', 'Producer', 'Videographer', 'Documentor', 'Unknown'] },
+  ] },
+  { title: 'Date, place, length', fields: [
+    { name: 'date', label: 'Date / year', type: 'year', hint: DATE_HINT },
+    { name: 'place', label: 'Location / event place', type: 'text' },
+    { name: 'duration', label: 'Duration, if printed', type: 'text', hint: 'Hours and minutes, such as 01:30.' },
+  ] },
+  { title: 'Condition', std: 'look only, IASA TC-05', fields: [
+    { name: 'condition', label: 'Physical condition', type: 'select', options: ['Good: clean, intact, no visible defects', 'Fair: minor dust, small casing cracks', 'Poor: broken case, loose or creased tape', 'Critical: mold, sticky or vinegar smell'], required: true },
+    { name: 'problems', label: 'Problems seen', type: 'checks', options: ['Mold or white spots', 'Sticky or vinegar smell', 'Broken case or shell', 'Tape loose, creased or cut', 'Record tab removed'] },
+    { name: 'condition_notes', label: 'Condition / preservation notes', type: 'area' },
+  ] },
+  { title: 'Remarks', fields: [
+    { name: 'staff_flag', label: 'Flag for staff', type: 'select', options: FLAGS },
+    { name: 'notes', label: 'General archival remarks', type: 'area' },
+  ] },
+];
+export const OBJECT = [
+  { title: 'Object', fields: [
+    { name: 'object_type', label: 'Type', type: 'select', options: ['Document', 'Book or periodical', 'Flag', 'Banner', 'Placard or sign', 'Clothing or shirt', 'Badge, pin or button', 'Tool or equipment', 'Plaque or trophy', 'Digital file', 'Other'], required: true },
+    { name: 'legacy_id', label: 'Old identifier', type: 'text', hint: 'Tag or number already on it.' },
+    { name: 'label_text', label: 'Name or title, as labeled', type: 'text', hint: 'Copy any label exactly.' },
+    { name: 'description', label: 'Description', type: 'area', required: true, hint: 'What it is and what it looks like, in a few lines.' },
+    { name: 'inscription', label: 'Text or inscription on it', type: 'area', hint: 'Copy it exactly. Mark unclear words [?].' },
+    { name: 'maker', label: 'Maker, author, union or organization', type: 'text' },
+    { name: 'date', label: 'Date or period', type: 'year', hint: DATE_HINT },
+  ] },
+  { title: 'Material and size', fields: [
+    { name: 'material', label: 'Main material', type: 'select', options: ['Cloth', 'Paper or card', 'Wood', 'Metal', 'Plastic', 'Leather', 'Mixed'] },
+    { name: 'colors', label: 'Colors', type: 'text' },
+    { name: 'height_cm', label: 'Height (cm)', type: 'num' },
+    { name: 'width_cm', label: 'Width (cm)', type: 'num' },
+    { name: 'depth_cm', label: 'Depth or thickness (cm)', type: 'num' },
+    { name: 'pieces', label: 'Count of identical pieces', type: 'int', default: '1' },
+  ] },
+  { title: 'Condition', std: 'look only', fields: [
+    { name: 'condition', label: 'Overall condition', type: 'select', options: CONDITION, required: true },
+    { name: 'problems', label: 'Problems seen', type: 'checks', options: ['Fading', 'Tears or holes', 'Stains', 'Mold', 'Pests or insect damage', 'Rust or corrosion'] },
+    { name: 'condition_notes', label: 'Condition notes', type: 'area' },
+    { name: 'storage', label: 'How it is stored', type: 'select', options: ['Flat in a box', 'Rolled', 'Folded', 'Hung', 'On a shelf', 'Needs a special mount'] },
+  ] },
+  { title: 'Remarks', fields: [
+    { name: 'staff_flag', label: 'Flag for staff', type: 'select', options: FLAGS },
+    { name: 'notes', label: 'General archival remarks', type: 'area' },
+  ] },
+];
+
+// ---- Preservation and digitization. Each entry is one piece of work on a box or on something in it.
+export const TREAT = [
+  { title: 'Condition and treatment', std: 'PREMIS event, NEDCC leaflets', fields: [
+    { name: 'covers', label: 'What was checked or treated', type: 'select', options: null, required: true },
+    { name: 'condition', label: 'Condition now', type: 'select', options: CONDITION, required: true },
+    { name: 'treatment', label: 'What was done', type: 'checks', options: ['Checked only', 'Rehoused', 'Surface cleaned', 'Mold treated', 'Pests treated', 'Isolated', 'Moved to cool or cold storage', 'Sent for conservation'], exclusive: 'Checked only' },
+    { name: 'ad_level', label: 'A-D strip level (film only)', type: 'select', options: ['0', '0.5', '1', '1.5', '2', '2.5', '3'], hint: 'At 1.5 or higher, keep the film apart and digitize it early.' },
+    { name: 'storage', label: 'Where it is stored now', type: 'select', options: ['Room-temperature shelf', 'Cool storage', 'Cold storage (film)', 'Isolation area', 'Outside PLMA'] },
+    { name: 'notes', label: 'Notes: materials used, what to watch', type: 'area' },
+    { name: 'more_needed', label: 'Is more work needed?', type: 'select', options: ['No, it is safe to handle and scan', 'Yes, more treatment is needed'], required: true },
+    { name: 'next_check', label: 'Check it again on', type: 'date' },
+    { name: 'done_by', label: 'Done by', type: 'text', required: true },
+    { name: 'date_done', label: 'Date', type: 'date', required: true },
+  ] },
+];
+const TARGETS = ['Contact sheet reference scan', 'Still image: FADGI 3-star, TIFF', 'Still image: FADGI 4-star, TIFF', 'Audio: WAV (BWF) 96 kHz / 24-bit', 'Video: lossless (FFV1/MKV)', 'Born-digital: copy with fixity check'];
+export const DIGI = [
+  { title: 'What to digitize', fields: [
+    { name: 'covers', label: 'What it covers', type: 'select', options: null, required: true },
+    { name: 'priority', label: 'Priority', type: 'select', options: ['1. At-risk AV and audio', '2. Deteriorating film', '3. Prints and documents', '4. Low priority'], required: true },
+    { name: 'target', label: 'Capture target', type: 'select', options: TARGETS, required: true, std: 'FADGI, IASA TC-04' },
+  ] },
+  { title: 'The master files', note: 'Fill this in once the capture is done. Leave it blank to put the work in the queue.', fields: [
+    { name: 'files', label: 'Master files and checksums', type: 'area', hint: 'One file per line: the file name, then its SHA-256 or MD5 checksum. The button below fills this in for you.' },
+    { name: 'kept_at', label: 'Where the master files are kept', type: 'text', hint: 'For example: archive drive 1, KMU folder. Never on a personal device.' },
+    { name: 'digitized_by', label: 'Digitized by', type: 'text' },
+    { name: 'equipment', label: 'Equipment', type: 'text' },
+    { name: 'date_digitized', label: 'Date digitized', type: 'date' },
+  ] },
+  { title: 'Quality check', fields: [
+    { name: 'quality', label: 'Result', type: 'select', options: ['Not checked yet', 'Passed', 'Do it again'], default: 'Not checked yet' },
+    { name: 'embedded', label: 'Caption, creator, ID and rights are written into the files', type: 'select', options: ['Yes', 'Not yet', 'Does not apply'] },
+    { name: 'notes', label: 'Notes', type: 'area' },
+  ] },
+];
+
+// ---- Arrangement: one survey row for each box. The processing plan itself is in public/records.js.
+export const DECISIONS = ['Keep as it is', 'Low value: sample or reappraise', 'Candidate for deaccession', 'Move to the library'];
+export const SURVEY = [
+  { title: 'Box survey', fields: [
+    { name: 'outline', label: 'Rough outline: kinds of material, amounts, date range', type: 'area' },
+    { name: 'flags', label: 'Flag what you see', type: 'checks', options: ['Mold or pests', 'Restricted', 'Other language', 'Gap or silence', 'AV or digital'] },
+    { name: 'decision', label: 'Appraisal decision', type: 'select', options: DECISIONS },
+    { name: 'decision_reason', label: 'Why', type: 'text' },
+  ] },
+];
+
+// ---- The volunteer program
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const SLOTS = ['9:00 to 12:00', '13:00 to 17:00', '18:00 to 20:00'];
+export const STAGE_NAMES = ['1. Intake', '2. Inventory', '3. Arrangement', '4. Preservation', '5. Digitization', '6. Description', '7. Access', '8. Reference'];
+export const JOB = [
+  { title: 'The work', fields: [
+    { name: 'title', label: 'What needs doing', type: 'text', required: true, hint: 'For example: Inventory boxes KMU-BOX-004 to 006.' },
+    { name: 'collection_code', label: 'Collection', type: 'select', options: COLLECTIONS, required: true },
+    { name: 'stage', label: 'Workflow stage', type: 'select', options: STAGE_NAMES, required: true },
+    { name: 'scope', label: 'Covers (box or ID range)', type: 'text' },
+    { name: 'due', label: 'Due', type: 'date' },
+    { name: 'after', label: 'Starts after this job is done', type: 'select', options: null, hint: 'For example, description starts after scanning.' },
+    { name: 'instructions', label: 'Detailed instructions', type: 'area', required: true, hint: 'Step by step: what to bring, what to record, what not to touch, who to tell when done.' },
+    { name: 'guides', label: 'How-To guides to read first', type: 'checks', options: null },
+  ] },
+  { title: 'Where, when and who', fields: [
+    { name: 'site', label: 'Location', type: 'select', options: null, required: true },
+    { name: 'room', label: 'Room or table', type: 'text' },
+    { name: 'focal', label: 'Focal person', type: 'text', required: true },
+    { name: 'contact', label: 'Focal person contact', type: 'text', hint: 'Mobile or email. Volunteers see this.' },
+    { name: 'days', label: 'Days this job can be done', type: 'checks', options: DAYS, hint: 'Leave blank for any day.' },
+    { name: 'slots', label: 'Time slots', type: 'checks', options: SLOTS, hint: 'Leave blank for any time.' },
+    { name: 'give_to', label: 'Give to', type: 'select', options: null, hint: 'Leave blank to post it as an open job order that any volunteer can claim.' },
+  ] },
+];
+const WORKED = [
+  { name: 'date_worked', label: 'Date worked', type: 'date', required: true },
+  { name: 'hours', label: 'Hours', type: 'num', required: true },
+];
+const PROBLEMS = { name: 'flags', label: 'Anything to flag?', type: 'checks', options: ['Mold or pests', 'Damaged items', 'Items missing or not as listed', 'Sensitive content', 'Instructions unclear'] };
+const SESSION = [
+  { title: 'This session', fields: [...WORKED,
+    { name: 'pct', label: 'How much of the whole job is done', type: 'select', options: ['10', '20', '30', '40', '50', '60', '70', '80', '90'].map((n) => [n, n + '%']), required: true },
+    { name: 'done', label: 'What you did', type: 'area', required: true, hint: 'From which ID to which ID, and how many.' },
+    { name: 'left_at', label: 'Where you left the materials', type: 'text', required: true },
+    PROBLEMS,
+    { name: 'flag_notes', label: 'More about the flags', type: 'text' },
+  ] },
+];
+export const PROGRESS = [...SESSION, { title: 'Your next session', note: 'Not sure when? Use "Hand over" instead, so another volunteer can go on.', fields: [
+  { name: 'next_date', label: 'Date', type: 'date', required: true },
+  { name: 'next_slot', label: 'Time', type: 'select', options: SLOTS, required: true },
+] }];
+export const HANDOVER = [...SESSION, { title: 'For the next volunteer', note: 'The job goes back to Open job orders with your instructions on top. Your hours stay on your record.', fields: [
+  { name: 'start_from', label: 'Start from (next ID or folder)', type: 'text', required: true },
+  { name: 'remaining', label: 'What is left', type: 'text', required: true },
+  { name: 'instructions', label: 'Instructions for the next volunteer', type: 'area', required: true, hint: 'Where things are, what you already checked, what to watch out for.' },
+] }];
+const CLOSING = ['All boxes and items are back where they belong', 'All rows are entered in this system', 'The focal person knows I am done'];
+export const FINAL = [
+  { title: 'Your last session', fields: [...WORKED,
+    { name: 'done', label: 'What you did', type: 'area', required: true, hint: 'From which ID to which ID, and how many.' },
+    { name: 'left_at', label: 'Where all materials are now', type: 'text', required: true }, PROBLEMS,
+    { name: 'flag_notes', label: 'More about the flags', type: 'text' }] },
+  { title: 'Before you close the job', fields: [
+    { name: 'closing', label: 'Check each one', type: 'checks', options: CLOSING, required: true },
+    { name: 'summary', label: 'Summary and suggestions', type: 'area', hint: 'What went well, what to watch out for, how long it really took.' }] },
+];
+export const VOLUNTEER = [
+  { title: 'Volunteer', fields: [
+    { name: 'name', label: 'Name', type: 'text', required: true },
+    { name: 'email', label: 'Email (used to sign in)', type: 'email', required: true },
+    { name: 'skills', label: 'Trained in', type: 'checks', options: ['Intake', 'Inventory', 'Arrangement', 'Preservation', 'Digitization', 'Description'] },
+    { name: 'days', label: 'Usual days', type: 'checks', options: DAYS },
+    { name: 'agreement', label: 'Confidentiality agreement', type: 'select', options: ['Pending', 'Signed'], required: true, default: 'Pending' },
+    { name: 'agreement_date', label: 'Date signed', type: 'date' },
+    { name: 'standing', label: 'Standing', type: 'select', options: ['Active', 'Paused', 'Left'], required: true, default: 'Active' },
+    { name: 'notes', label: 'Notes', type: 'area', hint: 'Work notes only. Leave out health or other private details.' },
+  ] },
+];
+export const SITE = [
+  { title: 'Location', fields: [
+    { name: 'name', label: 'Name', type: 'text', required: true },
+    { name: 'address', label: 'Address', type: 'text', required: true },
+    { name: 'kept_here', label: 'Collections kept here', type: 'checks', options: COLLECTIONS.map((c) => c[1]) },
+    { name: 'open_hours', label: 'Open hours', type: 'text' },
+    { name: 'contact', label: 'Focal person and contact', type: 'text' },
+    { name: 'notes', label: 'Notes', type: 'area', hint: 'Directions, storage conditions, house rules.' },
+  ] },
+];
+export const GUIDE = [
+  { title: 'Guide', fields: [
+    { name: 'title', label: 'Title', type: 'text', required: true },
+    { name: 'stage', label: 'When it is used', type: 'text', required: true, hint: 'For example: 2. Inventory, or Safety.' },
+    { name: 'steps', label: 'Steps', type: 'area', required: true, hint: 'One step per line.' },
+    { name: 'note', label: 'PLMA rule', type: 'area' },
+    { name: 'sources', label: 'Based on', type: 'area', hint: 'One source per line. Put its web address at the end of the line.' },
+  ] },
+];
+
+// ---- Access and reference
+export const RESEARCHER = [
+  { title: 'Researcher', std: 'ISAD(G) 3.4.1, RA 10173', fields: [
+    { name: 'name', label: 'Name', type: 'text', required: true },
+    { name: 'email', label: 'Email (used to sign in)', type: 'email', required: true },
+    { name: 'affiliation', label: 'School, union or organization', type: 'text' },
+    { name: 'purpose', label: 'Research topic and purpose', type: 'area', required: true },
+    { name: 'agreement', label: 'Terms of use', type: 'select', options: ['Not yet signed', 'Signed'], required: true, default: 'Not yet signed' },
+    { name: 'access_until', label: 'Access ends on', type: 'date', hint: 'Leave blank for no end date.' },
+    { name: 'notes', label: 'Notes', type: 'area' },
+  ] },
+];
+export const REQUEST = [
+  { title: 'Request', std: 'SAA-ACRL/RBMS public services measures', fields: [
+    { name: 'researcher', label: 'Who asked', type: 'text', required: true },
+    { name: 'date_asked', label: 'Date', type: 'date', required: true },
+    { name: 'channel', label: 'How they asked', type: 'select', options: ['Email', 'In person', 'Phone', 'Online form'], required: true },
+    { name: 'purpose', label: 'What they are looking for', type: 'area', required: true },
+    { name: 'records_used', label: 'Records used', type: 'area', hint: 'Reference codes or IDs, separated by semicolons.' },
+    { name: 'items_count', label: 'Number of items used', type: 'int' },
+    { name: 'reproduction', label: 'Copies', type: 'select', options: ['None', 'Scan provided', 'Photocopy', 'Publication permission'], default: 'None' },
+    { name: 'outcome', label: 'Outcome and follow-up', type: 'area' },
+    { name: 'minutes', label: 'Staff time in minutes', type: 'int' },
+    { name: 'handled_by', label: 'Handled by', type: 'text', required: true },
+  ] },
+];
+export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Short introduction to the archive', type: 'area', required: true }] }];
+
+// Photo indexing: the few questions a volunteer answers. The rest comes from the inventory.
+const pick = (...names) => names.map((n) => CATALOG.flatMap((s) => s.fields).find((f) => f.name === n));
+export const INDEX = [
+  { title: 'Where it belongs', fields: pick('record_code') },
+  { title: 'Describe what you see', fields: pick('title', 'description', 'creator', 'date', 'location', 'extent') },
+  { title: 'Search terms', fields: pick('subject', 'people', 'language') },
+  { title: 'Link to its negative', fields: pick('sheet_id', 'frame_no') },
+  { title: 'Rights and access', fields: pick('rightsstatement', 'access_level', 'restriction_reason') },
+];
+
+export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, treat: TREAT, digi: DIGI, survey: SURVEY, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
+  volunteer: VOLUNTEER, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
 const optionValues = (f) => f.options.map((o) => (Array.isArray(o) ? o[0] : o));
@@ -177,11 +445,13 @@ export function check(form, input) {
     else if (f.type === 'select' && f.options && !optionValues(f).includes(v)) errors[f.name] = 'Pick one from the list.';
     else if (f.type === 'checks') {
       const parts = v.split('; ');
-      if (parts.some((p) => !f.options.includes(p))) errors[f.name] = 'Pick from the list.';
+      if (f.options && parts.some((p) => !f.options.includes(p))) errors[f.name] = 'Pick from the list.';
       else if (f.exclusive && parts.length > 1 && parts.includes(f.exclusive)) errors[f.name] = `"${f.exclusive}" cannot go with another choice.`;
     } else if (f.type === 'int' && !/^\d{1,6}$/.test(v)) errors[f.name] = 'Use a whole number.';
     else if (f.type === 'date' && !isDate(v)) errors[f.name] = 'Use a real date.';
     else if (f.type === 'year' && !(/^\d{3}[\dX]$/.test(v) || (/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) || isDate(v))) errors[f.name] = 'Use 1986, 198X, 1986-05 or 1986-05-01.';
+    else if (f.type === 'num' && !/^\d{1,5}(\.\d{1,2})?$/.test(v)) errors[f.name] = 'Use a number, such as 2 or 2.5.';
+    else if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) errors[f.name] = 'Use a full email address.';
     if (f.type === 'int' && !errors[f.name]) data[f.name] = String(Number(v));
   }
   if (form === 'box' && !errors.box_no && !(Number(data.box_no) >= 1 && Number(data.box_no) <= 999)) errors.box_no = 'Use a number from 1 to 999.';
@@ -194,5 +464,17 @@ export function check(form, input) {
     if (data.record_type === 'Contact sheet' && data.level !== 'File') errors.level = 'A contact sheet is described as a File.';
     if (data.record_type === 'Contact sheet' && !data.digitization_status.startsWith('Scanned')) errors.digitization_status = 'Scan the contact sheet first, then describe it.';
   }
+  if (form === 'final' && data.closing && data.closing.split('; ').length < CLOSING.length) errors.closing = 'Do all of these before you close the job.';
+  if (['progress', 'handover', 'final'].includes(form) && data.hours && !errors.hours && !(Number(data.hours) > 0 && Number(data.hours) <= 24)) errors.hours = 'Use the hours for one session, up to 24.';
+  if (form === 'digi') {
+    const bad = data.files.split('\n').map((l) => l.trim()).filter(Boolean).find((l) => !/^\S.*\s([0-9a-f]{32}|[0-9a-f]{64})$/i.test(l));
+    if (bad) errors.files = `This line needs a file name and then its checksum: ${bad.slice(0, 60)}`;
+    if (data.files && !data.date_digitized) errors.date_digitized = 'Say when it was digitized.';
+    if (data.files && !data.digitized_by) errors.digitized_by = 'Say who digitized it.';
+    if (data.files && !data.kept_at) errors.kept_at = 'Say where the master files are kept.';
+    if (!data.files && data.quality && data.quality !== 'Not checked yet') errors.files = 'List the master files before recording a quality check.';
+  }
+  if (form === 'treat' && !data.treatment) errors.treatment = 'Pick at least one. Use "Checked only" if nothing was done.';
+  if (form === 'folder' && data.year && !/^(\d{3}[\dX]|ud)$/i.test(data.year)) errors.year = 'Use 1986, 198X or ud.';
   return { data, errors };
 }

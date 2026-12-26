@@ -3,6 +3,7 @@
 //   get(kind, id), list(kind, accessionNo?), commit([{ op:'insert'|'update', kind, id, data, version? }])
 import { COLLECTIONS, LEVELS, check, fieldsOf } from './fields.js';
 import { hiddenBecause } from './collections.js';
+import { KINDS, makeRecords, recordCols } from './records.js';
 
 export class Refused extends Error {
   constructor(message, extra = {}) { super(message); Object.assign(this, { status: 422 }, extra); }
@@ -72,7 +73,7 @@ export function makeCore(repo, who, now = () => new Date()) {
   };
   const inventoryOpen = async (no) => {
     const a = await accession(no);
-    if (!canInventory(a)) throw new Refused(`Accession ${no} is ${a.status.toLowerCase()}, so its boxes cannot be inventoried yet.`);
+    if (!canInventory(a)) throw new Refused(`Accession ${no} is ${a.status.toLowerCase()}, so its boxes are closed for now.`);
     return a;
   };
   // Another person may take the same number at the same moment, so try the next one.
@@ -84,7 +85,7 @@ export function makeCore(repo, who, now = () => new Date()) {
     throw new Refused('The next number could not be reserved. Try saving again.', { status: 409 });
   };
 
-  return {
+  const core = {
     async listAccessions() {
       const [accs, boxes, bulks] = await Promise.all([repo.list('accession'), repo.list('box'), repo.list('bulk')]);
       return accs.map((a) => ({ ...a,
@@ -216,7 +217,8 @@ export function makeCore(repo, who, now = () => new Date()) {
       const [rec, log] = await Promise.all([description(id), repo.list('history', id)]);
       return { rec, log: log.sort((x, y) => (x.at < y.at ? -1 : 1)) };
     },
-    async createCatalog(parentId, input) {
+    // `source_id` is the inventory entry a photo was indexed from, and `also(id)` adds steps to the same save.
+    async createCatalog(parentId, input, { source_id = '', also = () => [] } = {}) {
       // The first description under a collection code is the collection itself.
       const code = COLLECTIONS.find((c) => c[0].toLowerCase() === parentId.toLowerCase())?.[0];
       const top = code && await repo.get('catalog', code.toLowerCase());
@@ -230,8 +232,8 @@ export function makeCore(repo, who, now = () => new Date()) {
       if (await repo.get('catalog', id)) throw taken();
       try {
         await repo.commit([
-          { op: 'insert', kind: 'catalog', id, data: { objectid: id, part_of: parent?.objectid || '', collection_code: parent ? parent.collection_code : code, identifier, ...data, status: 'Draft', published: '', ...stamp() } },
-          history(id, 'Described', identifier),
+          { op: 'insert', kind: 'catalog', id, data: { objectid: id, part_of: parent?.objectid || '', collection_code: parent ? parent.collection_code : code, identifier, ...data, source_id, status: 'Draft', published: '', ...stamp() } },
+          history(id, 'Described', identifier), ...also(id),
         ]);
       } catch (e) { if (e.taken) throw taken(); throw e; }
       return id;
@@ -258,6 +260,8 @@ export function makeCore(repo, who, now = () => new Date()) {
       if (!a) throw new Refused(`That step is not open while this description is "${r.status}".`);
       if (a.note && !note) throw new Refused('Write a short note first.', { errors: { note: a.note } });
       sameVersion(r, version);
+      // Negatives and prints that come from Photo indexing need their scan before anyone reviews them.
+      if (key === 'submit' && r.source_id && !(await repo.photoCount(id))) throw new Refused('Add the scan first. It is missing from this record.');
       const data = { status: { submit: 'Submitted for review', approve: 'Approved', sendback: 'Sent back', withdraw: 'Draft' }[key] };
       if (key === 'approve') {
         if (r.part_of && !(await description(r.part_of)).published) throw new Refused('Approve the level above it first. Descriptions are approved from the top down.');
@@ -285,18 +289,22 @@ export function makeCore(repo, who, now = () => new Date()) {
       const box = await repo.get('box', parent);
       if (box) return { accession_no: box.accession_no };
       if (await repo.get('catalog', parent)) return { objectid: parent };
+      const owner = await core.photoOwner(parent);
+      if (owner) return owner;
       throw new Refused('There is no record to attach this photo to.', { status: 404 });
     },
-    logPhoto: (owner, action, notes) => repo.commit([owner.objectid ? history(owner.objectid, action, notes) : log(owner.accession_no, action, notes)]),
+    logPhoto: (owner, action, notes) => repo.commit([owner.objectid ? history(owner.objectid, action, notes) : owner.record ? { op: 'insert', kind: 'event', id: crypto.randomUUID(), data: { parent: owner.record, at: now().toISOString(), action, notes, by: who } } : log(owner.accession_no, action, notes)]),
     async exportRows(kind) {
+      if (Object.hasOwn(KINDS, kind)) return { rows: await core.listRecords(kind), cols: recordCols(kind) };
       const rows = await repo.list(kind);
-      if (kind === 'catalog') return { rows, cols: ['objectid', 'part_of', 'collection_code', 'identifier', 'status', ...fieldsOf('catalog').map((f) => f.name), 'updated_by', 'updated_at'] };
+      if (kind === 'catalog') return { rows, cols: ['objectid', 'part_of', 'collection_code', 'identifier', 'source_id', 'status', ...fieldsOf('catalog').map((f) => f.name), 'updated_by', 'updated_at'] };
       const cols = kind === 'log' ? ['accession_no', 'at', 'action', 'notes', 'by'] : [
         ...(kind === 'box' ? ['container_id', 'accession_no', 'collection_code', 'box_stage'] : kind === 'bulk' ? ['accession_no'] : ['accession_no', 'status', 'stage_path']),
         ...fieldsOf(kind).map((f) => f.name), 'updated_by', 'updated_at'].filter((c, i, all) => all.indexOf(c) === i);
       return { cols, rows };
     },
   };
+  return Object.assign(core, makeRecords({ repo, who, now, Refused, log, valid, changed, sameVersion, inventoryOpen, insertNumbered, core: () => core }));
 }
 
 export function toCsv({ cols, rows }) {

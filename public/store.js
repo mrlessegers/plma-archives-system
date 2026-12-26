@@ -4,6 +4,7 @@ import { makeCore, toCsv } from './core.js';
 
 export const practice = 'claude' in globalThis;
 export const CSV_FILES = [['accession', 'accessions.csv', 'Accessions'], ['bulk', 'bulk.csv', 'Bulk counts'], ['box', 'boxes.csv', 'Boxes'], ['log', 'log.csv', 'Action log']];
+export const recordCsv = (kind) => [kind, kind + '.csv'];
 export const CATALOG_CSV = ['catalog', 'descriptions.csv'];
 
 function siteStore() {
@@ -37,6 +38,17 @@ function siteStore() {
     createCatalog: async (parent, data) => (await call('POST', 'catalog', { parent, data })).id,
     updateCatalog: async (id, data, version) => (await call('PUT', 'catalog/' + e(id), { data, version })).id,
     actCatalog: (id, key, note, version) => call('POST', `catalog/${e(id)}/actions`, { key, note, version }),
+    listRecords: (kind) => call('GET', 'records/' + kind),
+    getRecord: (kind, id) => call('GET', `records/${kind}/${e(id)}`),
+    createRecord: async (kind, parent, data) => (await call('POST', 'records/' + kind, { parent, data })).id,
+    updateRecord: async (kind, id, data, version) => (await call('PUT', `records/${kind}/${e(id)}`, { data, version })).id,
+    actRecord: async (kind, id, key, input, version) => (await call('POST', `records/${kind}/${e(id)}`, { key, input, version })).id,
+    getPlan: (code) => call('GET', 'plans/' + e(code)),
+    savePlan: (code, data, version) => call('PUT', 'plans/' + e(code), { data, version }),
+    actPlan: (code, key, note, version) => call('POST', `plans/${e(code)}/actions`, { key, note, version }),
+    describeSeries: async (code) => (await call('POST', `plans/${e(code)}/series`, {})).made,
+    saveSurvey: (id, data, version) => call('PUT', 'surveys/' + e(id), { data, version }),
+    indexPhoto: async (id, under, data) => (await call('POST', 'index/' + e(id), { under, data })).id,
     rebuild: () => call('POST', 'rebuild'),
     photos: (parent) => call('GET', 'photos?parent=' + e(parent)),
     async photoUrl(p) {
@@ -54,18 +66,20 @@ function siteStore() {
 
 export function practiceRepo(db) {
   const NAMES = { accession: 'accessions', bulk: 'bulk', box: 'boxes', log: 'log', catalog: 'catalog', history: 'catalog_log' };
-  const newOnly = (kind) => kind === 'log' || kind === 'history';
-  const ref = (kind, id) => db.doc(`${NAMES[kind]}/${String(id).replace(/[^\w-]/g, '-')}`);
+  const newOnly = (kind) => ['log', 'history', 'event'].includes(kind), own = (kind) => NAMES[kind] || 'rec_' + kind;
+  const by = (kind) => (!NAMES[kind] ? 'parent' : kind === 'history' ? 'objectid' : 'accession_no');
+  const ref = (kind, id) => db.doc(`${own(kind)}/${String(id).replace(/[^\w-]/g, '-')}`);
   const rows = (snap) => snap.docs.map((d) => ({ ...d.data() }));
   const get = async (kind, id) => { const s = await ref(kind, id).get(); return s.exists ? { ...s.data() } : null; };
   return {
     get,
-    list: async (kind, no) => rows(await (no ? db.collection(NAMES[kind]).where(kind === 'history' ? 'objectid' : 'accession_no', '==', no) : db.collection(NAMES[kind]).limit(1000)).get()),
+    photoCount: async (id) => (await db.collection('photos').where('parent_id', '==', id).get()).docs.length,
+    list: async (kind, no) => rows(await (no ? db.collection(own(kind)).where(by(kind), '==', no) : db.collection(own(kind)).limit(1000)).get()),
     boxNumbers: async (code) => rows(await db.collection('boxes').where('collection_code', '==', code).get()).map((b) => Number(b.box_no)),
     async commit(ops) {
       const before = await Promise.all(ops.map((o) => (newOnly(o.kind) ? null : get(o.kind, o.id))));
       ops.forEach((o, i) => { if (o.op === 'insert' && before[i]) throw Object.assign(new Error('taken'), { taken: true }); });
-      for (const [i, o] of ops.entries()) await ref(o.kind, o.id).set(o.op === 'insert' ? { ...o.data, version: 1 } : { ...before[i], ...o.data, version: before[i].version + 1 });
+      for (const [i, o] of ops.entries()) await ref(o.kind, o.id).set(o.op === 'insert' ? { ...(NAMES[o.kind] ? {} : { id: o.id }), ...o.data, version: 1 } : { ...before[i], ...o.data, version: before[i].version + 1 });
     },
   };
 }

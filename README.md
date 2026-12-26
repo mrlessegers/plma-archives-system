@@ -2,18 +2,18 @@
 
 The PLMA archive mock-up, being turned into the working system one stage at a time. Every page keeps the mock-up's design.
 
-**Saves records now:** accession records (Intake), bulk and box inventory, descriptions with review and approval (Description), the processing path, the action log, reference photos, CSV downloads.
+**Every page saves records:** accessions, bulk and box inventory, folder and item lists, arrangement projects with processing plans, preservation, digitization, photo indexing, descriptions with review, access and researchers, reference requests, job orders with reports, volunteers, How-To guides, locations and the home page introduction. Lists can be downloaded as CSV.
 **Built by CollectionBuilder-CSV:** the collection pages under `/collections/` (home, the five collections, browse, photo index, subjects, places, timeline, search and a page for each record).
-**Still samples:** every other page. Each one says so in the yellow bar at the top.
 
 **Use made-up records only until the site is in an account PLMA owns and the sign-in below is on and tested.**
 
 ## What is where
 
-- `screens.html`: the design of every page. Run `npm run build` after changing it.
-- `public/live.js`: the pages that save records. `public/archive.js`: the pages that are still samples.
-- `public/fields.js`: every question on the saving forms. The forms, the A4 record and the CSV files are made from it.
-- `public/core.js`: the rules, such as numbering and what each status allows.
+- `public/fields.js`: every question on every form. The forms, the A4 record and the CSV files are made from it. `public/defaults.js`: the first How-To guides and locations.
+- `public/core.js`: the rules for accessions, boxes and descriptions. `public/records.js`: the rules for everything else, such as job orders and processing plans.
+- `public/archive.js`: the menu, and which page is open. `public/live.js`: loads the records, and the accession, manifest and box form pages.
+- `screens.html`: the design of the accession, manifest, intake and box form pages. Run `npm run build` after changing it.
+- The other pages: `overview.js` (home, Overview), `lists.js` (box lists and their forms), `arrange.js`, `care.js` (preservation, digitization), `indexing.js`, `jobs.js` (tasks, volunteers), `guides.js` (How-To, locations, access, reference), and `parts.js` for the pieces they share.
 - `src/worker.js`: the server. It refuses anyone who has not signed in through Cloudflare Access.
 - `public/describe.js`: the Description pages. `public/collections.js`: turns approved descriptions into CollectionBuilder's CSV. Only the columns named there leave the database.
 - `collectionbuilder/`: the CollectionBuilder-CSV template (MIT licence, by the CollectionBuilder team), set up for PLMA. See "The collection pages" below.
@@ -84,9 +84,8 @@ A personal account is fine for the sandbox. For the PLMA account, start from a f
 
 ## Not built yet
 
-- Different permissions for admins and volunteers: everyone who signs in can do everything here.
-- The other stages: arrangement, preservation, digitization and reference.
+- Different permissions for admins and volunteers: everyone who signs in can do everything here. The admin and volunteer views on the Tasks page only change what is shown.
 - A separate researcher sign-in: a researcher who signs in could also open Processing. Until that is built, let only staff sign in.
-- Job orders and volunteers do not save yet.
-- Folder lists and item forms (audio and video, objects, photographs).
-- Deleting an accession or a box. Mistakes are edited, and each edit is logged.
+- Email: a missing report or a new job is shown on the Tasks page, but nobody is emailed.
+- Space for all the photographs. One photo database holds about 1,500, and the archive has about 12,000 prints.
+- Deleting. An entry on a box list can be removed and put back; accessions, boxes and descriptions cannot. Mistakes are edited, and each edit is logged.
