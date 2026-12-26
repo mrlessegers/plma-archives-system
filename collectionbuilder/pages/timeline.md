@@ -6,4 +6,4 @@ permalink: /timeline.html
 
 ## Timeline
 
-Records in order of date, by decade.
+Files and items by presidential administration, in order of date.

@@ -1,0 +1,8 @@
+{% assign item = include.item %}<li>
+    <span class="when">{{ item.date | plma_date }}</span>
+    <span class="pic">{% if item.image_thumb %}<img src="{{ item.image_thumb | relative_url }}" alt="">{% endif %}</span>
+    <span class="what">
+        <a href="{{ '/items/' | relative_url }}{% if item.parentid %}{{ item.parentid }}.html#{{ item.objectid }}{% else %}{{ item.objectid }}.html{% endif %}">{{ item.title }}</a>
+        <small>{% if include.who and include.who != '' %}{{ include.who | replace: ';', ' or' }} · {% endif %}{{ item.collection }}{% if item.location %} · {{ item.location }}{% endif %}</small>
+    </span>
+</li>
