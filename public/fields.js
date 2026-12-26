@@ -605,7 +605,7 @@ export const TAKEDOWN = [{ title: 'What was asked', fields: [
   { name: 'about', label: 'Which record or decision', type: 'text', required: true, hint: 'A reference code, a web link, or the number of the refused request.' },
   { name: 'reason', label: 'Why', type: 'area', required: true },
 ] }, { title: 'Review and decision', fields: [
-  { name: 'removed', label: 'Taken off the public pages', type: 'select', options: ['Not yet', 'Yes', 'Was not public'], required: true, default: 'Not yet' },
+  { name: 'removed', label: 'Taken off the public pages', type: 'select', options: ['Not yet', 'Yes', 'Was not public'], required: true, default: 'Not yet', hint: 'The public page goes at the next hourly update. Check that it is gone before you set this to Yes. If it is still there after that, the update may need to be run by hand.' },
   { name: 'acknowledged_on', label: 'Receipt acknowledged on', type: 'date' },
   { name: 'decision', label: 'Decision', type: 'select', options: ['Waiting', 'Stays off', 'Put back', 'Appeal granted', 'Appeal refused'], required: true, default: 'Waiting' },
   { name: 'decided_by', label: 'Decided by', type: 'text', hint: 'For an appeal, someone who did not make the first decision.' },
