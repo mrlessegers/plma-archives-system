@@ -1,4 +1,5 @@
 # Builds the online preview from the made-up records in practice/ and puts it on GitHub Pages, after each change to main.
+# To add the admin pages, put the private records repository after the address below: owner/plma-records
 # Needs Settings > Pages > Source: GitHub Actions.
 name: Online preview
 on:
@@ -18,7 +19,7 @@ jobs:
         with: { ruby-version: '3.4' }
       - run: bundle install
         working-directory: collectionbuilder
-      - run: node tools/build-github.mjs "/${GITHUB_REPOSITORY#*/}" "$GITHUB_REPOSITORY_OWNER/plma-records"
+      - run: node tools/build-github.mjs "/${GITHUB_REPOSITORY#*/}"
       - uses: actions/upload-pages-artifact@v5
         with: { path: preview, include-hidden-files: true }
       - id: site

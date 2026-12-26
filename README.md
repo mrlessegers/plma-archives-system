@@ -36,7 +36,7 @@ Then open http://localhost:8787/admin/ (the public pages are at http://localhost
 
 https://mrlessegers.github.io/plma-archives-system/ shows the public finding aids with the made-up records in `practice/`. `.github/workflows/preview.yml` builds it after each change to `main`. `npm run preview` builds the same files into `preview/`.
 
-- The admin pages are at `admin/`. An admin logs in with a GitHub token that can open only one repository, `plma-records`, and has an expiry date. The token stays in the browser tab.
+- **The admin pages are not on the preview yet.** They are built and tested, and need a private repository to save records in. To turn them on, make a private `plma-records` with a README, then add `mrlessegers/plma-records` to the build line in `preview.yml`. They will be at `admin/`. An admin logs in with a GitHub token that can open only one repository, `plma-records`, and has an expiry date. The token stays in the browser tab.
 - Records are saved in `plma-records`, which must be **private**. The admin pages refuse to open if it is public. Never save records in this repository: everyone can read it.
 - `public/github.js` does the saving and `public/login.js` is the login page. The rules in `core.js` and `records.js` are the ones the Cloudflare version uses, so the two can be swapped.
 - Limits: anyone can read the code and blank forms of the admin pages, but not the records. GitHub's limited tokens work only for the owner of a personal repository, so for now one person can log in. New approvals do not reach the public pages by themselves yet.

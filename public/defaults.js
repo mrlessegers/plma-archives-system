@@ -11,8 +11,7 @@ export const GUIDES = [
   {"id":"g10","title":"Arrangement project (NYU manual)","stage":"3. Arrangement","steps":"Prepare: read the accession record and deed of gift, check earlier inventories, talk to whoever acquired it, and do a few hours of research at most.\nSurvey every box without sorting. Use out cards. Write a rough outline per box and flag mold, restricted material, other languages, gaps and AV.\nAppraise at the highest level you can. Check the deed of gift before anything is deaccessioned.\nWrite the processing plan: choose Level 1, 2 or 3, state the current order, propose series top down, and estimate the hours.\nSubmit the plan. An admin approves it before anything moves.\nArrange top down: whole boxes at Level 2, folders at Level 3, nothing at Level 1. Keep box numbers consecutive across the collection.","note":"Volunteers never discard anything. Weeding is a staff decision, recorded in the plan.","sources":"SAA Dictionary: Original order; Respect des fonds https://dictionary.archivists.org/entry/original-order.html\nISAD(G) 2nd ed., 3.3.4 System of arrangement\nGreene and Meissner (2005), More Product, Less Process"},
   {"id":"g9","title":"Confidentiality and personal data","stage":"Before any job","steps":"Sign the PLMA confidentiality agreement before your first job.\nDo not share names, faces or content of records outside PLMA.\nDo not copy, photograph or post records unless the job order says to.\nLock your screen and sign out when you leave.\nReport any leak or lost item to the focal person the same day.","note":"Many records identify union members. Treat every item as sensitive.","sources":"Data Privacy Act of 2012 (Republic Act 10173)"},
 ];
-// Addresses are typed in on the Locations page, so they stay behind the login and out of this code.
 export const SITES = [
-  { id: "plma", name: "PLMA Office", address: "" },
-  { id: "mdm", name: "MayDay Multimedia Office", address: "" },
+  { id: "plma", name: "PLMA Office", address: "Balai Obrero, 63 Narra St., Project 3, Quezon City" },
+  { id: "mdm", name: "MayDay Multimedia Office", address: "56-C Matimtiman St., Teachers Village, Quezon City" },
 ];

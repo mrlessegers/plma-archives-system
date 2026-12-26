@@ -1,6 +1,7 @@
 // Builds the online preview for GitHub Pages into preview/ : the public finding aids, and the admin pages with the token login.
-//   node tools/build-github.mjs /site-name owner/repository#branch [folder]
+//   node tools/build-github.mjs /site-name [owner/repository#branch] [folder]
 // The first value is the site's address after the domain, the second the PRIVATE repository and branch that keep the records.
+// Without the second value the site is the public finding aids only: no admin pages and no login link.
 // The public pages are built from the approved records in the folder, a copy of that branch, or without one from the made-up
 // records in practice/. Everything in preview/ can be seen by anyone once it is online.
 import { execFileSync } from 'node:child_process';
@@ -9,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [base, records, folder] = process.argv.slice(2);
-if (!/^\/[\w.-]+$/.test(base || '') || !/^[\w.-]+\/[\w.-]+(#[\w.-]+)?$/.test(records || '')) throw new Error('Use: node tools/build-github.mjs /site-name owner/repository#branch');
+if (!/^\/[\w.-]+$/.test(base || '') || (records && !/^[\w.-]+\/[\w.-]+(#[\w.-]+)?$/.test(records))) throw new Error('Use: node tools/build-github.mjs /site-name [owner/repository#branch]');
 const root = fileURLToPath(new URL('..', import.meta.url)), out = path.join(root, 'preview'), from = (p) => path.join(root, p), to = (p) => path.join(out, p);
 const run = (...args) => execFileSync('node', args, { cwd: root, stdio: 'inherit' });
 run('tools/build-screens.mjs');
@@ -26,6 +27,7 @@ fs.cpSync(from('public/fonts'), to('fonts'), { recursive: true });
 for (const f of fs.readdirSync(to('collections'), { recursive: true }).map(String).filter((f) => /\.(html|js|css|json)$/.test(f))) {
   let text = fs.readFileSync(to('collections/' + f), 'utf8').replace(/(["'(=`])\/(collections|admin|fonts)\//g, `$1${base}/$2/`);
   if (f.endsWith('.html')) {
+    if (!records) text = text.replace(/\s*<a class="plma-out"[^>]*>.*?<\/a>/, '');
     text = rules(text, publicRules);
     if (!text.includes('Content-Security-Policy') || !/noindex/.test(text)) throw new Error(`${f} has lost its safety settings.`);
   }
@@ -35,11 +37,13 @@ for (const f of fs.readdirSync(to('collections'), { recursive: true }).map(Strin
 }
 
 // The admin pages: only the program and its blank forms. The records stay in the private repository.
-fs.mkdirSync(to('admin'));
-for (const f of fs.readdirSync(from('public')).filter((f) => /\.(js|css)$/.test(f))) fs.copyFileSync(from('public/' + f), to('admin/' + f));
-fs.writeFileSync(to('admin/style.css'), fs.readFileSync(to('admin/style.css'), 'utf8').replaceAll('url(fonts/', 'url(../fonts/'));
-const adminRules = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";
-fs.writeFileSync(to('admin/index.html'), rules(fs.readFileSync(from('public/index.html'), 'utf8').replace(/<meta name="claude:search".*\n/, ''), adminRules).replace('</head>', `<meta name="plma-records" content="${records}">\n</head>`));
+if (records) {
+  fs.mkdirSync(to('admin'));
+  for (const f of fs.readdirSync(from('public')).filter((f) => /\.(js|css)$/.test(f))) fs.copyFileSync(from('public/' + f), to('admin/' + f));
+  fs.writeFileSync(to('admin/style.css'), fs.readFileSync(to('admin/style.css'), 'utf8').replaceAll('url(fonts/', 'url(../fonts/'));
+  const adminRules = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";
+  fs.writeFileSync(to('admin/index.html'), rules(fs.readFileSync(from('public/index.html'), 'utf8').replace(/<meta name="claude:search".*\n/, ''), adminRules).replace('</head>', `<meta name="plma-records" content="${records}">\n</head>`));
+}
 
 fs.writeFileSync(to('index.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>PLMA Archive</title><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0; url=collections/"></head><body><a href="collections/">PLMA Archive</a></body></html>\n');
 fs.copyFileSync(to('collections/404.html'), to('404.html'));

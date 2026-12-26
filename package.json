@@ -12,7 +12,7 @@
     "collections:local": "node tools/build-collections.mjs --local",
     "collections:online": "node tools/build-collections.mjs --remote",
     "publish": "npm run collections:online && wrangler deploy",
-    "preview": "node tools/build-github.mjs /plma-archives-system mrlessegers/plma-records",
+    "preview": "node tools/build-github.mjs /plma-archives-system",
     "collections:practice": "node tools/build-collections.mjs --file practice/approved.json --practice"
   },
   "devDependencies": {
