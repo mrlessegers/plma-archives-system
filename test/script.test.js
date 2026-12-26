@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '3'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });

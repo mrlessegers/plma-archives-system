@@ -34,7 +34,7 @@ function doGet(e) {
   const q = (e && e.parameter) || {};
   if (!q.what) return ContentService.createTextOutput('The PLMA records script is on.');
   return reply(() => {
-    if (q.what === 'config') return { clientId: setting('google_client_id') || '' };
+    if (q.what === 'config') return { clientId: setting('google_client_id') || '', version: LAYOUT };
     if (q.what === 'public') return publicRecords();
     if (q.what === 'picture') return publicPicture(String(q.id || ''));
     throw refuse('invalid', 'The request could not be read.');
