@@ -38,3 +38,15 @@ test('pictures are fetched, and an unchanged list says so', async () => {
   assert.equal((await fetchPublic('s', folder, { live: 'live', onlyIfNew: true, get })).same, true);
   assert.equal(asked.length, 2, 'no pictures the second time');
 });
+
+test('the made-up records stay until the Sheet has its first public record, and never come back', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'plma-')), empty = { ok: true, approved: [], pictures: {} };
+  const run = (live, answer) => fetchPublic('s', folder, { live: 'live', get: async (url) => (url === 'live' ? (live ? Response.json(live) : new Response('', { status: 503 })) : Response.json(url.includes('picture') ? { ok: true, data: '/9j/AAAA' } : answer)) });
+  assert.deepEqual(await run({ records: 10 }, empty), { items: 0, same: false });
+  assert.ok(fs.existsSync(path.join(folder, 'media'))); assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'approved.json'))).source, undefined);
+  assert.equal((await run({ records: 10, source: 'practice' }, empty)).same, true);
+  assert.equal((await run({ records: 10, source: 'practice' }, good(1))).items, 1);
+  await assert.rejects(run({ records: 10, source: 'abc' }, empty), /no public records/);
+  await assert.rejects(run(null, empty), /no public records/);
+  await assert.rejects(run({ records: 10, source: 'practice' }, { ok: false }), /proper list/);
+});

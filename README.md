@@ -48,6 +48,7 @@ The Sheet stays private. Do not share it by link. The script gives the website o
 `.github/workflows/site.yml` runs after each change to `main`, about once an hour, and when someone presses Actions > Update the site from the Google Sheet > Run workflow. It gets the approved Public records from the script, checks them (`tools/fetch-public.mjs`) and builds the site. If a check fails, the run gets a red cross and the live site stays as it was.
 
 - The run also stops when no records arrive, or when more than half would disappear. If that is right, run it by hand and tick "Allow a large removal".
+- Until the Sheet has its first approved Public record, the public pages show the made-up records in `practice/`. After that they only show the Sheet's.
 - A record changed from Public stays on the live pages until the next run. To remove it sooner, run it by hand.
 - GitHub pauses hourly runs after 60 days without a change to a public repository. The Actions page then shows a button to turn them on again.
 

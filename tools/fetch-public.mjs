@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hiddenBecause } from '../public/collections.js';
 import { LEVELS } from '../public/fields.js';
 
@@ -41,9 +41,15 @@ export async function fetchPublic(address, folder, { live = '', allowRemoval = f
       try { const r = await get(address + query, { signal: AbortSignal.timeout(90_000) }); return await r.json(); } catch { if (tries === 3) stop('The Google Sheet did not answer.'); await new Promise((r) => setTimeout(r, tries * 2000)); }
     }
   };
-  let now = {};
-  if (live) { try { const r = await get(live, { cache: 'no-store' }); if (r.ok) now = await r.json(); } catch { /* the first build has no live site to compare with */ } }
-  const { approved, pictures, items } = checkPublic(await ask('?what=public'), now.records, allowRemoval);
+  let now = {}, samples = false;
+  if (live) { try { const r = await get(live, { cache: 'no-store' }); if (r.ok) { now = await r.json(); samples = !now.source || now.source === 'practice'; } } catch { /* the first build has no live site to compare with */ } }
+  const answer = await ask('?what=public');
+  // Until the Sheet has its first public record, the site keeps showing the made-up ones. It never goes back to them.
+  if (samples && !allowRemoval && answer?.ok === true && Array.isArray(answer.approved) && !answer.approved.length) {
+    fs.cpSync(fileURLToPath(new URL('../practice', import.meta.url)), folder, { recursive: true });
+    return { items: 0, same: now.source === 'practice' };
+  }
+  const { approved, pictures, items } = checkPublic(answer, samples ? 0 : now.records, allowRemoval);
   const source = createHash('sha256').update(JSON.stringify([approved, pictures])).digest('hex');
   fs.mkdirSync(path.join(folder, 'media'), { recursive: true });
   const same = now.source === source;
@@ -60,7 +66,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const [address, folder, live] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   try {
     const { items, same } = await fetchPublic(address, folder, { live, allowRemoval: process.argv.includes('--allow-large-removal'), onlyIfNew: process.argv.includes('--only-if-new') });
-    console.log(`${items} public records checked. ${same ? 'They are the same as on the site.' : 'The site needs an update.'}`);
+    console.log(`${items || 'No'} public records in the Sheet. ${same ? 'They are the same as on the site.' : 'The site needs an update.'}`);
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `same=${same}\n`);
   } catch (e) { console.error(e.message); process.exit(1); }
 }
