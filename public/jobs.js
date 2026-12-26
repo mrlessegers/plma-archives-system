@@ -26,7 +26,7 @@ export function tasksPage(app, nav) {
   const vol = (id) => vols.find((v) => v.id === id), site = (j) => sites.find((s) => s.id === j.site), of = (j) => reports.filter((r) => r.parent === j.id), last = (j) => of(j).at(-1);
   const admin = !st.vol && (st.role || 'admin') === 'admin', me = st.vol ? vols.find((v) => v.you) : vol(st.me) || vols.find((v) => v.email.toLowerCase() === who.toLowerCase());
   const roles = !st.vol && h('div', { class: 'chips' }, chips([{ label: 'Admin view', on: admin, go: () => app.setState({ role: 'admin' }) }, { label: 'Volunteer view', on: !admin, go: () => app.setState({ role: 'vol' }) }]));
-  const top = head({ over: 'Volunteer program', title: st.vol ? 'My job orders' : 'Task manager', lead: 'Admins post job orders with a place, a focal person, instructions, guides and the days it can be done. Volunteers claim one by committing to a day and time.', side: roles });
+  const top = head({ over: 'Volunteer program', title: st.vol ? 'My job orders' : 'Job orders', lead: 'Admins post job orders with a place, a focal person, instructions, guides and the days it can be done. Volunteers claim one by committing to a day and time.', side: roles });
   const back = nav('tasks'), m = st.x.match(/^(?:(edit|progress|handover|final)-)?(JO-\d+)$/), job = m && jobs.find((j) => j.id === m[2]);
   const act = (j, key, input, message = 'Saved.') => app.change(() => store.actRecord('job', j.id, key, input, j.version), message);
   const claim = (j) => (me ? canWork(me) ? isClear(j, jobs) ? h(Claim, { key: j.id + j.version, job: j, onClaim: (date, slot) => act(j, 'claim', { volunteer: me.id, date, slot }, `${j.id} is yours. See you on ${date}.`) }) : note(`Opens after ${j.after} is done.`) : note('You can claim work once your confidentiality agreement is signed and you are active.') : note('Pick your name above to claim this job.'));
@@ -44,7 +44,7 @@ export function tasksPage(app, nav) {
           if (next) { app.load().then(() => app.newJob({ ...next, after: id })); return toast(`${id} is saved. Now check the second job, which starts after it.`); }
           toast(`${id} is saved.`); app.setState({ screen: 'tasks', x: id }); if (rec) app.load(); } }));
   }
-  if (m && !job) return h('div', { class: 'stack' }, head({ back: ['All jobs', back], title: 'Task manager' }), h('p', null, 'There is no such job.'));
+  if (m && !job) return h('div', { class: 'stack' }, head({ back: ['All jobs', back], title: 'Job orders' }), h('p', null, 'There is no such job.'));
   if (m?.[1]) {
     const kind = m[1], title = { progress: 'Progress report', handover: 'Hand over to the next volunteer', final: 'Final report' }[kind], open = nav('tasks', { x: job.id });
     if (job.status !== 'In progress') return h('div', { class: 'stack' }, head({ back: [job.id, open], title }), h('p', null, 'Reports are for a job in progress.'));

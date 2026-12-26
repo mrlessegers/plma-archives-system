@@ -4,7 +4,6 @@ import { button, head, note, panel, pill, table } from '../public/parts.js';
 import { ask, toast } from '../public/ui.js';
 
 const ROLES = { admin: 'Admin', staff: 'Staff' };
-export const PAGE = { fontFamily: "'IBM Plex Sans', system-ui, sans-serif", color: '#1D2125', maxWidth: '900px', margin: '0 auto', padding: '32px 24px 64px', boxSizing: 'border-box' };
 const EMPTY = { name: '', email: '', role: 'staff' };
 
 export class StaffAccounts extends Component {
@@ -18,10 +17,10 @@ export class StaffAccounts extends Component {
   }
   render({ user }, { list, form, editing, busy, problem }) {
     const title = head({ title: 'Staff accounts', lead: 'Staff and admins on this list sign in with their Google account. Volunteers are not added here: open Volunteer program > Volunteers and set "May sign in" to Yes. A change here takes effect the next time they open or save anything.' });
-    if (user.role !== 'admin') return h('main', { class: 'mainp', style: PAGE }, title, note('Only admins can open this page.'));
+    if (user.role !== 'admin') return h('div', { class: 'stack narrow' }, title, note('Only admins can open this page.'));
     const set = (k) => (e) => this.setState({ form: { ...form, [k]: e.currentTarget.value } });
     const field = (k, label, type, more) => h('label', { class: 'fld' }, h('span', null, label), h('input', { type, value: form[k], onInput: set(k), required: true, maxLength: 120, ...more }));
-    return h('main', { class: 'mainp stack', style: PAGE }, title,
+    return h('div', { class: 'stack narrow' }, title,
       problem && h('p', { class: 'err', role: 'alert' }, problem),
       panel(editing ? 'Change an account' : 'Add someone',
         h('form', { class: 'stack', onSubmit: (e) => { e.preventDefault(); this.run('saveStaff', form, form.name + ' can sign in.'); } },

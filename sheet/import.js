@@ -9,7 +9,6 @@ import { button, head, note, panel, pill, table } from '../public/parts.js';
 import { ask, plural, toast, today, when } from '../public/ui.js';
 import { BOX, IMPORTS, NOTES, SKIP, boxNumber, fitRow, guess, headRow, likeness, needed, questions, unknownWords } from './import-fit.js';
 import { readFile } from './read-file.js';
-import { PAGE } from './staff.js';
 
 const PART = 100, SHOWN = 100, LISTS = ['folder', 'sheet', 'print', 'av', 'object'];
 const things = (n, kind) => (kind === 'av' ? `${n} ${n === 1 ? 'tape or disc' : 'tapes and discs'}` : plural(n, IMPORTS[kind].one));
@@ -22,6 +21,9 @@ export class ImportPage extends Component {
     this.load();
     addEventListener('beforeunload', (e) => { if (this.state.sheets && !this.state.done) e.preventDefault(); });
   }
+  // A file that is open and not saved yet is asked about before another page opens.
+  componentDidUpdate() { const on = !!this.state.sheets && !this.state.done; if (on !== !!this.held) { this.held = on; this.props.hold?.(on); } }
+  componentWillUnmount() { if (this.held) this.props.hold?.(false); }
   async load() {
     const { store } = this.props;
     try {
@@ -112,7 +114,7 @@ export class ImportPage extends Component {
   render({ user }, s) {
     this.pickers = 0;
     const top = head({ title: 'Import an old inventory', lead: 'Add the rows of a .csv or .xlsx file to the archive. The file is read in your browser and is not sent anywhere. Only the rows you save go to the Google Sheet. Existing records are never changed.' });
-    const page = (...kids) => h('main', { class: 'mainp stack', style: { ...PAGE, maxWidth: '1100px' } }, top, kids);
+    const page = (...kids) => h('div', { class: 'stack wide' }, top, kids);
     if (user.role !== 'admin') return page(note('Only admins can open this page.'));
     const alarm = s.problem && h('p', { class: 'alert', role: 'alert' }, s.problem);
     if (!s.accessions) return page(alarm || note('Opening the records…'));

@@ -16,7 +16,7 @@ const cares = (b, s) => [...new Set([...list(b.hazards), b.staff_flag !== 'None'
 export function arrangePage(app, nav) {
   const { st, cat } = app.data(), { store } = app.props, m = st.x.match(/^([A-Z]+)(?:-(\d))?$/), code = COLLECTIONS.some((c) => c[0] === m?.[1]) ? m[1] : COLLECTIONS[0][0], step = Math.min(STEPS.length, Number(m?.[2]) || 1);
   const go = (c, s) => nav('arr', { x: `${c}-${s}` }), P = st.plan?.code === code ? st.plan : null;
-  const top = [head({ back: ['Back to the Arrangement stage', nav('proc', { pstage: 3 })], over: 'Processing · Stage 3 Arrangement', title: `Arrangement project · ${collectionName(code)}`, lead: 'Follows the NYU Archival Collections Management manual. Write a processing plan from the inventory, get it approved, then sort each group into its series, move it, and make the final files. Nothing moves until an admin approves the plan.' }),
+  const top = [head({ over: 'Processing · Stage 3', title: `Arrangement · ${collectionName(code)}`, lead: 'Follows the NYU Archival Collections Management manual. Write a processing plan from the inventory, get it approved, then sort each group into its series, move it, and make the final files. Nothing moves until an admin approves the plan.' }),
     chips(COLLECTIONS.map(([c]) => ({ label: c, on: c === code, go: go(c, step) })))];
   if (!P || !cat) return h('div', { class: 'stack' }, top, need(app));
   if (st.printing) return h(Printing, { job: st.printing, close: () => app.setState({ printing: null }) });

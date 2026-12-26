@@ -10,9 +10,10 @@ import { ITEM_KINDS } from './records.js';
 import { FORM_TITLES, itemFor, kindFor, nextSteps } from './lists.js';
 import { ask, plural, toast, today, when } from './ui.js';
 import { mayOpen } from './volunteer.js';
+import { INVENTORY_LEVELS } from './sidebar.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', 'tasks', 'vols', 'howto', 'sites', 'access', 'refs', 'invh', 'intro'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', 'tasks', 'vols', 'howto', 'sites', 'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
@@ -64,8 +65,8 @@ export class LivePages extends Component {
     this.arrive();
   }
   componentDidUpdate(_, before) { if (toHash(before) !== toHash(this.state)) this.arrive(); }
-  // On a phone the menus and the guide list scroll sideways, so the chosen one is brought into view.
-  showChosen() { document.querySelectorAll('.navrow [aria-current=page], .split .choice.on').forEach((el) => { const row = el.parentElement; if (row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.offsetLeft - 16; }); }
+  // The menu and, on a phone, the guide list can be longer than the screen, so the chosen one is brought into view.
+  showChosen() { const now = document.querySelector('.side [aria-current=page]'), box = now?.closest('.side-in'); if (box) { const a = now.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += a.top - b.top - 80; } document.querySelectorAll('.split .choice.on').forEach((el) => { const row = el.parentElement; if (row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.offsetLeft - 16; }); }
   arrive() {
     if (location.hash.slice(1) !== toHash(this.state)) location.hash = toHash(this.state);
     scrollTo(0, 0);
@@ -81,6 +82,7 @@ export class LivePages extends Component {
       if (X_PAGES.includes(next.screen)) next = { x: '', covers: '', ...next };
       if (next.screen !== this.state.screen) next = { attDone: '', att: null, ...next };
       if (next.screen === 'boxform') next = { bid: '', aid: '', bxMsg: '', ...next };
+      if (next.screen === 'proc') next = { pstage: 0, ...next };
       if (next.screen === 'flow') next = { edit: '', ...next };
       if (next.screen === 'form') next = { rid: '', under: '', editing: false, ...next };
       if (next.screen === 'cb' && !practice) return void (location.href = pageUrl(next.page));
@@ -166,7 +168,7 @@ export class LivePages extends Component {
       boxLine: a.boxes_counted ? `${a.boxes_done} of ${plural(a.boxes_counted, 'box')} listed` : a.boxes_done ? `${plural(a.boxes_done, 'box')} listed` : 'Not counted yet' });
     const heldRow = (a) => ({ op: canInventory(a) ? '1' : '0.65', cta: canInventory(a) ? 'Open manifest' : 'Open record' });
 
-    // ---- Processing overview: stage 1, stage 2 and stages 3 to 5
+    // ---- The stage pages: stage 1, stage 2 and stages 3 to 5
     const statuses = ['', 'Received', 'Quarantined', 'Cleared', 'Bulk inventoried', 'Declined'], AF = st.accf || '';
     const accessions = {
       rows: list.filter((a) => !AF || a.status === AF).map((a) => ({ ...row(a), next: nextStep(a), open: record(a) })),
@@ -178,7 +180,7 @@ export class LivePages extends Component {
     const manifests = { ...noManifests, rows: list.map((a) => ({ ...row(a), ...heldRow(a),
       levels: !canInventory(a) ? 'Held: not cleared for inventory' : [a.status === 'Bulk inventoried' && 'Bulk', a.boxes_done && `Box (${a.boxes_done}${a.boxes_counted ? ' of ' + a.boxes_counted : ''})`].filter(Boolean).join(', ') || 'None yet',
       open: canInventory(a) ? open(a.accession_no, lastTab(a)) : record(a) })) };
-    const later = { ...noManifests, title: 'Accession manifest for ' + (STAGES[st.pstage - 1] || ''), rows: list.map((a) => ({ ...row(a), ...heldRow(a),
+    const later = { ...noManifests, title: 'Accessions at ' + (STAGES[st.pstage - 1] || ''), rows: list.map((a) => ({ ...row(a), ...heldRow(a),
       prog: !canInventory(a) ? 'Held: not cleared for inventory' : { done: 'Done for this accession', skipped: 'Skipped' }[pathOf(a)[st.pstage]] || 'Not done yet',
       open: canInventory(a) ? open(a.accession_no, 'bulk', { mStage: st.pstage }) : record(a) })) };
     const IF = st.ivf || '', cleared = list.filter((a) => a.status === 'Cleared');
@@ -220,7 +222,7 @@ export class LivePages extends Component {
         editIntake: nav('flow', { edit: no }) });
     }
 
-    const tab = st.mTab || 'bulk', stg = st.mStage || 2, mf = { ready, wait, staff: !st.vol, hasProblem: !!st.problem, retry: ac.retry, back: st.vol ? nav('invh') : nav('proc', { pstage: stg }), stageN: stg, stageName: STAGES[stg - 1] };
+    const tab = st.mTab || 'bulk', stg = st.mStage || 2, mf = { ready, wait, staff: !st.vol, hasProblem: !!st.problem, retry: ac.retry, back: stg === 2 ? nav('level', { x: tab }) : nav('proc', { pstage: stg }), backText: stg === 2 ? 'Pick another accession' : 'Back to ' + STAGES[stg - 1], stageN: stg, stageName: STAGES[stg - 1] };
     if (ready && st.screen === 'manifest') {
       const counted = Number(rec.bulk?.box_count || 0), left = counted - rec.boxes.length;
       const stage = (state, message) => () => this.change(() => store.setStage(no, state, acc.version), message);
@@ -242,7 +244,7 @@ export class LivePages extends Component {
       const go = (k, label) => chip(label, tab === k, () => this.setState({ mTab: k, mMsg: '' }));
       Object.assign(mf, {
         a: { ...row(acc), boxLine: rec.boxes.map((b) => b.container_id).join(', ') || 'None listed yet' }, status: acc.status, held: !can, hasMsg: !!st.mMsg, msg: st.mMsg || '',
-        openRecord: record(acc), tabs: [go('bulk', '1 Bulk inventory'), go('box', '2 Box inventory'), go('folder', '3 Folder inventory'), go('item', '4 Item level')], tabsDisp: stg === 2 && can ? 'flex' : 'none',
+        openRecord: record(acc), tabs: INVENTORY_LEVELS.map(([k, label]) => go(k, label)), tabsDisp: stg === 2 && can ? 'flex' : 'none',
         path: { nodes, curName: STAGES[now - 1] || '', actDisp: can && !st.vol ? 'flex' : 'none', openDisp: finished ? 'none' : 'inline-block',
           curLine: declined ? 'Declined or returned: no further processing' : !can ? 'Held at Intake: ' + (acc.status === 'Quarantined' ? 'in quarantine' : 'not cleared yet') : finished ? 'All stages finished' : `Now at stage ${now}: ${STAGES[now - 1]}`,
           openCur: { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit'), 6: nav('desc'), 7: nav('access'), 8: nav('refs') }[now] || nav('manifest', { mStage: now, aid: no, mTab: lastTab(acc), mMsg: '' }),
@@ -276,7 +278,7 @@ stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: '
     const last = no && this.lastBox?.no === no ? this.lastBox.values : {};
     const bx = { staff: !st.vol, title: st.bid ? `Edit ${st.bid}` : 'Box inventory form', isNew: !st.bid, aid: st.aid || '', pick: (e) => this.setState({ screen: 'boxform', aid: e.target.value, bid: '' }),
       options: [{ v: '', label: usable.length ? 'Choose' : 'No accession is cleared for inventory yet' }, ...usable.map((a) => ({ v: a.accession_no, label: `${a.accession_no} · ${collectionName(a.collection_code)}` }))],
-      back: st.aid ? open(st.aid, 'box') : st.vol ? nav('invh') : nav('proc', { pstage: 2 }), hasMsg: !!st.bxMsg, msg: st.bxMsg || '', held: ready && !can, openRecord: ready && record(acc), wait, waiting: !!st.aid && !ready, missing: ready && !!st.bid && !box, coll: ready ? collectionName(acc.collection_code) : '' };
+      back: st.aid ? open(st.aid, 'box') : nav('level', { x: 'box' }), hasMsg: !!st.bxMsg, msg: st.bxMsg || '', held: ready && !can, openRecord: ready && record(acc), wait, waiting: !!st.aid && !ready, missing: ready && !!st.bid && !box, coll: ready ? collectionName(acc.collection_code) : '' };
     if (st.screen === 'boxform' && can && recs.site && (!st.bid || box)) bx.form = this.makeForm(`box-${no}-${st.bid || 'new-' + rec.next_box}-${box?.version || 0}`, { kind: 'box', rec: box || null, choices: { site: [...new Set([...(recs.site || []).map((s) => s.name), box?.site].filter(Boolean))] }, parent: box ? st.bid : null, again: true, label: 'Save box', cancel: bx.back,
       values: box || { box_no: String(rec.next_box), date_inventoried: today(), ...last },
       save: (values, version) => (box ? store.updateBox(st.bid, values, version) : store.createBox(no, values)),

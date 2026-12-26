@@ -14,7 +14,7 @@ export const kindFor = (format) => (/Audio|Video/.test(format) ? 'av' : /Negativ
 export const itemFor = (format) => { const k = kindFor(format); return k === 'av' || k === 'object' ? k : format === 'Documents' ? 'object' : 'print'; };
 // Listing single items can lead on to stages 5 and 6. Neither has to follow.
 export const nextSteps = (nav) => h('section', { class: 'panel dashed' }, h('h3', null, 'Next steps (optional)'), note('When the items you need are listed, you can go on to these, now or later. Photographs are indexed from their scan, so add the scan there first.'),
-  bar(button('Digitization', nav('digit')), button('Description: photo indexing', nav('index')), button('Description: other items', nav('desc'))));
+  bar(button('Digitization', nav('digit')), button('Photo indexing', nav('index')), button('Describe records', nav('desc'))));
 // What can follow for one entry that was just saved.
 const indexIt = (nav, r) => nav('index', { x: `${r.kind}-${r.id}` });
 function savedNext(app, nav, id, r) {
@@ -37,7 +37,7 @@ export function boxLists(app, nav) {
   if (!box) {
     const f = st.lf || 'all', wants = (b) => b.listing_method !== 'Count only', groups = { all: () => true, todo: (b) => wants(b) && !count(b), done: (b) => count(b) > 0 };
     const chip = (k, label) => ({ label: `${label} (${boxes.filter(groups[k]).length})`, on: f === k, go: () => app.setState({ lf: k }) });
-    return h('div', { class: 'stack' }, head({ over: 'Processing · Stage 2 Inventory', title: 'Folder and item lists', lead: 'Pick a box to list what is in it. Photographs are listed by folder, negatives by contact sheet, and tapes, objects and books item by item.' }),
+    return h('div', { class: 'stack' }, head({ over: 'Processing · Stage 2 Inventory', title: 'Box lists', lead: 'Pick a box to list what is in it. Photographs are listed by folder, negatives by contact sheet, and tapes, objects and books item by item.' }),
       id && note('There is no box with that ID. Pick one here.'), chips([chip('all', 'All boxes'), chip('todo', 'Waiting for a list'), chip('done', 'Started')]),
       boxes.length ? table(['Box', 'Collection', 'Main format', 'List by', 'Entries', ''], boxes.filter(groups[f]).map((b) => [b.container_id, collectionName(b.collection_code), b.main_format, b.listing_method, count(b), link('Open the list', nav('folders', { x: b.container_id }))]))
         : note('No boxes yet. Log an intake, clear it, then fill in a form for each box.'),
@@ -112,12 +112,18 @@ export function captureFor(box) {
   return { Audio: ['1. At-risk AV and audio', 'Audio: WAV (BWF) 96 kHz / 24-bit'], Video: ['1. At-risk AV and audio', 'Video: lossless (FFV1/MKV)'], Negatives: [/Vinegar/.test(box.hazards) ? '2. Deteriorating film' : '3. Prints and documents', 'Contact sheet reference scan'], 'Digital files': ['3. Prints and documents', 'Born-digital: copy with fixity check'] }[f] || prints;
 }
 
-export function pathPage(app, nav) {
-  const steps = [['Bulk survey', 'Count every box in the accession: how many, what formats, what condition, what comes first. It comes before any processing level is set.', [button('Open Inventory', nav('proc', { pstage: 2 }))]],
-    ['Box', 'Every box gets one form: ID, location, date range, extent, a contents summary, condition, and how deep it will be listed.', [button('Fill in a box form', nav('boxform'))]],
-    ['Folder, envelope or sleeve', 'Photographs are listed folder by folder, and negatives contact sheet by contact sheet. Skip this level if the box is counted only or listed by item.', [button('Open the box lists', nav('folders')), link('Skip to Arrangement', nav('arr'))]],
-    ['Item', 'One entry per thing, only for material that needs it: tapes, discs, objects such as flags and banners, books, and at-risk items.', [button('Open the box lists', nav('folders'))]]];
-  return h('div', { class: 'stack narrow' }, head({ over: 'Processing · Stage 2 Inventory', title: 'Inventory path: bulk, box, folder, item', lead: 'Always do the level above first, and go lower only when the material needs it. Handle as little as you can: do not sort, re-folder or disturb the order.' }),
+// Stage 2 for staff: every accession, held ones too, with how far its inventory is. `m` comes from live.js.
+export function accessionsPage(app, nav, m) {
+  return h('div', { class: 'stack' }, head({ over: 'Processing · Stage 2 Inventory', title: 'Accessions', lead: 'Each accession from Intake, and the inventory levels done so far. Open one to work through its bulk, box, folder and item inventory. One that is still held opens its record instead.' }),
+    m.none ? note(m.noneText) : table(['Accession', 'Collection', 'Boxes', 'Status', 'Levels done', ''], m.rows.map((r) => [link(r.no, r.open), r.coll, r.boxLine, h('span', { class: 'pill', style: { background: r.bg, color: r.fg } }, r.status), r.levels, link(r.cta, r.open)]), 760));
+}
+// How deep to go: a guide on the Inventory stage page.
+export function inventoryLevels(nav) {
+  const steps = [['Bulk inventory', 'Count every box in the accession: how many, what formats, what condition, what comes first. It comes before any processing level is set.', [button('Open 1 Bulk inventory', nav('level', { x: 'bulk' }))]],
+    ['Box', 'Every box gets one form: ID, location, date range, extent, a contents summary, condition, and how deep it will be listed.', [button('Open 2 Box inventory', nav('level', { x: 'box' }))]],
+    ['Folder, envelope or sleeve', 'Photographs are listed folder by folder, and negatives contact sheet by contact sheet. Skip this level if the box is counted only or listed by item.', [button('Open 3 Folder inventory', nav('level', { x: 'folder' })), link('Skip to Arrangement', nav('arr'))]],
+    ['Item', 'One entry per thing, only for material that needs it: tapes, discs, objects such as flags and banners, books, and at-risk items.', [button('Open 4 Item level', nav('level', { x: 'item' }))]]];
+  return h('details', { class: 'panel' }, h('summary', null, 'How the four levels work, and how deep to go'), h('div', { class: 'stack narrow' }, note('Always do the level above first, and go lower only when the material needs it. Handle as little as you can: do not sort, re-folder or disturb the order.'),
     h('ol', { class: 'path' }, steps.map(([t, text, go], i) => h('li', { class: 'panel' }, h('span', { class: 'num' }, i + 1), h('div', { class: 'stack tight' }, h('strong', null, t), h('span', null, text), bar(go))))),
-    h('p', { class: 'panel' }, h('span', null, h('strong', null, 'How deep to go. '), 'Ask what a researcher needs to find it, and what is at risk. Uniform runs such as newsletters stay at box level. Photographs go to folder level. Tapes and objects go to item level.')));
+    h('p', { class: 'panel' }, h('span', null, h('strong', null, 'How deep to go. '), 'Ask what a researcher needs to find it, and what is at risk. Uniform runs such as newsletters stay at box level. Photographs go to folder level. Tapes and objects go to item level.'))));
 }

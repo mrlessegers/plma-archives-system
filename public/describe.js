@@ -25,13 +25,13 @@ function where(rec, map) {
 export function describePages(app, nav) {
   const st = app.state, { store } = app.props, all = st.cat, wait = h('p', { class: 'note' }, st.problem || 'Opening the records…');
   const intro = h('p', { class: 'lead' }, 'Describe from the top down: the collection first, then its series and files. Item level is rare. A level inherits everything above it, so do not repeat it. When an archivist approves a description, it joins the public collection pages at their next update, but only if it and every level above it are marked Public.');
-  if (!all) return h('div', { class: 'stack' }, h('h2', { class: 'serif' }, 'Description'), wait);
+  if (!all) return h('div', { class: 'stack' }, h('h2', { class: 'serif' }, 'Describe records'), wait);
   return st.screen === 'desc' ? list() : one();
 
   function list() {
     const map = approvedMap(all), waiting = all.filter((r) => r.status === 'Submitted for review').length;
     const built = st.built, newer = built ? [...map.values()].filter((p) => p.approved_at > built.at && !hiddenBecause(p, map)).length : 0;
-    return h('div', { class: 'stack' }, h('h2', { class: 'serif' }, 'Description'), intro,
+    return h('div', { class: 'stack' }, h('h2', { class: 'serif' }, 'Describe records'), intro,
       h('div', { class: 'panel' },
         h('p', null, h('strong', null, `${plural(map.size, 'approved description')}, ${waiting} waiting for review. `),
           built ? `The public pages were last built ${when(built.at)}${newer ? `, so ${plural(newer, 'newer approval')} ${newer === 1 ? 'is' : 'are'} not there yet.` : '.'}` : 'The collection pages have not been built yet.'),

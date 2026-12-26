@@ -5,7 +5,6 @@ import { HEADINGS, TWIN, plain, words } from '../public/heading-lists.js';
 import { HeadingPicker } from '../public/heading-picker.js';
 import { button, chips, head, link, note, panel, pill, table } from '../public/parts.js';
 import { ask, plural, toast } from '../public/ui.js';
-import { PAGE } from './staff.js';
 
 const SHOWN = 100, PART = 500, LC_PART = 40, FROM_LC = ['lcsh', 'people', 'organizations', 'location'], EITHER = ['people', 'organizations', 'location'];
 const RELATED = { theme: ['lcsh', 'theme'], sub_theme: ['lcsh', 'sub_theme'], lcsh: ['theme', 'sub_theme', 'lcsh'], people: ['people', 'organizations'], organizations: ['organizations', 'people'], location: ['location'] };
@@ -65,7 +64,7 @@ export class HeadingsPage extends Component {
 
   render({ user }, s) {
     const top = head({ title: 'Subject headings', lead: 'Staff pick from these lists in the forms, and only admins can change them. Researchers see a heading once an approved Public record uses it.' });
-    const page = (...kids) => h('main', { class: 'mainp stack', style: { ...PAGE, maxWidth: '1100px' } }, top, kids);
+    const page = (...kids) => h('div', { class: 'stack wide' }, top, kids);
     if (user.role !== 'admin') return page(note('Only admins can open this page.'));
     const alarm = s.problem && h('p', { class: 'alert', role: 'alert' }, s.problem);
     if (!s.all) return page(alarm || note('Opening the lists…'));

@@ -13,7 +13,7 @@ The PLMA archive mock-up, being turned into the working system one stage at a ti
 
 - `public/fields.js`: every question on every form. The forms, the A4 record and the CSV files are made from it. `public/defaults.js`: the first How-To guides and locations.
 - `public/core.js`: the rules for accessions, boxes and descriptions. `public/records.js`: the rules for everything else, such as job orders and processing plans.
-- `public/archive.js`: the menu, and which page is open. `public/live.js`: loads the records, and the accession, manifest and box form pages.
+- `public/archive.js`: which page is open. `public/sidebar.js`: the menu on the left. `public/live.js`: loads the records, and the accession, manifest and box form pages.
 - `screens.html`: the design of the accession, manifest, intake and box form pages. Run `npm run build` after changing it.
 - The other pages: `overview.js` (home, Overview), `lists.js` (box lists and their forms), `arrange.js`, `care.js` (preservation, digitization), `indexing.js`, `jobs.js` (tasks, volunteers), `guides.js` (How-To, locations, access, reference), and `parts.js` for the pieces they share.
 - `sheet/`: the script of the Google Sheet. `site/`: the staff sign-in page and what joins the forms to the website. See "The website and the Google Sheet" below.

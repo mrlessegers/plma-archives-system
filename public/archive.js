@@ -4,28 +4,37 @@ import { LivePages, isReady } from './live.js';
 import { need } from './parts.js';
 import { screens } from './screens.js';
 import { practice, signOut } from './store.js';
-import { homePage, introPage, overviewCollections, overviewTop } from './overview.js';
-import { boxLists, entryPage, pathPage } from './lists.js';
+import { homePage, introPage, overviewCollections, overviewTop, stageBox } from './overview.js';
+import { accessionsPage, boxLists, entryPage } from './lists.js';
 import { arrangePage } from './arrange.js';
 import { digitizationPage, preservationPage } from './care.js';
 import { PhotoIndex } from './indexing.js';
 import { tasksPage, volunteersPage } from './jobs.js';
 import { accessPage, howtoPage, referencePage, sitesPage } from './guides.js';
 
-import { VOLUNTEER_MENU, mayOpen, volunteerInventory } from './volunteer.js';
+import { branchesOf, levelPage, menuButton, placeOf, sidebar } from './sidebar.js';
+import { mayOpen, volunteerInventory } from './volunteer.js';
 
-const PAGES = { home: homePage, intro: introPage, invh: pathPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage };
-// Each menu entry: its label, its page, what to open it with, and the other pages that belong to it.
-const MENU = [
-  ['Collections', [['Home', 'home', {}, ['intro']], ['Public pages', 'cb', { page: 'home' }], ['Browse', 'cb', { page: 'browse' }], ['Photo index', 'cb', { page: 'photos' }]]],
-  ['Processing', [['Overview', 'proc', {}, ['acc', 'manifest']], ['Log an intake', 'flow'], ['Inventory path', 'invh', {}, ['boxform']], ['Box lists', 'folders'], ['Arrangement', 'arr'], ['Preservation', 'pres'], ['Digitization', 'digit'], ['Photo indexing', 'index'], ['Description', 'desc', {}, ['form']], ['Access', 'access'], ['Reference', 'refs']]],
-  ['Volunteer program', [['Tasks', 'tasks'], ['Volunteers', 'vols'], ['How-To guides', 'howto'], ['Locations', 'sites']]],
-];
+const PAGES = { home: homePage, intro: introPage, invh: accessionsPage, level: levelPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage };
+// The stage that a working page belongs to. Its job orders and tools are at the top of that page.
+const STAGE_OF = { invh: 2, folders: 2, arr: 3, pres: 4, digit: 5, desc: 6, index: 6, access: 7, refs: 8 };
+const FOLDED = 'plma-menu-folded', remembered = () => { try { return localStorage.getItem(FOLDED) === 'yes'; } catch { return false; } };
 
 export class Archive extends LivePages {
-  constructor(props) { super(props); this.state = { screen: 'login', x: '', role: 'admin', ...props.start };
+  constructor(props) { super(props); this.state = { screen: 'login', x: '', role: 'admin', fold: remembered(), ...props.start };
     if (props.role === 'volunteer') Object.assign(this.state, { vol: true, role: 'vol' }, !mayOpen(this.state) && { screen: 'tasks', x: '' }); }
   render() { return screens(this.renderVals()); }
+  componentDidUpdate(props, before) {
+    super.componentDidUpdate(props, before);
+    if (before.fold !== this.state.fold) try { localStorage.setItem(FOLDED, this.state.fold ? 'yes' : 'no'); } catch { /* the Sheet's window may not keep anything */ }
+    // Another page opens its own branch of the menu again.
+    if (placeOf(before) !== placeOf(this.state) && branchesOf(this.state).some((k) => this.state.tree?.[k] === false)) this.setState({ tree: { ...this.state.tree, ...Object.fromEntries(branchesOf(this.state).map((k) => [k, true])) } });
+  }
+  // The pages that only the Google Sheet has: subject headings, the import and the staff accounts.
+  morePage(screen) {
+    const Page = this.props.more?.[screen];
+    return Page ? h(Page, { key: screen, store: this.props.store, user: { name: this.props.who, role: this.props.role }, hold: (on) => { this.form = on ? { dirty: true } : null; } }) : h('p', { class: 'note' }, 'This page is in the Google Sheet and on the website, not in this copy.');
+  }
 
   jobBox() {
     const { att, recs } = this.state, jobs = (recs?.job || []).filter((j) => !['Done', 'Cancelled'].includes(j.status));
@@ -39,15 +48,12 @@ export class Archive extends LivePages {
 
   renderVals() {
     const nav = (screen, extra) => Object.assign(() => this.setState({ screen, ...extra }), { closed: !!this.state.vol && !mayOpen({ screen, ...extra }) });
-    const st = this.state, sc = st.screen, menu = st.vol ? VOLUNTEER_MENU : MENU, live = this.liveValues(nav), d = (on) => (on ? 'flex' : 'none'), n = st.pstage || 0;
-    const sub = sc === 'cb' ? (['browse', 'photos'].includes(st.page) ? st.page : 'home') : '';
-    const at = sc === 'entry' ? { treat: 'pres', digi: 'digit' }[st.x.split('-')[0]] || 'folders' : sc;
-    const on = ([, page, extra, also]) => (page === at && (extra?.page || '') === sub) || (also || []).includes(sc), group = menu.find(([, items]) => items.some(on)) || menu[0];
-    return { ...live, page: PAGES[sc] ? (isReady(st) ? (st.vol && sc === 'invh' ? volunteerInventory : PAGES[sc])(this, nav) : need(this)) : live.dsc, jobBox: this.jobBox(),
-      groups: menu.map((g) => ({ label: g[0], open: nav(g[1][0][1]), cur: g === group ? 'true' : 'false', weight: g === group ? '600' : '400', bg: g === group ? '#2C3238' : 'transparent' })),
-      subs: group[1].map((it) => ({ label: it[0], open: nav(it[1], it[2] || {}), cur: on(it) ? 'page' : 'false', line: on(it) ? '#7FC4BC' : 'transparent', fg: on(it) ? '#FFFFFF' : '#C9C5BA' })),
-      pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n >= 1 && n <= 5 ? null : !isReady(st) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: { ...live.inv, job: () => this.newJob({ stage: '2. Inventory' }) }, stw: live.later } : {},
+    const st = this.state, sc = st.screen, live = this.liveValues(nav), d = (on) => (on ? 'flex' : 'none'), n = st.pstage || 0, other = ['import', 'headings', 'staff'].includes(sc);
+    const own = other ? this.morePage(sc) : PAGES[sc] ? (isReady(st) ? (sc === 'invh' && st.vol ? volunteerInventory : PAGES[sc])(this, nav, live.manifests) : need(this)) : live.dsc;
+    const tools = STAGE_OF[sc] && !st.vol && !st.printing && (sc === 'arr' || sc === 'index' || !st.x);
+    return { ...live, page: h('div', { class: 'stack' }, tools ? stageBox(this, nav, STAGE_OF[sc], true) : null, own), jobBox: this.jobBox(), side: sidebar(this, nav), menuButton: menuButton(this),
+      pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n ? null : !isReady(st) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: live.inv, stw: live.later } : {},
       go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : signOut },
-      show: { visit: d(sc === 'visit'), login: d(sc === 'login'), app: d(!['login', 'visit'].includes(sc)), page: d(!!PAGES[sc] || sc === 'desc' || sc === 'form'), ...Object.fromEntries(['acc', 'manifest', 'flow', 'boxform', 'proc', 'cb'].map((k) => [k, d(sc === k)])) } };
+      show: { visit: d(sc === 'visit'), login: d(sc === 'login'), app: d(!['login', 'visit'].includes(sc)), page: d(!!PAGES[sc] || other || sc === 'desc' || sc === 'form'), ...Object.fromEntries(['acc', 'manifest', 'flow', 'boxform', 'proc', 'cb'].map((k) => [k, d(sc === k)])) } };
   }
 }

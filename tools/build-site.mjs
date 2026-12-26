@@ -50,8 +50,8 @@ fs.mkdirSync(to('admin'));
 run('tools/build-form.mjs', '--site', to('admin'));
 fs.writeFileSync(to('admin/style.css'), fs.readFileSync(to('admin/style.css'), 'utf8').replaceAll('url(fonts/', 'url(../fonts/'));
 fs.copyFileSync(from('site/start.js'), to('admin/start.js'));
-const forms = fs.readFileSync(from('public/index.html'), 'utf8').replace(/<meta name="claude:search".*\n/, '').replace('<script type="module" src="main.js"></script>', `${staff}\n<script type="module" src="start.js"></script>`).replace('<div id="app">', '<p id="staff-bar" class="noprint" hidden></p>\n<div id="app">');
-if (!forms.includes('start.js') || !forms.includes('staff-bar')) throw new Error('public/index.html has changed, so the admin page could not be made from it.');
+const forms = fs.readFileSync(from('public/index.html'), 'utf8').replace(/<meta name="claude:search".*\n/, '').replace('<script type="module" src="main.js"></script>', `${staff}\n<script type="module" src="start.js"></script>`);
+if (!forms.includes('start.js')) throw new Error('public/index.html has changed, so the admin page could not be made from it.');
 fs.writeFileSync(to('admin/index.html'), rules(forms, `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' ${google}; base-uri 'none'; form-action 'none'`, quiet));
 
 fs.writeFileSync(to('index.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>PLMA Archive</title><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0; url=collections/"></head><body><a href="collections/">PLMA Archive</a></body></html>\n');

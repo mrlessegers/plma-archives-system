@@ -616,7 +616,7 @@ function sessionUser(session) {
 // ---- The PLMA menu in the sheet
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Processing overview', 'openProcessing').addItem('Descriptions', 'openDescriptions')
+  SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Overview', 'openProcessing').addItem('Descriptions', 'openDescriptions')
     .addSeparator().addItem('Subject headings', 'openHeadings').addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
 }
 function openArchive() { showForms('home'); }
