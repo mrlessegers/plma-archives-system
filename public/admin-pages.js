@@ -40,9 +40,31 @@ export function flaggedPage(app, nav) {
 
 // What people sent with the forms on the public pages. Accepting one makes the volunteer, researcher, request or takedown.
 const SENT_TO = { V: 'vols', R: 'researchers', REF: 'refs', TD: 'takedowns' };
-const SENT_WORDS = { volunteer: 'It becomes a volunteer who cannot sign in or take jobs until you mark the agreement as signed.', researcher: 'It becomes a researcher who is waiting. You approve them once the terms of use are signed.', request: 'It becomes an open request under Reference.', takedown: 'It becomes a takedown to decide. The record stays public until you take it off the pages.' };
-export function sentPage(app, nav) {
-  const { st, recs } = app.data(), title = 'From the website', shut = adminOnly(app, title), all = recs.sent, back = nav('sent', { x: '' });
+const SENT_WORDS = { donation: 'Taking it in opens the intake form with the donor\u2019s answers filled in. Declining gives you a letter of regret to edit and send.', volunteer: 'It becomes a volunteer who cannot sign in or take jobs until you mark the agreement as signed.', researcher: 'It becomes a researcher who is waiting. You approve them once the terms of use are signed.', request: 'It becomes an open request under Reference.', takedown: 'It becomes a takedown to decide. The record stays public until you take it off the pages.' };
+// A letter of regret to start from. The admin changes it, then sends it from their own email.
+export const regret = (r) => `Dear ${r.name},
+
+Thank you for offering to give materials to the Philippine Labor Movement Archive, and for taking the time to describe them (our number ${r.id}).
+
+We have read your offer carefully. We regret that we are not able to take in these materials at this time. This is no judgment on their worth or on the history they carry. An archive can only accept what it has the room, the staff and the means to look after.
+
+We encourage you to keep them dry, out of the sun and in their present order. If it helps, we can suggest another library or archive that may be able to take them.
+
+With thanks and solidarity,
+Philippine Labor Movement Archive`;
+function regretLetter(rec) {
+  const subject = `Your offer to the Philippine Labor Movement Archive (${rec.id})`, id = `regret-${rec.id}`, words = () => document.getElementById(id).value;
+  return h('div', { class: 'panel stack' }, h('h3', { class: 'serif' }, 'Letter of regret'), note(`Nothing is sent from here. Change the words, then send it to ${rec.email} from your own email.`),
+    h('textarea', { id, rows: 14, 'aria-label': 'Letter of regret', defaultValue: regret(rec) }),
+    bar(h('a', { class: 'btn main', href: `mailto:${encodeURIComponent(rec.email).replace('%40', '@')}`, onClick: (e) => { e.currentTarget.href = `mailto:${encodeURIComponent(rec.email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(words())}`; } }, 'Open in email'),
+      button('Copy the letter', () => navigator.clipboard.writeText(words()).then(() => toast('Copied.'), () => toast('Select the text and copy it.')))));
+}
+// What the donor said, carried into the intake form. Contact details stay with the offer.
+const intakeFrom = (r) => ({ id: r.id, source_name: r.name, method: 'Donation', extent_received: r.extent, formats_included: r.formats, custodial_history: r.purpose, donor_restrictions: r.restrictions, condition_notes: [r.condition && `Donor says: ${r.condition}`, r.years && `Years: ${r.years}`].filter(Boolean).join('. ') });
+export const donationsPage = (app, nav) => sentPage(app, nav, 'donations');
+
+export function sentPage(app, nav, screen = 'sent') {
+  const offers = screen === 'donations', { st, recs } = app.data(), title = offers ? 'Manage donation offers' : 'From the website', shut = adminOnly(app, title), all = recs.sent && recs.sent.filter((r) => !offers || r.kind === 'Donation offer'), back = nav(screen, { x: '' });
   if (shut) return shut;
   if (!all) return need(app);
   const rec = all.find((r) => r.id === st.x), became = (r) => r.became && link(r.became, nav(SENT_TO[r.became.split('-')[0]], { x: r.became })), state = (r) => pill(r.status, { Waiting: 'amber', Accepted: 'green', Declined: 'grey' }[r.status]);
@@ -52,12 +74,14 @@ export function sentPage(app, nav) {
     return h('div', { class: 'stack narrow' }, head({ back: [title, back], over: `${rec.id} · ${when(rec.received_at)}`, title: `${rec.kind}: ${rec.name}` }), h('div', null, state(rec), ' ', became(rec)),
       note('Anyone can fill in these forms, so check who it is before you accept.', rec.status === 'Waiting' && form ? ' ' + SENT_WORDS[form.becomes] : ''),
       facts(fieldsOf(key ? 'web_' + key : 'sent').filter((f) => f.name !== 'agree'), rec), rec.status !== 'Waiting' && note([`${rec.status} by ${rec.decided_by} on ${rec.decided_on}.`, rec.note].filter(Boolean).join(' ')),
-      bar(recordActions('sent', rec).map((a) => button(a.label, step(rec, a), a.main))));
+      bar(recordActions('sent', rec).map((a) => button(a.label, step(rec, a), a.main)),
+        rec.kind === 'Donation offer' && rec.status === 'Accepted' && button('Start the intake', () => app.setState({ screen: 'flow', edit: '', seed: intakeFrom(rec) }), true)),
+      rec.kind === 'Donation offer' && rec.status === 'Declined' && regretLetter(rec));
   }
   const f = st.sf ?? 'Waiting', rows = all.filter((r) => !f || r.status === f).sort((a, b) => (a.received_at < b.received_at ? 1 : -1));
-  return h('div', { class: 'stack' }, head({ title, lead: 'Volunteer and researcher registrations, research requests, visits and takedowns that people sent with the forms on the public pages. Open one to accept or decline it. Nobody is emailed, so reply to the person yourself.' }),
+  return h('div', { class: 'stack' }, head({ title, lead: offers ? 'Materials people have offered to give. Open one to take it in, which leads to Intake, or to decline it with a letter of regret.' : 'Donation offers, volunteer and researcher registrations, research requests, visits and takedowns that people sent with the forms on the public pages. Open one to accept or decline it. Nobody is emailed, so reply to the person yourself.' }),
     tiles([...['Waiting', 'Accepted', 'Declined'].map((s) => ({ n: all.filter((r) => r.status === s).length, label: s, on: f === s, go: () => app.setState({ sf: s }) })), { n: all.length, label: 'All', on: !f, go: () => app.setState({ sf: '' }) }]),
-    rows.length ? table(['No.', 'Kind', 'From', 'Received', 'Status', 'Became'], rows.map((r) => [link(r.id, nav('sent', { x: r.id })), r.kind, h('span', null, r.name, h('br'), h('span', { class: 'note' }, r.email)), when(r.received_at), state(r), became(r)]), 760) : note('Nothing here.'),
+    rows.length ? table(['No.', 'Kind', 'From', 'Received', 'Status', 'Became'], rows.map((r) => [link(r.id, nav(screen, { x: r.id })), r.kind, h('span', null, r.name, h('br'), h('span', { class: 'note' }, r.email)), when(r.received_at), state(r), became(r)]), 760) : note('Nothing here.'),
     bar(csvLink(app.props.store, 'sent', 'Download (CSV)')));
 }
 // A line on the pages where these end up.

@@ -305,12 +305,13 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '16';
+const LAYOUT = '17';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
     ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
   researcher: [['identity', 'How identity was confirmed']],
+  sent: [['formats', 'What kinds of material'], ['extent', 'How much there is'], ['years', 'Years covered'], ['ownership', 'Are they yours to give?'], ['condition', 'Condition'], ['restrictions', 'What should stay closed'], ['other', 'Anything else']],
   request: [['kind', 'Kind of request'], ['visit_on', 'Date of the visit'], ['contact', 'How to reach them']],
   takedown: [['contact', 'How to reach them']],
   volunteer: [['sign_in', 'May sign in'], ['phone', 'Mobile number'], ['other_contact', 'Another way to reach them']],

@@ -631,7 +631,19 @@ const who = (note) => ({ title: 'About you', note, fields: [
 ] });
 const RECORDS = { name: 'records', label: 'Collections or records you have in mind', type: 'area', hint: 'Names of collections, or reference codes such as PH PLMA/KMU. Leave it blank if you are not sure.' };
 const agree = { title: 'Your privacy', note: "Only PLMA's admins see what you send here. It is never shown on the public pages.", fields: [{ name: 'agree', label: 'Do you agree?', type: 'checks', options: [AGREE], required: true }] };
+// What archives usually ask about an offer: what it is, how much, its years and condition, who owns it and what must stay closed.
+const DONATION = [who(), { title: 'What you would like to give', note: 'Please do not send or bring anything yet. This form is an offer only: PLMA replies first, and a gift is complete only with a signed deed of gift.', fields: [
+  { name: 'purpose', label: 'Describe the materials and their story', type: 'area', required: true, hint: 'What they are, who made or kept them, and the organization, people and events in them.' },
+  { name: 'formats', label: 'What kinds of material', type: 'checks', options: FORMATS },
+  { name: 'extent', label: 'How much there is', type: 'text', required: true, hint: 'For example: 2 boxes, 300 photographs, 4 tapes.' },
+  { name: 'years', label: 'Years covered', type: 'text', hint: 'For example: 1984 to 1992.' },
+  { name: 'relation', label: 'Your connection to the materials', type: 'text', hint: 'For example: I made them, they are my parent\u2019s, our union kept them.' },
+  { name: 'ownership', label: 'Are they yours to give?', type: 'select', options: ['Yes', 'I share that right with others', 'I am not sure'], required: true },
+  { name: 'condition', label: 'Anything wrong with their condition?', type: 'checks', options: ['None that I know of', 'Mold', 'Pests', 'Water damage', 'Torn or broken', 'I have not checked'] },
+  { name: 'restrictions', label: 'Anything that should stay closed', type: 'area', hint: 'For example: letters that name living people. Say for how long, if you know.' },
+  { name: 'other', label: 'Anything else', type: 'area', hint: 'A deadline, a list you already have, or where the materials are now.' }] }, agree];
 export const WEB_FORMS = {
+  donation: { kind: 'Donation offer', becomes: 'donation', form: DONATION },
   volunteer: { kind: 'Volunteer', becomes: 'volunteer', form: [who(), { title: 'Volunteering', fields: [
     { name: 'interests', label: 'What would you like to help with?', type: 'checks', options: ['Listing boxes and folders', 'Sorting and arranging', 'Cleaning and rehousing', 'Scanning', 'Describing photographs', 'Events'] },
     { name: 'days', label: 'Days you are usually free', type: 'checks', options: DAYS },

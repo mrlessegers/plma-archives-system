@@ -14,13 +14,13 @@ import { INVENTORY_LEVELS } from './sidebar.js';
 import { PROGRAM, areaOf, homeOf, keep, viewOf } from './program.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search', 'policy', 'levels', 'restrictions', 'researchers', 'retrieval', 'permission', 'copies', 'takedowns', 'sent', 'bulletin', 'programs'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search', 'policy', 'levels', 'restrictions', 'researchers', 'retrieval', 'permission', 'copies', 'takedowns', 'sent', 'bulletin', 'programs', 'donations'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
   item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
-const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher', 'takedown'], refs: ['request'], policy: ['policy', 'term'], restrictions: ['term'], researchers: ['researcher'], retrieval: ['retrieval'], permission: ['permission'], copies: ['copy'], takedowns: ['takedown'], sent: ['sent'], bulletin: ['post'], programs: ['program'] };
+const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher', 'takedown'], refs: ['request'], policy: ['policy', 'term'], restrictions: ['term'], researchers: ['researcher'], retrieval: ['retrieval'], permission: ['permission'], copies: ['copy'], takedowns: ['takedown'], sent: ['sent'], bulletin: ['post'], programs: ['program'], donations: ['sent'] };
 // A volunteer sign-in gets less: no preservation entries.
 // Lists about people are read for admins only.
 const PRIVATE = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
@@ -85,10 +85,10 @@ export class LivePages extends Component {
     }
     if (typeof next === 'object' && next.screen) {
       if (X_PAGES.includes(next.screen)) next = { x: '', covers: '', ...next };
-      if (next.screen !== this.state.screen) next = { attDone: '', att: null, flagging: '', ...next };
+      if (next.screen !== this.state.screen) next = { attDone: '', att: null, flagging: '', sf: undefined, ...next };
       if (next.screen === 'boxform') next = { bid: '', aid: '', bxMsg: '', ...next };
       if (next.screen === 'proc') next = { pstage: 0, ...next };
-      if (next.screen === 'flow') next = { edit: '', ...next };
+      if (next.screen === 'flow') next = { edit: '', seed: null, ...next };
       if (next.screen === 'form') next = { rid: '', under: '', editing: false, ...next };
       const area = areaOf(next.screen, this.state.area);
       if (area !== this.state.area) next = { menu: false, ...next, area };
@@ -305,7 +305,7 @@ stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: '
 
     // ---- the intake form and the box form
     const intake = { title: st.edit ? `Edit accession ${st.edit}` : 'Log an intake', back: st.edit ? nav('acc', { aid: st.edit }) : nav('proc', { pstage: 1 }), wait, ready: !st.edit || ready };
-    if (st.screen === 'flow' && intake.ready) intake.form = this.makeForm(`acc-${st.edit}-${acc?.version || 0}`, { kind: 'accession', newCollection: true, rec: st.edit ? acc : null, values: st.edit ? acc : { date_received: today() }, parent: st.edit || null,
+    if (st.screen === 'flow' && intake.ready) intake.form = this.makeForm(`acc-${st.edit}-${acc?.version || 0}-${st.seed?.id || ''}`, { kind: 'accession', newCollection: true, rec: st.edit ? acc : null, values: st.edit ? acc : { date_received: today(), ...st.seed, id: undefined }, parent: st.edit || null,
       label: st.edit ? 'Save changes' : 'Log intake', cancel: intake.back,
       save: (values, version) => (st.edit ? store.updateAccession(st.edit, values, version) : store.createAccession(values)),
       saved: (id) => { toast(`Accession ${id} is saved.`); this.setState({ screen: 'acc', aid: id }); } });

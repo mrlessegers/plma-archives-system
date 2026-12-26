@@ -64,7 +64,7 @@ export function planActions(p) {
 export function recordActions(kind, r) {
   if ([...ITEM_KINDS, 'treat', 'digi'].includes(kind)) return r.status === 'Removed' ? [{ key: 'restore', label: 'Put it back' }] : [{ key: 'remove', label: 'Remove from the list', note: 'Why is it being removed? The entry is kept, and its number is not used again.' }];
   if (kind === 'researcher') return { Waiting: [{ key: 'approve', label: 'Approve', main: true }], Approved: [{ key: 'end', label: 'End access', note: 'Why is access ending?' }], Ended: [{ key: 'approve', label: 'Approve again' }] }[r.status];
-  if (kind === 'sent') return r.status === 'Waiting' ? [{ key: 'accept', label: 'Accept', main: true }, { key: 'decline', label: 'Decline', note: 'Why? Only admins see this note.' }] : r.status === 'Declined' ? [{ key: 'reopen', label: 'Put it back to waiting' }] : [];
+  if (kind === 'sent') return r.status === 'Waiting' ? [{ key: 'accept', label: r.kind === 'Donation offer' ? 'Take it in' : 'Accept', main: true }, { key: 'decline', label: 'Decline', note: 'Why? Only admins see this note.' }] : r.status === 'Declined' ? [{ key: 'reopen', label: 'Put it back to waiting' }] : [];
   if (kind === 'flag') return r.status === 'Open' ? [{ key: 'settle', label: 'Settle this flag', main: true, note: 'What was decided or done?' }] : [{ key: 'reopen', label: 'Open it again', note: 'Why is it open again?' }];
   if (kind === 'request') return r.status === 'Open' ? [{ key: 'close', label: 'Mark as answered', main: true }] : [{ key: 'open', label: 'Open it again' }];
   if (kind === 'job') return { Open: [{ key: 'cancel', label: 'Cancel this job', note: 'Why is it cancelled?' }], 'In progress': [{ key: 'release', label: 'Put it back to open', note: 'Why? The next volunteer sees this note.' }], 'Needs review': [{ key: 'approve', label: 'Accept final report and close job', main: true }, { key: 'sendback', label: 'Send back with a note', note: 'What still needs doing?' }], Done: [], Cancelled: [] }[r.status];
@@ -169,6 +169,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
   const fromWebsite = (r) => {
     const contact = [r.email, r.phone].filter(Boolean).join(', '), lines = (...all) => all.filter(([, v]) => v).map(([label, v]) => (label ? `${label}: ${v}` : v)).join('\n'), sent = r.received_at.slice(0, 10);
     const [what] = Object.entries(WEB_FORMS).find(([, w]) => w.kind === r.kind) || [];
+    if (what === 'donation') return []; // nothing is made yet: the admin goes on to the intake form
     if (what === 'volunteer') return ['volunteer', { name: r.name, email: r.email, phone: r.phone, days: r.days, sign_in: 'No', agreement: 'Pending', standing: 'Active', notes: lines(['Applied on the website', sent], ['Organization', r.affiliation], ['Would like to help with', r.interests], ['Why', r.purpose]) }];
     if (what === 'researcher') return ['researcher', { name: r.name, email: r.email, affiliation: r.affiliation, purpose: r.purpose, agreement: 'Not yet signed', notes: lines(['Registered on the website', sent], ['Mobile', r.phone], ['Records in mind', r.records]) }];
     if (what === 'takedown') return ['takedown', { kind: 'Takedown request', date_received: sent, from_name: r.name, contact, relation: r.relation, about: r.about, reason: r.purpose, removed: 'Not yet', decision: 'Waiting', notes: lines(['Organization', r.affiliation]) }];
@@ -293,7 +294,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         let became = '';
         if (key === 'accept') {
           const [to, answers] = fromWebsite(r);
-          try { became = await this.createRecord(to, '', answers); } catch (e) { if (!e.errors) throw e; throw new Refused(`It could not be accepted. ${Object.values(e.errors)[0]}`); }
+          if (to) try { became = await this.createRecord(to, '', answers); } catch (e) { if (!e.errors) throw e; throw new Refused(`It could not be accepted. ${Object.values(e.errors)[0]}`); }
         }
         await repo.commit([update(kind, r, { status: { accept: 'Accepted', decline: 'Declined', reopen: 'Waiting' }[key], became, note, decided_by: key === 'reopen' ? '' : who, decided_on: key === 'reopen' ? '' : day() }), event(kind, id, a.label, became || note)]);
         return became;

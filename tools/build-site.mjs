@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { hasForms, putForms } from './public-forms.mjs';
 
 const [base, api, folder] = process.argv.slice(2);
-if (!/^\/[\w.-]+$/.test(base || '') || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api || '')) throw new Error('Use: node tools/build-site.mjs /site-name https://script.google.com/macros/s/.../exec [folder]');
+if (!/^(\/[\w.-]+)+$/.test(base || '') || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api || '')) throw new Error('Use: node tools/build-site.mjs /site-name https://script.google.com/macros/s/.../exec [folder]');
 const root = fileURLToPath(new URL('..', import.meta.url)), out = path.join(root, 'preview'), from = (p) => path.join(root, p), to = (p) => path.join(out, p);
 const run = (...args) => execFileSync('node', args, { cwd: root, stdio: 'inherit' });
 const saved = folder ? path.resolve(folder) : from('practice'), { source = 'practice', approved } = JSON.parse(fs.readFileSync(path.join(saved, 'approved.json'), 'utf8'));
