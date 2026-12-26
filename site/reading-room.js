@@ -31,7 +31,9 @@ function show(me, { name, until, records, pictures }) {
       if (!pictures[r.objectid]) return;
       try {
         const { data } = await PLMA.ask({ fn: 'researchPicture', session: me.session, id: pictures[r.objectid] });
-        more.before(el('img', { className: 'img-fluid my-2', alt: r.title, src: 'data:image/jpeg;base64,' + data }));
+        const img = el('img', { className: 'img-fluid d-block my-2', alt: r.title, src: 'data:image/jpeg;base64,' + data });
+        img.style.maxHeight = '320px';
+        more.before(img);
       } catch (e) { more.before(el('p', { textContent: 'The picture could not be opened.' })); }
     });
     return [box, FIELDS.map(([k]) => r[k]).concat(r.title).join(' ').toLowerCase()];
