@@ -1,6 +1,6 @@
 // The home page, the Overview and the stage pages, with figures counted from the saved records.
 import { h, Component } from './preact.js';
-import { COLLECTIONS, STAGE_NAMES } from './fields.js';
+import { COLLECTIONS, STAGE_NAMES, isAdded } from './fields.js';
 import { STAGES, canInventory, stageNow } from './core.js';
 import { hiddenBecause } from './collections.js';
 import { inBox, inventoryLevels } from './lists.js';
@@ -33,12 +33,15 @@ export function homePage(app, nav) {
       const text = (f?.abstract || f?.description || '').split(/(?<=[.!?])\s/)[0];
       return h('article', { key: code }, h(Cover, { key: code + !!f, store, id: f ? code.toLowerCase() : '' }), h('div', { class: 'stack tight' }, h('span', { class: 'note' }, `Fonds · PH PLMA/${code}${f?.date ? ' · ' + f.date.replace('/', ' to ') : ''}`), h('h3', { class: 'serif' }, name),
         h('p', { class: 'flat' }, [text, f?.extent].filter(Boolean).join(' · ') || 'Not described yet.'), h('span', { class: 'now' }, mine.length ? `Now: ${STAGES[low - 1]} · ${plural(mine.length, 'box')} · ${plural(cat.filter((r) => r.collection_code === code && r.level !== 'Fonds' && r.published).length, 'approved record')}` : 'No boxes inventoried yet'),
-        button('Open collection', nav('cb', { page: code.toLowerCase() })), jobLink(app, { label: name, coll: code, stage: '2. Inventory' })));
+        !isAdded(code) || map.get(code.toLowerCase())?.access_level === 'Public' ? button('Open collection', nav('cb', { page: code.toLowerCase() })) : button(f ? 'Open its description' : 'Describe this collection', nav('form', f ? { rid: f.objectid } : { under: code.toLowerCase() })),
+        isAdded(code) && app.props.role !== 'staff' && link('Change the name', nav('intro', { x: code })), jobLink(app, { label: name, coll: code, stage: '2. Inventory' })));
     })), st.problem && note(st.problem));
 }
 export function introPage(app, nav) {
-  const { recs } = app.data(), { store } = app.props;
-  if (!recs.home) return need(app);
+  const { recs, st } = app.data(), { store } = app.props;
+  if (!recs.home || !recs.collection) return need(app);
+  const one = st.x && recs.collection.find((c) => c.id === st.x);
+  if (one) return h('div', { class: 'stack narrow' }, head({ back: ['Collections home', nav('home')], over: `Code ${one.id}`, title: `Change the name of the ${one.name}` }), app.makeForm(`coll-${one.id}-${one.version}`, { kind: 'collection', rec: one, values: one, noPhotos: true, cancel: nav('home'), label: 'Save the name', save: (v, version) => store.updateRecord('collection', one.id, v, version), saved: nav('home') }));
   const rec = recs.home[0] || null;
   return h('div', { class: 'stack narrow' }, head({ back: ['Collections home', nav('home')], title: 'Introduction on the home page' }), app.makeForm(`home-${rec?.version || 0}`, { kind: 'home', rec, values: rec || {}, noPhotos: true, cancel: nav('home'), label: 'Save', save: (v, version) => store.updateRecord('home', 'home', v, version), saved: nav('home') }));
 }

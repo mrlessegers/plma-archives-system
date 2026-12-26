@@ -27,6 +27,9 @@ export function checkPublic(answer, liveCount = 0, allowRemoval = false) {
     if (Object.keys(r).some((k) => !PUBLIC_COLUMNS.includes(k))) stop(`${at} came with a column that is not for the public.`);
     if (Object.values(r).some((v) => typeof v !== 'string')) stop(`${at} has an answer that is not text.`);
     if (!LEVELS.includes(r.level) || !r.title || !r.identifier) stop(`${at} has no level, title or reference code.`);
+    // The code becomes the address of the collection's page, and every ID starts with it.
+    const code = r.collection_code || '';
+    if (!/^[A-Z]{2,8}$/.test(code) || (r.level === 'Fonds' ? r.objectid !== code.toLowerCase() : !r.objectid.startsWith(code.toLowerCase() + '_'))) stop(`${at} has a collection code that does not fit its ID.`);
     ids.set(r.objectid, Object.fromEntries(PUBLIC_COLUMNS.map((k) => [k, r[k] || ''])));
   });
   const rows = [...ids.values()];

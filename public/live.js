@@ -1,7 +1,7 @@
 // The parts of the archive that work with saved records: accessions, the manifest and the box inventory.
 // It also loads the records and keeps the place in the address. public/archive.js puts these together with the other pages.
 import { h, Component } from './preact.js';
-import { FORMS, collectionName } from './fields.js';
+import { FORMS, collectionName, useCollections } from './fields.js';
 import { STAGES, actionsFor, canInventory, isHazard, pathOf, stageNow } from './core.js';
 import { PUBLIC_PAGES, practice, recordsPlace, CSV_FILES } from './store.js';
 import { Form, Photos } from './forms.js';
@@ -22,13 +22,13 @@ const LEVELS = {
 };
 const LISTS = ITEM_KINDS, NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
 // A volunteer sign-in gets less: no preservation entries.
-const needs = (s) => ['job', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || [])];
+const needs = (s) => ['job', 'collection', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || [])];
 export const isReady = (s) => needs(s).every((k) => s.recs?.[k]);
 const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form'];
 const PLACE = ['x', 'screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
 // The collection pages are built by CollectionBuilder and live in public/collections/.
 const PAGES = { home: 'index', browse: 'browse', photos: 'photos', bb: 'bb', kmu: 'kmu', eiler: 'eiler', mdm: 'mdm', piston: 'piston' };
-const pageUrl = (page) => `${PUBLIC_PAGES}${PAGES[page] || 'index'}.html`;
+const pageUrl = (page) => `${PUBLIC_PAGES}${PAGES[page] || (/^[a-z]{2,8}$/.test(page || '') ? page : 'index')}.html`;
 const TABS = ['bulk', 'box', 'folder', 'item'];
 const dash = (no) => no.replace('.', '-');
 
@@ -125,6 +125,7 @@ export class LivePages extends Component {
     try {
       const { store } = this.props, kinds = needs(s);
       const [list, boxes, rec, ...rows] = await Promise.all([store.listAccessions(), store.listBoxes(), no ? store.getAccession(no) : null, ...kinds.map((k) => store.listRecords(k))]);
+      useCollections(rows[kinds.indexOf('collection')]);
       set({ list, boxes, rec });
       if (me === this.loadNo) super.setState((now) => ({ recs: { ...now.recs, ...Object.fromEntries(kinds.map((k, i) => [k, rows[i]])) } }));
       if (NEEDS_CATALOG.includes(s.screen) && !['desc', 'form'].includes(s.screen)) set({ cat: await store.listCatalog() });
@@ -288,7 +289,7 @@ stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: '
 
     // ---- the intake form and the box form
     const intake = { title: st.edit ? `Edit accession ${st.edit}` : 'Log an intake', back: st.edit ? nav('acc', { aid: st.edit }) : nav('proc', { pstage: 1 }), wait, ready: !st.edit || ready };
-    if (st.screen === 'flow' && intake.ready) intake.form = this.makeForm(`acc-${st.edit}-${acc?.version || 0}`, { kind: 'accession', rec: st.edit ? acc : null, values: st.edit ? acc : { date_received: today() }, parent: st.edit || null,
+    if (st.screen === 'flow' && intake.ready) intake.form = this.makeForm(`acc-${st.edit}-${acc?.version || 0}`, { kind: 'accession', newCollection: true, rec: st.edit ? acc : null, values: st.edit ? acc : { date_received: today() }, parent: st.edit || null,
       label: st.edit ? 'Save changes' : 'Log intake', cancel: intake.back,
       save: (values, version) => (st.edit ? store.updateAccession(st.edit, values, version) : store.createAccession(values)),
       saved: (id) => { toast(`Accession ${id} is saved.`); this.setState({ screen: 'acc', aid: id }); } });

@@ -277,3 +277,4 @@ details.panel[open]>.stack{margin-top:14px}
 .side-other .side-go{width:100%;color:#A9D3CE}
 .on-job{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;background:#E4EEEC;border:1px solid #B9D3CF;border-radius:8px}
 @media (max-width:640px){header.shell{flex-wrap:wrap;gap:4px!important;padding:4px 8px 4px 4px!important}header.shell .nav{padding:10px 8px}.brand{font-size:15px!important}.on-job .grow{flex:1 1 100%}}
+.fresh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;padding:14px;background:#E4EEEC;border:1px solid #B9D3CF;border-radius:8px}

@@ -1,7 +1,7 @@
 // The rules of the accession and inventory stages. Used by the website's server and by the practice copy,
 // so both behave the same. `repo` hides where records are kept:
 //   get(kind, id), list(kind, accessionNo?), headings?() for the subject headings, commit([{ op:'insert'|'update', kind, id, data, version? }])
-import { COLLECTIONS, LEVELS, fieldsOf } from './fields.js';
+import { COLLECTIONS, LEVELS, checkCollection, fieldsOf } from './fields.js';
 import { checkWith } from './heading-lists.js';
 import { hiddenBecause } from './collections.js';
 import { KINDS, makeRecords, recordCols } from './records.js';
@@ -63,6 +63,14 @@ export function makeCore(repo, who, now = () => new Date()) {
     if (Object.keys(errors).length) throw new Refused('Some answers need fixing.', { errors });
     return data;
   };
+  // An intake can start a new collection. Both are checked first and saved together.
+  const intake = (input) => {
+    const asked = input?.new_collection;
+    if (!asked) return { data: valid('accession', input), more: [] };
+    const { name, code, errors: wrong } = checkCollection(asked), { data, errors } = checkWith(null, 'accession', { ...input, collection_code: COLLECTIONS[0][0] });
+    if (Object.keys({ ...wrong, ...errors }).length) throw new Refused('Some answers need fixing.', { errors: { ...wrong, ...errors } });
+    return { data: { ...data, collection_code: code }, more: [{ op: 'insert', kind: 'collection', id: code, data: { id: code, parent: '', name, ...stamp() } }, { op: 'insert', kind: 'event', id: crypto.randomUUID(), data: { parent: `collection:${code}`, at: now().toISOString(), action: 'Added', notes: name, by: who } }] };
+  };
   const accession = async (no) => {
     const a = await repo.get('accession', no);
     if (!a) throw new Refused(`There is no accession ${no}.`, { status: 404 });
@@ -103,18 +111,18 @@ export function makeCore(repo, who, now = () => new Date()) {
         boxes: boxes.sort((x, y) => Number(x.box_no) - Number(y.box_no)) };
     },
     async createAccession(input) {
-      const data = valid('accession', input);
+      const { data, more } = intake(input);
       const year = data.date_received.slice(0, 4);
       return insertNumbered(async () => {
         const used = (await repo.list('accession')).map((a) => a.accession_no).filter((n) => n.startsWith(year + '.')).map((n) => Number(n.slice(5)));
         return `${year}.${pad(Math.max(0, ...used) + 1)}`;
       }, (no) => [
         { op: 'insert', kind: 'accession', id: no, data: { accession_no: no, ...data, status: 'Received', created_by: who, created_at: now().toISOString(), ...stamp() } },
-        log(no, 'Received', data.extent_received),
+        log(no, 'Received', data.extent_received), ...more,
       ]);
     },
     async updateAccession(no, input, version) {
-      const before = await accession(no), data = valid('accession', input);
+      const before = await accession(no), { data, more } = intake(input);
       sameVersion(before, version);
       if (before.collection_code !== data.collection_code && (await repo.list('box', no)).length)
         throw new Refused('Some answers need fixing.', { errors: { collection_code: 'This cannot change, because its boxes are already numbered under this collection.' } });
@@ -122,7 +130,7 @@ export function makeCore(repo, who, now = () => new Date()) {
       if (!what.length) return no;
       await repo.commit([
         { op: 'update', kind: 'accession', id: no, version: before.version, data: { ...data, ...stamp() } },
-        log(no, 'Edited', 'Changed: ' + what.join(', ')),
+        log(no, 'Edited', 'Changed: ' + what.join(', ')), ...more,
       ]);
       return no;
     },

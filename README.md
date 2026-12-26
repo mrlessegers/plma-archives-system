@@ -3,7 +3,7 @@
 The PLMA archive mock-up, being turned into the working system one stage at a time. Every page keeps the mock-up's design.
 
 **Every page saves records:** accessions, bulk and box inventory, folder and item lists, arrangement projects with processing plans, preservation, digitization, photo indexing, descriptions with review, access and researchers, reference requests, job orders with reports, volunteers, How-To guides, locations and the home page introduction. Lists can be downloaded as CSV.
-**Built by CollectionBuilder-CSV:** the collection pages under `/collections/` (home, the five collections, browse, photo index, subjects, places, timeline, search and a page for each record).
+**Built by CollectionBuilder-CSV:** the collection pages under `/collections/` (home, a page for each collection, browse, photo index, subjects, places, timeline, search and a page for each record).
 
 **Two parts:** `/collections/` is open to everyone and shows only approved records marked Public, under levels that are also Public. `/admin/` holds everything else, including the volunteer program, behind a login.
 
@@ -110,6 +110,8 @@ Update without Ruby on anyone's computer: Cloudflare can do the build. This need
 4. Under Deploy Hooks, create one and copy its address. Run `npx wrangler secret put DEPLOY_HOOK` and paste it. The "Update the collection pages" button now works. Treat the address like a password.
 
 The private practice copy: `npm run collections:practice` builds the pages from the made-up records in `practice/`. Run `npm run collections:local` again before using the real site.
+
+The first five collections have files in `collectionbuilder/pages/` and lines in `_data/config-nav.csv`. A collection that was added later gets its page and its place in the menu from `_plugins/plma_collections.rb`, once its own description is approved and Public.
 
 What was changed in the template: `_config.yml`, `_data/`, `pages/`, `_sass/_custom.scss`, the header, footer and item pages, and new layouts (`plma-home`, `collection`, `photos`, `item/group`). The map, the data downloads and outside logos are removed, because some records are sensitive and maps load from other companies' servers. Changes inside CollectionBuilder's own scripts are marked "PLMA".
 

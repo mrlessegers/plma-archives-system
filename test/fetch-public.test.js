@@ -18,7 +18,7 @@ test('a good list passes, with every column filled', () => {
 
 test('anything doubtful stops the update without printing the record', () => {
   const bad = { 'an error': { ok: false }, 'an empty list': { ok: true, approved: [], pictures: {} }, 'a staff-only record': good(2, { access_level: 'Staff only' }), 'a private column': good(2, { restriction_reason: 'private words' }),
-    'a missing parent': good(2, { part_of: 'gone' }), 'no title': good(2, { title: '' }), 'a number': good(2, { date: 5 }), 'a strange ID': { ...good(), approved: [rec('../x')] }, 'a twin': { ...good(), approved: [rec('kmu'), rec('kmu')] }, 'a stray picture': { ...good(), pictures: { other: 'x' } } };
+    'a missing parent': good(2, { part_of: 'gone' }), 'no title': good(2, { title: '' }), 'a number': good(2, { date: 5 }), 'a code that is no page': good(2, { collection_code: '../X' }), 'the code of another collection': good(2, { collection_code: 'BB' }), 'a strange ID': { ...good(), approved: [rec('../x')] }, 'a twin': { ...good(), approved: [rec('kmu'), rec('kmu')] }, 'a stray picture': { ...good(), pictures: { other: 'x' } } };
   for (const [why, answer] of Object.entries(bad)) assert.throws(() => checkPublic(answer), (e) => /^Nothing was changed/.test(e.message) && !/private words|Sample/.test(e.message), why);
 });
 

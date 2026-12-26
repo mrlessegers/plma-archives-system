@@ -1,4 +1,5 @@
 import { makeCore, toCsv } from '../public/core.js';
+import { useCollections } from '../public/fields.js';
 import { fieldsOf } from '../public/fields.js';
 import { KINDS } from '../public/records.js';
 
@@ -61,7 +62,8 @@ const json = (body, status = 200) => Response.json(body, { status, headers: HEAD
 const MAX_PHOTO = 1_400_000; // characters of base64, safely under D1's 2 MB row limit
 
 async function api(request, env, url, who) {
-  const core = makeCore(d1Repo(env.DB, env.PHOTOS), who);
+  const repo = d1Repo(env.DB, env.PHOTOS), core = makeCore(repo, who);
+  useCollections(await repo.list('collection'));
   const [, , , what, rawId, rawSub] = url.pathname.split('/');
   const id = rawId && decodeURIComponent(rawId), sub = rawSub && decodeURIComponent(rawSub), m = request.method, route = `${m} ${what}${id ? '/:id' : ''}${sub ? '/' + (what === 'records' ? ':sub' : sub) : ''}`;
   if (m !== 'GET' && (request.headers.get('Origin') !== url.origin || !request.headers.get('X-PLMA'))) return json({ error: 'This request did not come from the PLMA site.' }, 403);

@@ -85,7 +85,7 @@ test('the script and the site give the same answers for every made-up record', a
   const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x === '' || x === null || x === undefined ? undefined : typeof x === 'number' ? String(x) : x)));
   const got = admin.web(...calls);
   for (const [i, [name, ...args]] of calls.entries()) assert.deepEqual(plain(ok(got[i])), plain(await core[name](...args)), name + args);
-  const before = g.reads; admin.web(['listBoxes'], ['listBoxes'], ['listAccessions']); assert.equal(g.reads - before, 3, 'each tab is opened once');
+  const before = g.reads; admin.web(['listBoxes'], ['listBoxes'], ['listAccessions']); assert.equal(g.reads - before, 4, 'each tab is opened once, and the list of collections');
 });
 test('saving: names, versions, mistakes, and two people at once', () => {
   const { g, admin, staff } = ready(), no = ok(admin('createAccession', { ...ACC, source_name: '+63 912', updated_by: 'Someone Else' })), row = () => ok(admin('getAccession', no)).acc;
@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '11'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '12'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -146,6 +146,20 @@ test('the people that a "... by" question offers: names only, each once', () => 
   const { admin, staff } = ready(), add = (name, standing) => ok(admin('createRecord', 'volunteer', '', { name, email: { 'Test Staff': 'staff', 'Vol A': 'a', 'Vol B': 'b' }[name] + '@example.org', agreement: 'Signed', standing }));
   add('Vol B', 'Active'); add('Vol A', 'Left'); add('Test Staff', 'Active');
   assert.deepEqual(ok(staff('listPeople')), [{ name: 'Test Admin', group: 'Staff' }, { name: 'Test Staff', group: 'Staff' }, { name: 'Vol B', group: 'Volunteers' }, { name: 'Vol A', group: 'No longer active' }]);
+});
+test('an intake can start a new collection, which then works like the others', () => {
+  const { g, admin, staff } = ready(), start = (name, code, more) => staff('createAccession', { ...ACC, ...more, new_collection: { name, code } });
+  assert.deepEqual(Object.keys(start('', 'K1', { method: '' }).errors).sort(), ['method', 'new_code', 'new_name']); for (const [n, c, k] of [['KMU collection', 'XY', 'new_name'], ['Sample', 'KMU', 'new_code'], ['Sample', 'BROWSE', 'new_code'], ['A <b>', 'AB', 'new_name'], ['A; B', 'AB', 'new_name']]) assert.deepEqual(Object.keys(start(n, c).errors), [k], n + c);
+  assert.equal(ok(admin('listRecords', 'collection')).length, 0, 'nothing is saved while something is wrong'); assert.equal(ok(admin('listAccessions')).length, 0);
+  const no = ok(start('  Sample   Union Collection ', 'suc')), acc = ok(staff('getAccession', no)).acc; assert.equal(acc.collection_code, 'SUC'); assert.deepEqual(ok(staff('listRecords', 'collection')).map((c) => [c.id, c.name]), [['SUC', 'Sample Union Collection']]);
+  assert.deepEqual(Object.keys(start('Sample Union Collection', 'SUC').errors).sort(), ['new_code', 'new_name']); ok(staff('createAccession', { ...ACC, collection_code: 'SUC' })); assert.ok(staff('createAccession', { ...ACC, collection_code: 'NOPE' }).errors.collection_code);
+  ok(staff('act', no, 'clear', '', acc.version)); assert.equal(ok(staff('createBox', no, BOX)), 'SUC-BOX-001'); ok(staff('createRecord', 'folder', 'SUC-BOX-001', { holds: 'Photographs', theme: '', event_detail: 'x', photo_count: '3', wanted: 'theme: Sample' }));
+  assert.equal(ok(staff('getPlan', 'SUC')).id ?? 'SUC', 'SUC'); assert.equal(staff('getPlan', 'NOPE').ok, false);
+  const site = ok(admin('createRecord', 'site', '', { name: 'S', address: 'S', kept_here: 'KMU Collection; Sample Union Collection' })), put = (who, name) => who('updateRecord', 'collection', 'SUC', { name }, ok(admin('listRecords', 'collection'))[0].version);
+  assert.equal(put(staff, 'Other').ok, false); assert.ok(put(admin, 'KMU Collection').errors.name); ok(put(admin, 'New Name')); assert.equal(ok(admin('getRecord', 'site', site)).rec.kept_here, 'KMU Collection; New Name'); assert.equal(admin('createRecord', 'collection', '', { name: 'X' }).ok, false);
+  const id = ok(staff('createCatalog', 'SUC', { ...DESC, title: 'Sample fonds' })); assert.equal(id, 'suc'); assert.ok(!g.get({ what: 'public' }).includes('New Name'), 'nothing about it is public before its description is');
+  ok(admin('actCatalog', id, 'submit', '', 1)); ok(admin('actCatalog', id, 'approve', '', 2)); const out = collectionFiles(g.ask({ what: 'public' }).approved); assert.deepEqual(out.collections.filter((c) => c.described).map((c) => [c.slug, c.name]), [['suc', 'Sample fonds']]);
+  const again = ok(staff('createAccession', ACC)); ok(staff('updateAccession', again, { ...ACC, new_collection: { name: 'Third Sample', code: 'TS' } }, 1)); assert.equal(ok(staff('getAccession', again)).acc.collection_code, 'TS');
 });
 test('volunteers change their own contact details, skills and days, and nothing else about themselves', () => {
   const { g, admin, staff } = ready(), person = { name: 'Vol One', email: 'vol@example.org', agreement: 'Signed', standing: 'Active', sign_in: 'Yes', notes: 'Kept' }, id = ok(admin('createRecord', 'volunteer', '', person));

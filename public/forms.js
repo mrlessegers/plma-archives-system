@@ -1,7 +1,7 @@
 // The saving forms, drawn from public/fields.js and placed inside the pages.
 import { h, Component, createRef } from './preact.js';
 import { administrationChoices, administrationFor } from './administrations.js';
-import { FORMS, SPAN, fieldsOf, holdsOf, isAsked, isRequired } from './fields.js';
+import { COLLECTIONS, FORMS, NEW_COLLECTION, SPAN, checkCollection, fieldsOf, holdsOf, isAsked, isRequired, suggestCode } from './fields.js';
 import { checkWith, finder, headingFields, kindsOf, rehome, waiting, words, writeWanted } from './heading-lists.js';
 import { HeadingPicker } from './heading-picker.js';
 import { lastPeople, loadPeople, personOptions } from './people.js';
@@ -44,6 +44,7 @@ export class Form extends Component {
   state = { errors: {}, message: '', busy: false, files: this.props.files || [] };
   start = Object.fromEntries(fieldsOf(this.props.kind).map((f) => [f.name, this.props.draft?.[f.name] ?? this.props.values[f.name] ?? (this.props.rec ? '' : f.default) ?? '']));
 
+  fresh = { name: '', code: '' }; // a collection that starts with this intake
   first = this.fillIn();
   fillIn() { if (fieldsOf(this.props.kind).some((f) => f.type === 'administration')) this.start.administration = administrationFor(this.start.date, this.start.administration); }
 
@@ -83,18 +84,26 @@ export class Form extends Component {
     if (f?.name === 'date' && this.form.current.elements.administration && (!e.target.value.trim() || SPAN.test(e.target.value.trim()))) { this.start = this.read(); this.fillIn(); this.forceUpdate(); }
     const period = f?.name === 'time_value' && this.form.current.elements.retention_period;
     if (period && (e.target.value === 'Permanent' || period.value === 'Permanent')) period.value = e.target.value === 'Permanent' ? 'Permanent' : '';
+    if (f?.name === 'collection_code' && this.props.newCollection) { this.start = this.read(); this.forceUpdate(); }
+    if (e.target.name === 'new_name') { if (this.fresh.code === suggestCode(this.fresh.name)) this.fresh.code = suggestCode(e.target.value); this.fresh.name = e.target.value; }
+    if (e.target.name === 'new_code') this.fresh.code = e.target.value.toUpperCase();
+    if (/^new_(name|code)$/.test(e.target.name)) { this.dirty = true; this.forceUpdate(); }
     if (f) { this.dirty = true; this.props.touched(this); }
   };
   fail(errors, message) {
-    const n = Object.keys(errors).length, first = fieldsOf(this.props.kind).find((f) => errors[f.name]);
+    const n = Object.keys(errors).length, fresh = Object.keys(errors).find((k) => /^new_/.test(k)), first = fieldsOf(this.props.kind).find((f) => errors[f.name]);
     this.setState({ busy: false, errors, message: n ? `${plural(n, 'answer')} ${n === 1 ? 'needs' : 'need'} fixing before this can be saved.` : message }, () => {
-      if (first) this.form.current?.querySelector(`[name="${first.name}"], #f-${first.name}`)?.focus();
+      if (fresh) this.form.current?.elements[fresh]?.focus();
+      else if (first) this.form.current?.querySelector(`[name="${first.name}"], #f-${first.name}`)?.focus();
     });
   }
   submit = async (e) => {
     e.preventDefault();
     if (this.state.busy) return;
-    const again = e.submitter?.value === 'again', values = this.read(), { errors } = checkWith(this.usesLists ? lists : null, this.props.kind, values, this.props.rec);
+    const again = e.submitter?.value === 'again', values = this.read(), isNew = values.collection_code === NEW_COLLECTION[0];
+    if (isNew) Object.assign(values, { collection_code: COLLECTIONS[0][0], new_collection: { ...this.fresh } });
+    const { errors } = checkWith(this.usesLists ? lists : null, this.props.kind, values, this.props.rec);
+    if (isNew) { values.collection_code = NEW_COLLECTION[0]; Object.assign(errors, checkCollection(this.fresh).errors); }
     if (this.usesLists) for (const [n, x] of Object.entries(this.heads)) if (x.text.trim()) errors[n] = `Pick "${x.text.trim()}" from the list, or choose to ask an admin to add it.`;
     if (Object.keys(errors).length) return this.fail(errors);
     this.setState({ busy: true, errors: {}, message: '' });
@@ -140,11 +149,18 @@ export class Form extends Component {
       return h('div', { class: 'fld' }, h('label', { for: id }, label), h('select', { key: date, id, name: f.name, ...about }, (!date || !options.length) && h('option', { value: '' }, options.length ? 'Choose, or fill in the date' : 'No president for this date'), v && !options.some(([x]) => x === v) && h('option', { value: v, defaultSelected: true }, v), options.map(([x, text]) => h('option', { value: x, defaultSelected: x === v }, text))),
         h('span', { id: id + '-h', class: 'hint' }, options.length > 1 && date ? 'The date fits more than one. Pick one if you know.' : f.hint));
     }
-    const props = { id, name: f.name, ...about }, locked = !!this.props.locked?.includes(f.name), options = this.props.choices?.[f.name] || f.options;
+    const props = { id, name: f.name, ...about }, locked = !!this.props.locked?.includes(f.name), starts = f.name === 'collection_code' && !!this.props.newCollection, options = [...(this.props.choices?.[f.name] || f.options || []), ...(starts ? [NEW_COLLECTION] : [])];
     const input = f.type === 'person' && lastPeople()?.length ? h('select', props, personOptions(lastPeople(), v, this.props.who)) : f.type === 'select' ? h('select', { ...props, disabled: locked }, h('option', { value: '' }, 'Choose'), options.map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('option', { value: val, defaultSelected: val === v }, text); }))
       : f.type === 'area' ? h('textarea', { ...props, rows: 3, maxLength: 4000, defaultValue: v })
         : h('input', { ...props, type: f.type === 'date' || f.type === 'email' ? f.type : 'text', inputMode: { int: 'numeric', num: 'decimal' }[f.type], maxLength: 4000, autocomplete: 'off', defaultValue: v, readOnly: locked || !!(this.props.rec && f.fixed) });
-    return h('div', { class: 'fld' + (f.type === 'area' ? ' wide' : '') }, h('label', { for: id }, label), input, extra);
+    const own = h('div', { class: 'fld' + (f.type === 'area' ? ' wide' : ''), key: f.name }, h('label', { for: id }, label), input, extra);
+    return starts && v === NEW_COLLECTION[0] ? [own, this.freshCollection()] : own;
+  }
+  freshCollection() {
+    const { errors } = this.state, { name, code } = this.fresh;
+    const ask = (key, label, value, hint, more) => h('div', { class: 'fld' }, h('label', { for: 'f-' + key }, label, h('span', { class: 'req' }, ' (required)')), h('input', { id: 'f-' + key, name: key, type: 'text', autocomplete: 'off', value, 'aria-describedby': `f-${key}-h`, 'aria-invalid': errors[key] ? 'true' : undefined, ...more }), h('span', { id: `f-${key}-h`, class: 'hint' }, hint, errors[key] && h('span', { class: 'err' }, errors[key])));
+    return h('div', { class: 'wide fresh', key: 'fresh', role: 'group', 'aria-label': 'The new collection' }, ask('new_name', 'Name of the new collection', name, 'As it should appear everywhere, for example: Sample Union Collection.', { maxLength: 80 }),
+      ask('new_code', 'Short code', code, `2 to 8 letters. It cannot change later, because boxes are numbered with it: ${code || 'CODE'}-BOX-001.`, { maxLength: 8, autocapitalize: 'characters' }));
   }
 
   isMore = (f) => !!f.more?.includes(holdsOf(this.start));

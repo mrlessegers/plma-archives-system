@@ -23,7 +23,8 @@ export function collectionFiles(approved, pictures = new Map(), headings = []) {
   const byId = new Map(approved.map((r) => [r.objectid, r]));
   const shown = approved.filter((r) => !hiddenBecause(r, byId)).sort((a, b) => (a.identifier < b.identifier ? -1 : 1));
   const visible = new Set(shown.map((r) => r.objectid));
-  const name = Object.fromEntries(COLLECTIONS);
+  // A collection that was added later is known here by its own approved description.
+  const every = [...COLLECTIONS, ...shown.filter((r) => r.level === 'Fonds' && !COLLECTIONS.some((c) => c[0] === r.collection_code)).map((r) => [r.collection_code, r.title])], name = Object.fromEntries(every);
   const rights = Object.fromEntries(RIGHTS);
   const clean = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, safe(v)]));
   const list = headings.map(clean), known = new Set(list.map((h) => h.kind + '|' + h.heading));
@@ -39,7 +40,7 @@ export function collectionFiles(approved, pictures = new Map(), headings = []) {
       display_template: pic && r.record_type ? 'image' : r.level !== 'Item' ? 'group' : 'item', object_location: pic, image_small: pic, image_thumb: pic, image_alt_text: pic ? r.title : '',
     });
   });
-  const collections = COLLECTIONS.map(([code, label]) => {
+  const collections = every.map(([code, label]) => {
     const f = byId.get(code.toLowerCase()), on = f && visible.has(f.objectid) ? f : {};
     return clean({ code, slug: code.toLowerCase(), name: label, identifier: 'PH PLMA/' + code, described: on.title ? 'yes' : '', title: on.title, date: on.date, bulk_dates: on.bulk_dates, extent: on.extent, creator: on.creator, abstract: on.abstract,
       description: on.description, bio_history: on.bio_history, archival_history: on.archival_history, arrangement: on.arrangement, language: on.language, subject: terms(on.subject).join(';'), ...named(on), location: terms(on.location).join(';'), administration: on.administration || '', rights: on.rights, rights_name: rights[on.rightsstatement], access_level: on.access_level,

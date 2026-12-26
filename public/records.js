@@ -1,7 +1,7 @@
 // The rules for everything below and around the box: folder and item lists, arrangement, preservation, digitization,
 // photo indexing, job orders, volunteers, guides, locations, researchers and requests.
 // Used by the website's server and by the practice copy, like public/core.js. Every record here has an `id` and a `parent`.
-import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf } from './fields.js';
+import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf, nameErrors } from './fields.js';
 import { GUIDES, SITES } from './defaults.js';
 import { makeArrangement, seriesTree } from './arrangement.js';
 
@@ -11,7 +11,7 @@ export const KINDS = {
   treat: { label: 'Preservation work', on: 'box' }, digi: { label: 'Digitization', on: 'box' },
   survey: { label: 'Box survey' }, plan: { label: 'Processing plan' }, place: { label: 'Arrangement entry' }, file: { label: 'Final file' },
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
-  researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' },
+  researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' }, collection: { label: 'Collection' },
 };
 export const ITEM_KINDS = ['folder', 'sheet', 'print', 'av', 'object'];
 export const NUMBERED = ['sheet', 'print', 'av', 'object']; // these share one run of numbers in a box
@@ -155,6 +155,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         await checkJob(data);
         return numbered('job', 'JO-', 3, data, { status: data.give_to ? 'In progress' : 'Open', holder: data.give_to, assigned: data.give_to ? 'yes' : '', next_date: '', next_slot: '', pct: '0', hand_by: '', hand_note: '', items: '' }, data.give_to ? 'Assigned' : 'Posted');
       }
+      if (kind === 'collection') throw new Refused('A new collection starts with its first intake.');
       if (kind === 'volunteer') { await oneEmail(kind, data); return numbered('volunteer', 'V-', 3, data); }
       if (kind === 'researcher') { await oneEmail(kind, data); return numbered('researcher', 'R-', 3, data, { status: 'Waiting' }); }
       if (kind === 'request') {
@@ -183,6 +184,14 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       if (saved.status === 'Removed') throw new Refused('Put it back on the list before changing it.');
       if (KINDS[kind].on === 'box') { await boxChild.update(kind, saved, data); return id; }
       if (kind === 'volunteer' || kind === 'researcher') await oneEmail(kind, data, id);
+      if (kind === 'collection') {
+        const { new_name } = nameErrors(data.name, id), old = saved.name;
+        if (new_name) throw wrong({ name: new_name });
+        // Locations name the collections they keep, so they follow.
+        const kept = (await repo.list('site')).filter((s) => list(s.kept_here).includes(old));
+        if (old !== data.name) await repo.commit([update(kind, saved, data), event(kind, id, 'Renamed', `${old} is now ${data.name}`), ...kept.map((s) => update('site', s, { kept_here: list(s.kept_here).map((n) => (n === old ? data.name : n)).join('; ') }))]);
+        return id;
+      }
       if (kind === 'job') {
         if (['Done', 'Cancelled'].includes(saved.status)) throw new Refused('This job is closed.');
         await checkJob(saved.give_to === data.give_to ? { ...data, give_to: '' } : data, id);
@@ -340,6 +349,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], survey: [] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

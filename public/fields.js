@@ -10,6 +10,37 @@ export const COLLECTIONS = [
   ['MDM', 'MayDay Multimedia Collection'],
   ['PISTON', 'PISTON Collection'],
 ];
+const FIRST = COLLECTIONS.length, NAMES = COLLECTIONS.map((c) => c[1]);
+// The collections that came later are saved as records: the code is the ID. Every list in the forms and pages follows these two.
+export function useCollections(rows) {
+  const first = COLLECTIONS.slice(0, FIRST), later = rows.filter((r) => /^[A-Z]{2,8}$/.test(r.id) && r.name && !first.some((c) => c[0] === r.id)).map((r) => [r.id, r.name]).sort((a, b) => (a[1] < b[1] ? -1 : 1));
+  COLLECTIONS.splice(FIRST, COLLECTIONS.length, ...later);
+  NAMES.splice(0, NAMES.length, ...COLLECTIONS.map((c) => c[1]));
+}
+export const isAdded = (code) => COLLECTIONS.findIndex((c) => c[0] === code) >= FIRST;
+// Codes that would clash with the name of a page.
+const RESERVED = ['INDEX', 'HOME', 'BROWSE', 'PHOTOS', 'SEARCH', 'ABOUT', 'SUBJECTS', 'TIMELINE', 'HEADINGS', 'ITEMS', 'ASSETS', 'MEDIA', 'DATA', 'MAP', 'ADMIN'];
+const NEW = '*new';
+export const NEW_COLLECTION = [NEW, '+ A new collection'];
+// The name and code of a new collection, tidied, and what is wrong with them.
+export function checkCollection(input) {
+  const name = String(input?.name ?? '').replace(/\s+/g, ' ').trim(), code = String(input?.code ?? '').trim().toUpperCase(), errors = nameErrors(name);
+  if (!/^[A-Z]{2,8}$/.test(code)) errors.new_code = 'Use 2 to 8 letters, without spaces or numbers.';
+  else if (COLLECTIONS.some((c) => c[0] === code)) errors.new_code = `${code} is already the code of the ${collectionName(code)}.`;
+  else if (RESERVED.includes(code)) errors.new_code = 'This word is used for a page. Pick another code.';
+  return { name, code, errors };
+}
+export function nameErrors(name, self) {
+  if (!name) return { new_name: 'Fill this in.' };
+  if (name.length > 80 || /[<>";]/.test(name)) return { new_name: 'Use up to 80 letters, without < > " or ;' };
+  return COLLECTIONS.some((c) => c[0] !== self && c[1].toLowerCase() === name.toLowerCase()) ? { new_name: 'This collection is already on the list.' } : {};
+}
+// A first idea for the code: the initials, or the start of a single word.
+export function suggestCode(name) {
+  const all = name.normalize('NFD').toUpperCase().split(/[^A-Z\u0300-\u036f]+/).map((w) => w.replace(/[^A-Z]/g, '')).filter((w) => w && !['COLLECTION', 'THE', 'OF', 'AND', 'FOR', 'NG', 'MGA'].includes(w));
+  const code = (all.length > 1 ? all.map((w) => w[0]).join('') : all[0] || '').slice(0, 8);
+  return checkCollection({ name: '-', code }).errors.new_code ? '' : code;
+}
 export const collectionName = (code) => (COLLECTIONS.find((c) => c[0] === code) || [code, code])[1];
 
 const FORMATS = ['Documents', 'Photographs (prints)', 'Negatives', 'Books and periodicals', 'Audio', 'Video', 'Objects', 'Digital files'];
@@ -452,11 +483,14 @@ export const SITE = [
   { title: 'Location', fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'address', label: 'Address', type: 'text', required: true },
-    { name: 'kept_here', label: 'Collections kept here', type: 'checks', options: COLLECTIONS.map((c) => c[1]) },
+    { name: 'kept_here', label: 'Collections kept here', type: 'checks', options: NAMES },
     { name: 'open_hours', label: 'Open hours', type: 'text' },
     { name: 'contact', label: 'Focal person and contact', type: 'text' },
     { name: 'notes', label: 'Notes', type: 'area', hint: 'Directions, storage conditions, house rules.' },
   ] },
+];
+export const COLLECTION = [
+  { title: 'Collection', fields: [{ name: 'name', label: 'Name', type: 'text', required: true, hint: 'The new name shows everywhere. The code stays the same, because boxes and descriptions are numbered with it.' }] },
 ];
 export const GUIDE = [
   { title: 'Guide', fields: [
@@ -509,7 +543,7 @@ export const INDEX = [
 ];
 
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
-  volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
+  collection: COLLECTION, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
 const optionValues = (f) => f.options.map((o) => (Array.isArray(o) ? o[0] : o));
