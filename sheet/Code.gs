@@ -1,0 +1,503 @@
+// PLMA records: the forms of the archive, kept inside its Google Sheet (Extensions > Apps Script).
+// The PLMA menu opens the forms in a window. The website shows the same forms, and sends what people enter to doPost().
+// Every rule is checked here, whichever way someone comes in. Nobody gets in without being on the staff list.
+
+const SESSION_DAYS = 7;
+const LOCK_WAIT = 20000;
+const MAX_CALLS = 40, MAX_CELL = 50000, MAX_PHOTO = 1400000;
+const HEAD = 2; // Row 1 is the question, row 2 the column's name. Records start in row 3.
+// kind: [tab, key column]
+const TABS = {
+  accession: ['Accessions', 'accession_no'], bulk: ['Bulk counts', 'accession_no'], box: ['Boxes', 'container_id'],
+  folder: ['Folders', 'id'], sheet: ['Contact sheets', 'id'], av: ['Tapes and discs', 'id'], object: ['Items', 'id'],
+  survey: ['Box surveys', 'id'], plan: ['Processing plans', 'id'], treat: ['Preservation', 'id'], digi: ['Digitization', 'id'],
+  catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
+  site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
+  home: ['Home page', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
+};
+const LOGS = ['log', 'history', 'event']; // these are only added to, never changed
+const PARENTS = { accession: 'accession_no', bulk: 'accession_no', box: 'accession_no', catalog: 'accession_no', log: 'accession_no', history: 'objectid' }; // all others: 'parent'
+
+const refuse = (code, message) => Object.assign(new Error(message), { code });
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const newId = () => Utilities.getUuid();
+const together = (all) => all; // the rules are written to wait for several things at once; here nothing waits
+if (!Object.hasOwn) Object.hasOwn = has;
+if (!String.prototype.replaceAll) String.prototype.replaceAll = function (a, b) { return this.split(a).join(b); };
+
+// ---- The web address
+
+// What anyone may ask without signing in: the sign-in setting, and what the public pages show.
+function doGet(e) {
+  const q = (e && e.parameter) || {};
+  if (!q.what) return ContentService.createTextOutput('The PLMA records script is on.');
+  return reply(() => {
+    if (q.what === 'config') return { clientId: setting('google_client_id') || '' };
+    if (q.what === 'public') return publicRecords();
+    if (q.what === 'picture') return publicPicture(String(q.id || ''));
+    throw refuse('invalid', 'The request could not be read.');
+  });
+}
+
+function doPost(e) {
+  return reply(() => {
+    let req;
+    try { req = JSON.parse(e.postData.contents); } catch (x) { req = null; }
+    if (!req || typeof req !== 'object') throw refuse('invalid', 'The request could not be read.');
+    if (req.fn === 'signIn') return signIn(req.idToken);
+    if (req.fn === 'signOut') return signOut(req.session);
+    return { results: runCalls(req.calls, sessionUser(req.session)) };
+  });
+}
+
+// Called by the forms in the Sheet's own window. Google says who is using the Sheet.
+function formCall(text) {
+  return answerOf(() => {
+    const me = onStaff(Session.getEffectiveUser().getEmail());
+    PropertiesService.getUserProperties().setProperty('name', me.name); // for what this person types straight into the tabs
+    return { results: runCalls(JSON.parse(text).calls, me) };
+  });
+}
+
+const reply = (work) => ContentService.createTextOutput(answerOf(work)).setMimeType(ContentService.MimeType.JSON);
+function answerOf(work) { try { return JSON.stringify(Object.assign({ ok: true }, work())); } catch (x) { return JSON.stringify(problem(x)); } }
+
+// What people see when something is refused. A fault in the script itself is only written in its log.
+function problem(x) {
+  if (x.code) return { ok: false, error: x.code, message: x.message };
+  if (x.status) return { ok: false, error: 'refused', message: x.message, errors: x.errors };
+  console.error(x.stack || x.message);
+  return { ok: false, error: 'failed', message: 'The Google Sheet could not do that. Reload the page and check before you try again.' };
+}
+
+// ---- What the forms may ask for: how many answers each call takes, and who may make it.
+// `who` is 'staff' for everyone on the list, 'admin', or a test that says whether these answers need an admin.
+
+const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job'];
+const PRIVATE_KINDS = ['researcher', 'request'];
+const JOB_STEPS = ['claim', 'progress', 'handover', 'final', 'attach'];
+const reading = (kind) => PRIVATE_KINDS.includes(kind);
+const rule = (count, who) => ({ count, who });
+const CALLS = {
+  listAccessions: rule(0, 'staff'), getAccession: rule(1, 'staff'), createAccession: rule(1, 'staff'), updateAccession: rule(3, 'staff'),
+  act: rule(4, (no, key) => key === 'decline'), setStage: rule(3, 'staff'),
+  listBoxes: rule(0, 'staff'), moveBox: rule(3, 'staff'), saveBulk: rule(3, 'staff'), createBox: rule(2, 'staff'), updateBox: rule(3, 'staff'),
+  listCatalog: rule(0, 'staff'), getCatalog: rule(1, 'staff'), createCatalog: rule(2, 'staff'), updateCatalog: rule(3, 'staff'),
+  actCatalog: rule(4, (id, key) => key !== 'submit'),
+  listRecords: rule(1, reading), getRecord: rule(2, reading), exportRows: rule(1, reading),
+  createRecord: rule(3, (kind) => ADMIN_KINDS.includes(kind)), updateRecord: rule(4, (kind) => ADMIN_KINDS.includes(kind)),
+  actRecord: rule(5, (kind, id, key) => ADMIN_KINDS.includes(kind) && !(kind === 'job' && JOB_STEPS.includes(key))),
+  getPlan: rule(1, 'staff'), savePlan: rule(3, 'staff'), actPlan: rule(4, (code, key) => key !== 'submit'),
+  describeSeries: rule(1, 'staff'), saveSurvey: rule(3, 'staff'), indexPhoto: rule(3, 'staff'),
+};
+const OWN_CALLS = {
+  me: { who: 'staff', run: (me) => ({ name: me.name, role: me.role }) },
+  photos: { who: 'staff', run: (me, core, parent) => locked(() => repo().list('photo', text(parent)).map((p) => ({ id: p.id, name: p.name, parent: p.parent }))) },
+  photoData: { who: 'staff', run: (me, core, id) => photoData(locked(() => open('photo').find(text(id)))) },
+  addPhoto: { who: 'staff', run: addPhoto }, removePhoto: { who: 'staff', run: removePhoto },
+  listStaff: { who: 'admin', run: listStaff }, saveStaff: { who: 'admin', run: (me, core, p) => saveStaff(p) }, removeStaff: { who: 'admin', run: (me, core, email) => removeStaff(email) },
+};
+const EXPORTS = ['accession', 'bulk', 'box', 'log', 'catalog'];
+const text = (v) => { if (typeof v !== 'string' || !v || v.length > 300) throw refuse('invalid', 'The request could not be read.'); return v; };
+
+function runCalls(calls, me) {
+  if (!Array.isArray(calls) || !calls.length || calls.length > MAX_CALLS) throw refuse('invalid', 'The request could not be read.');
+  const core = Rules.makeCore(repo(), me.name);
+  const all = () => calls.map((call) => { try { return { ok: true, result: runCall(call, me, core) }; } catch (x) { return problem(x); } });
+  // A page asks for several lists at once. They are read together, so that each tab is opened once.
+  return calls.every((c) => Array.isArray(c) && /^(list|get|photos$)/.test(c[0])) ? locked(all) : all();
+}
+
+function runCall(call, me, core) {
+  if (!Array.isArray(call) || typeof call[0] !== 'string') throw refuse('invalid', 'The request could not be read.');
+  const name = call[0], args = call.slice(1).map((a) => (a === null ? undefined : a)), known = has(CALLS, name) ? CALLS[name] : has(OWN_CALLS, name) ? OWN_CALLS[name] : null;
+  if (!known) throw refuse('invalid', 'The request could not be read.');
+  if (me.role !== 'admin' && (known.who === 'admin' || (typeof known.who === 'function' && known.who(...args)))) throw refuse('role', 'Only an admin can do this.');
+  if (known.run) return known.run(me, core, ...args);
+  if (name === 'exportRows' && !EXPORTS.includes(args[0]) && !has(Rules.KINDS, String(args[0]))) throw refuse('invalid', 'The request could not be read.');
+  // Only the answers the forms give are passed on. The first is always the name of something, except for a new accession.
+  if (known.count && name !== 'createAccession') args[0] = text(args[0]);
+  const result = locked(() => core[name](...args.slice(0, known.count)));
+  return me.role !== 'admin' && args[0] === 'volunteer' ? hidePersonal(name, result) : result;
+}
+
+// Staff see who can take a job, but not how to reach them or anything else about them.
+function hidePersonal(name, result) {
+  const KEEP = ['id', 'version', 'name', 'standing', 'agreement'];
+  const few = (r) => { const out = {}; Object.keys(r).forEach((k) => { out[k] = KEEP.includes(k) ? r[k] : ''; }); return out; };
+  if (name === 'getRecord') return { rec: few(result.rec), log: [] };
+  return name === 'exportRows' ? Object.assign({}, result, { rows: result.rows.map(few) }) : result.map(few);
+}
+
+// ---- The sheet
+
+let holding = false, opened = null;
+function locked(work) {
+  if (holding) return work();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT)) throw refuse('busy', 'Someone else is saving. Nothing was saved. Try again in a moment.');
+  holding = true;
+  opened = null;
+  try { const out = work(); SpreadsheetApp.flush(); return out; } finally { holding = false; lock.releaseLock(); }
+}
+
+
+// One tab. Columns are found by the names in row 2, so a moved column still works.
+function open(kind) {
+  if (!opened) opened = Object.create(null);
+  return opened[kind] || (opened[kind] = readTab(kind));
+}
+function readTab(kind) {
+  if (typeof kind !== 'string' || !has(TABS, kind)) throw refuse('invalid', 'The sheet has no such kind of record.');
+  const [title, key] = TABS[kind], tab = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(title);
+  if (!tab) throw refuse('invalid', 'The tab "' + title + '" is missing from the sheet.');
+  const cells = tab.getRange(1, 1, Math.max(tab.getLastRow(), HEAD), tab.getLastColumn()).getDisplayValues();
+  const names = cells[HEAD - 1].map((n) => n.trim()), at = names.indexOf(key);
+  if (at < 0) throw refuse('invalid', 'Row 2 of the tab "' + title + '" was changed. Put back the column name ' + key + '.');
+  const lineOf = new Map();
+  for (let i = HEAD; i < cells.length; i++) { const id = cells[i][at].trim(); if (id && !lineOf.has(id)) lineOf.set(id, i); }
+  const row = (i) => {
+    const r = {};
+    names.forEach((n, c) => { if (n) r[n] = cells[i][c]; });
+    r[key] = cells[i][at].trim();
+    r.version = Number(r.version) || 1;
+    return r;
+  };
+  return {
+    title, key, names, tab,
+    last: cells.length,
+    line: (id) => lineOf.get(id),
+    find: (id) => (lineOf.has(id) ? row(lineOf.get(id)) : null),
+    at: (i) => (i < cells.length ? row(i) : null),
+    rows: () => [...lineOf.values()].map(row),
+    remove: (id) => tab.deleteRow(lineOf.get(id) + 1),
+  };
+}
+
+// How the rules reach the tabs. A tab is read once for each step, and again after something is saved.
+function repo() {
+  return {
+    get: (kind, id) => open(kind).find(String(id)),
+    list: (kind, of) => { const by = PARENTS[kind] || 'parent'; return open(kind).rows().filter((r) => !of || r[by] === of); },
+    photoCount: (id) => open('photo').rows().filter((p) => p.parent === id).length,
+    boxNumbers: (code) => open('box').rows().filter((b) => b.collection_code === code).map((b) => Number(b.box_no)),
+    commit: save,
+  };
+}
+
+// Everything is checked before the first cell is written, because a sheet cannot undo half a save.
+function save(ops) {
+  const tabs = Object.create(null), work = new Map();
+  opened = null;
+  ops.forEach((o) => {
+    const { op, kind, id, data } = o, t = tabs[kind] || (tabs[kind] = open(kind));
+    if (!id || id !== id.trim() || id.length > 200) throw refuse('invalid', 'That ID cannot be used.');
+    if (op === 'update' && LOGS.includes(kind)) throw refuse('invalid', 'The logs cannot be changed.');
+    const slot = kind + '\n' + id, before = work.has(slot) ? work.get(slot).row : t.find(id);
+    if (op === 'insert' && before) throw Object.assign(refuse('taken', id + ' is already used.'), { taken: true });
+    if (op === 'update' && (!before || before.version !== o.version)) throw refuse('changed', 'Someone else saved this record at the same moment. Reload and try again.');
+    const row = Object.assign({}, before);
+    Object.keys(data).forEach((n) => {
+      if (n === 'version') return;
+      if (!t.names.includes(n)) throw refuse('invalid', 'The tab "' + t.title + '" has no column named ' + n + '.');
+      row[n] = data[n] === null || data[n] === undefined ? '' : String(data[n]);
+      if (row[n].length > MAX_CELL) throw refuse('invalid', 'The answer in ' + n + ' is too long for one cell.');
+    });
+    row[t.key] = id;
+    row.version = op === 'insert' ? 1 : before.version + 1;
+    const fresh = (work.has(slot) ? work.get(slot).fresh : []).concat(Object.keys(data).filter((n) => n !== t.key), 'version');
+    work.set(slot, { kind, id, row, fresh });
+  });
+  const added = Object.create(null);
+  work.forEach(({ kind, id, row, fresh }) => {
+    const t = tabs[kind], values = t.names.map((n) => (n && n in row ? String(row[n]) : ''));
+    if (t.line(id) === undefined) { (added[kind] || (added[kind] = [])).push(values); return; }
+    // Only the changed cells are written, so columns that PLMA adds by hand stay as they are.
+    for (let c = 0; c < t.names.length; c++) {
+      const from = c;
+      while (c < t.names.length && t.names[c] && fresh.includes(t.names[c])) c++;
+      if (c > from) write(t.tab, t.line(id) + 1, [values.slice(from, c)], from + 1);
+    }
+  });
+  Object.keys(added).forEach((kind) => write(tabs[kind].tab, tabs[kind].last + 1, added[kind]));
+  opened = null;
+}
+
+// Written as text, never as typed: an answer starting with = must not run as a formula, and 2026.001 must keep its zeros.
+// Sheets reads an apostrophe at the start as "this is text" and does not keep it. Without one it turns +63 into =+63.
+const asText = (v) => (/^[=+\-@']/.test(v) ? "'" + v : v);
+function write(tab, line, rows, column = 1, mark = asText) {
+  const more = line + rows.length - 1 - tab.getMaxRows();
+  if (more > 0) tab.insertRowsAfter(tab.getMaxRows(), more + 100);
+  tab.getRange(line, column, rows.length, rows[0].length).setNumberFormat('@')
+    .setRichTextValues(rows.map((r) => r.map((v) => SpreadsheetApp.newRichTextValue().setText(mark(v)).build())));
+}
+
+// ---- Photos go in one private folder, made by this script. It can open only the files it made itself.
+// Google ties those files to the person who made them, so only the owner of the folder can use it.
+
+function photoFolder() {
+  const me = Session.getEffectiveUser().getEmail(), owner = setting('photo_owner'), saved = setting('photo_folder');
+  if (owner && owner !== me) throw refuse('invalid', 'Photos can only be opened and added on the website.');
+  if (!owner) set('photo_owner', me);
+  if (saved) { try { if (!Drive.Files.get(saved, { fields: 'id,trashed' }).trashed) return saved; } catch (x) { console.warn('The photo folder is gone. Making a new one.'); } }
+  const made = Drive.Files.create({ name: 'PLMA records: photos', mimeType: 'application/vnd.google-apps.folder' }, null, { fields: 'id' });
+  set('photo_folder', made.id);
+  return made.id;
+}
+function bin(fileId) { try { Drive.Files.update({ trashed: true }, fileId); } catch (x) { console.warn('A photo file could not be moved to the trash: ' + x.message); } }
+
+const photoGone = () => refuse('invalid', 'That photo is gone.');
+
+function photoData(row) {
+  if (!row || !/^[\w-]+$/.test(row.drive_file_id || '')) throw photoGone();
+  const owner = setting('photo_owner');
+  if (owner && owner !== Session.getEffectiveUser().getEmail()) throw refuse('invalid', 'Photos can only be opened and added on the website.');
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + row.drive_file_id + '?alt=media', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw photoGone();
+  return Utilities.base64Encode(res.getContent());
+}
+
+function addPhoto(me, core, parent, name, data) {
+  if (typeof data !== 'string' || data.length > MAX_PHOTO || !/^\/9j\/[A-Za-z0-9+/]+=*$/.test(data)) throw refuse('invalid', 'That photo could not be saved. Use a JPEG or PNG.');
+  locked(() => core.photoParent(text(parent)));
+  const id = newId(), title = String(name || 'photo').slice(0, 120);
+  const file = Drive.Files.create({ name: id + '.jpg', mimeType: 'image/jpeg', parents: [photoFolder()] }, Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', id + '.jpg'), { fields: 'id' });
+  try {
+    locked(() => {
+      const owner = core.photoParent(parent);
+      save([{ op: 'insert', kind: 'photo', id, data: { parent, name: title, drive_file_id: file.id, added_by: me.name, added_at: new Date().toISOString() } }]);
+      core.logPhoto(owner, 'Photo added', parent + ': ' + title);
+    });
+  } catch (x) { bin(file.id); throw x; }
+  return { id, name: title, parent };
+}
+
+function removePhoto(me, core, id) {
+  const gone = locked(() => {
+    const tab = open('photo'), row = tab.find(text(id));
+    if (!row) throw photoGone();
+    const owner = core.photoParent(row.parent);
+    tab.remove(id);
+    opened = null;
+    core.logPhoto(owner, 'Photo removed', row.parent + ': ' + row.name);
+    return row.drive_file_id;
+  });
+  if (gone) bin(gone);
+}
+
+// ---- What the public pages may show. The website asks for this, so the Sheet itself stays private.
+
+const PUBLIC_COLUMNS = ['objectid', 'part_of', 'collection_code', 'identifier', 'level', 'record_type', 'title', 'date', 'date_estimated', 'bulk_dates', 'extent', 'creator', 'archival_history', 'bio_history',
+  'abstract', 'description', 'arrangement', 'subject', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
+
+// The approved wording of each record that is Public, with every level above it. One unreadable record stops the whole
+// answer, because the website would take a missing record off its pages.
+function shownRecords() {
+  const rows = open('catalog').rows(), byId = new Map();
+  if (!rows.length) throw refuse('empty', 'There are no descriptions in the Sheet, so the public pages stay as they are.');
+  rows.filter((r) => r.published).forEach((row) => {
+    let p;
+    try { p = JSON.parse(row.published); } catch (x) { p = null; }
+    if (!p || p.objectid !== row.objectid || typeof p.access_level !== 'string') throw refuse('unreadable', 'An approved description could not be read, so the public pages stay as they are.');
+    // A limit typed straight into the tab counts at once.
+    if (row.access_level !== 'Public') p.access_level = row.access_level || 'Staff only';
+    byId.set(p.objectid, p);
+  });
+  return new Map([...byId].filter(([, p]) => !Rules.hiddenBecause(p, byId)));
+}
+
+function publicRecords() {
+  const shown = shownRecords(), pictures = {};
+  const approved = [...shown.values()].map((p) => {
+    const out = {};
+    PUBLIC_COLUMNS.forEach((c) => { out[c] = String(p[c] === undefined || p[c] === null ? '' : p[c]); });
+    if (!shown.has(out.sheet_id)) out.sheet_id = out.frame_no = '';
+    return out;
+  });
+  open('photo').rows().sort((a, b) => (a.added_at < b.added_at ? -1 : 1)).forEach((p) => { if (shown.has(p.parent) && !has(pictures, p.parent)) pictures[p.parent] = p.id; });
+  return { approved, pictures };
+}
+
+function publicPicture(id) {
+  const photo = open('photo').find(id);
+  if (!photo || !shownRecords().has(photo.parent)) throw photoGone();
+  return { data: photoData(photo) };
+}
+
+// ---- Staff list and sign-in. The list and the sessions are kept in the script's settings, not in a tab.
+
+const ROLES = ['admin', 'staff'];
+const setting = (name) => PropertiesService.getScriptProperties().getProperty(name);
+const set = (name, value) => PropertiesService.getScriptProperties().setProperty(name, value);
+const staffList = () => JSON.parse(setting('staff') || '{}');
+const clean = (email) => String(email || '').trim().toLowerCase();
+const admins = (list) => Object.keys(list).filter((e) => list[e].role === 'admin');
+
+function onStaff(email) {
+  const list = staffList(), at = clean(email);
+  if (!at || !has(list, at)) throw refuse('signin', (at || 'This Google account') + ' is not on the staff list. Ask an admin to add it under Staff accounts.');
+  return { email: at, name: list[at].name, role: list[at].role };
+}
+
+function listStaff() {
+  const list = staffList();
+  return Object.keys(list).map((email) => ({ email, name: list[email].name, role: list[email].role })).sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
+}
+
+function saveStaff(p) {
+  const email = clean(p && p.email), name = String((p && p.name) || '').trim(), role = p && p.role;
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email) || email.length > 120) throw refuse('invalid', 'Enter the full email address of the Google account.');
+  if (!name || name.length > 80 || /[<>&"\n]/.test(name)) throw refuse('invalid', 'Enter a name of up to 80 letters, without < > & or quotation marks.');
+  if (!ROLES.includes(role)) throw refuse('invalid', 'Pick a role.');
+  return locked(() => {
+    const list = staffList();
+    if (Object.keys(list).some((e) => e !== email && list[e].name.toLowerCase() === name.toLowerCase())) throw refuse('invalid', 'Someone else on the list has this name. The history shows only names, so make them different.');
+    if (role !== 'admin' && admins(list).join() === email) throw refuse('invalid', 'This is the only admin. Make someone else an admin first.');
+    list[email] = { name, role };
+    set('staff', JSON.stringify(list));
+    return listStaff();
+  });
+}
+
+function removeStaff(address) {
+  const email = clean(address);
+  return locked(() => {
+    const list = staffList();
+    if (!has(list, email)) throw refuse('invalid', email + ' is not on the staff list.');
+    if (admins(list).join() === email) throw refuse('invalid', 'This is the only admin. Make someone else an admin first.');
+    delete list[email];
+    set('staff', JSON.stringify(list));
+    return listStaff();
+  });
+}
+
+const sessionName = (token) => 'sess_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token), Utilities.Charset.UTF_8));
+
+// Google gives the website a signed note that says who signed in. It is checked with Google before anyone is let in.
+function signIn(idToken) {
+  const client = setting('google_client_id');
+  if (!client) throw refuse('setup', 'Google sign-in is not set up yet. In the Sheet, open PLMA > Set up staff sign-in.');
+  if (typeof idToken !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(idToken) || idToken.length > 5000) throw refuse('invalid', 'The request could not be read.');
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + idToken, { muteHttpExceptions: true });
+  let t;
+  try { t = JSON.parse(res.getContentText()); } catch (x) { t = null; }
+  const good = res.getResponseCode() === 200 && t && t.aud === client && ['accounts.google.com', 'https://accounts.google.com'].includes(t.iss) && String(t.email_verified) === 'true' && Number(t.exp) * 1000 > Date.now();
+  if (!good) throw refuse('signin', 'Google could not confirm this sign-in. Try again.');
+  const me = onStaff(t.email), session = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), ends = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
+  forgetOldSessions();
+  set(sessionName(session), JSON.stringify({ email: me.email, ends }));
+  return { session, name: me.name, role: me.role, ends };
+}
+
+function signOut(session) { if (typeof session === 'string') PropertiesService.getScriptProperties().deleteProperty(sessionName(session)); return {}; }
+
+function forgetOldSessions() {
+  const props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = new Date().toISOString();
+  Object.keys(all).filter((k) => k.startsWith('sess_') && !(JSON.parse(all[k]).ends > now)).forEach((k) => props.deleteProperty(k));
+}
+
+// The staff list is read on every request, so a removed person or a changed role counts at once.
+function sessionUser(session) {
+  const saved = typeof session === 'string' && /^[0-9a-f]{64}$/.test(session) && setting(sessionName(session)), s = saved && JSON.parse(saved);
+  if (!s || !(s.ends > new Date().toISOString())) throw refuse('signin', 'Your sign-in has ended. Sign in again.');
+  return onStaff(s.email);
+}
+
+// ---- The PLMA menu in the sheet
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Processing overview', 'openProcessing').addItem('Descriptions', 'openDescriptions')
+    .addSeparator().addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
+}
+function openArchive() { showForms('home'); }
+function openAccession() { showForms('flow'); }
+function openProcessing() { showForms('proc'); }
+function openDescriptions() { showForms('desc'); }
+function openStaff() { showForms('staff'); }
+
+function showForms(page) {
+  const html = HtmlService.createHtmlOutputFromFile('Form').append('<script>PLMA.open("' + page + '")</script>').setWidth(1240).setHeight(800);
+  SpreadsheetApp.getUi().showModalDialog(html, 'PLMA Archive');
+}
+
+// The first admin is whoever runs this first, so the owner of the Sheet should do it before sharing it.
+function setupSignIn() {
+  const ui = SpreadsheetApp.getUi(), asked = (title, about) => { const a = ui.prompt(title, about, ui.ButtonSet.OK_CANCEL); return a.getSelectedButton() === ui.Button.OK ? a.getResponseText().trim() : null; };
+  const email = Session.getEffectiveUser().getEmail();
+  if (!admins(staffList()).length) {
+    const name = asked('First admin', 'You are the first admin, with the Google account ' + email + '. Type your name as it should appear in the history.');
+    if (name === null) return;
+    try { saveStaff({ email, name, role: 'admin' }); } catch (x) { ui.alert(x.message); return; }
+  } else if (!admins(staffList()).includes(clean(email))) { ui.alert('Only an admin can change this.'); return; }
+  // The access keys of the first version are not used any more.
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(props.getProperties()).filter((k) => k.startsWith('key_')).forEach((k) => props.deleteProperty(k));
+  const now = setting('google_client_id'), id = asked('Google sign-in for the website', 'Paste the Client ID from Google. It ends in .apps.googleusercontent.com.' + (now ? '\n\nNow: ' + now + '\nLeave this empty to keep it.' : '\n\nYou can leave this empty for now. The forms in this Sheet work without it.'));
+  if (id && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) { ui.alert('That is not a Client ID. It should end in .apps.googleusercontent.com. Nothing was changed.'); return; }
+  if (id) set('google_client_id', id);
+  ui.alert(id || now ? 'Staff sign-in is set up. Add people under PLMA > Staff accounts.' : 'You are an admin now, and the forms in this Sheet work. Run this again when you have the Client ID, so that people can sign in on the website.');
+}
+
+// Checks the tabs, then writes awkward answers to a spare tab and one small file to Drive, and removes both.
+function setupProblems() {
+  const book = SpreadsheetApp.getActiveSpreadsheet(), out = [];
+  Object.keys(TABS).forEach((kind) => { try { const t = open(kind); if (!t.names.includes('version')) out.push('The tab "' + t.title + '" has no version column.'); } catch (x) { out.push(x.message); } });
+  try { HtmlService.createHtmlOutputFromFile('Form'); } catch (x) { out.push('The file Form is missing from Apps Script.'); }
+  const hard = ['=1+1', '=SUM(', '+63', '+63 912 000 0000', '+ added', '-5', '- a list', '@home', "'quoted", "''twice", "'80s", '001', '2026.001', '2026-12-01', '1/2', 'TRUE', '198X', 'two\nlines', 'Ñ ñ é', ''];
+  const spare = book.insertSheet('PLMA check ' + Utilities.getUuid().slice(0, 8));
+  try {
+    write(spare, 1, [hard]);
+    write(spare, 2, [hard], 1, (v) => v);
+    SpreadsheetApp.flush();
+    const range = spare.getRange(1, 1, 2, hard.length), [seen, plain] = range.getDisplayValues(), formulas = range.getFormulas()[0];
+    hard.forEach((v, i) => { if (seen[i] !== v || formulas[i]) out.push('The sheet changed the answer ' + JSON.stringify(v) + ' to ' + JSON.stringify(seen[i]) + (formulas[i] ? ' and runs it as a formula' : '') + '. Written the plain way it becomes ' + JSON.stringify(plain[i]) + '.'); });
+  } finally { book.deleteSheet(spare); }
+  try {
+    const bytes = [1, 2, 3, 100], file = Drive.Files.create({ name: 'plma-check.bin', parents: [photoFolder()] }, Utilities.newBlob(bytes, 'application/octet-stream', 'plma-check.bin'), { fields: 'id' });
+    const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + file.id + '?alt=media', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200 || res.getContent().join() !== bytes.join()) out.push('Photos can be saved in Drive but not opened again.');
+    bin(file.id);
+  } catch (x) { out.push('Photos cannot be saved in Drive: ' + x.message); }
+  return out;
+}
+
+function checkSetup() {
+  const wrong = setupProblems();
+  SpreadsheetApp.getUi().alert(wrong.length ? 'Something needs fixing. Please send this list to Claude. It has no records in it:\n\n' + wrong.join('\n') : 'Everything works. The script can use the sheet and its photo folder.');
+}
+
+// ---- Typing straight into the tabs. Google runs this after each change made by hand, never after a form is saved.
+// It keeps the history complete, and sends a changed description back to review.
+
+function onEdit(e) {
+  const tab = e.range.getSheet(), kind = Object.keys(TABS).find((k) => TABS[k][0] === tab.getName());
+  if (!kind) return;
+  const book = SpreadsheetApp.getActiveSpreadsheet(), tell = (words) => book.toast(words, 'PLMA', 10);
+  const first = Math.max(e.range.getRow(), HEAD + 1), last = e.range.getRow() + e.range.getNumRows() - 1;
+  if (e.range.getRow() <= HEAD) tell('The first two rows name the columns. Press Ctrl+Z to undo a change there, or the forms will stop working.');
+  if (last < first) return;
+  if (LOGS.includes(kind) || kind === 'photo') { tell('This tab is filled in by the forms. Press Ctrl+Z to undo the change.'); return; }
+  if (last - first >= 200) { tell('That is too many rows to log at once. Press Ctrl+Z, then change up to 200 rows at a time.'); return; }
+  let name = '';
+  try { name = PropertiesService.getUserProperties().getProperty('name') || ''; } catch (x) { console.warn(x.message); }
+  try {
+    locked(() => {
+      const t = open(kind), from = e.range.getColumn() - 1, touched = t.names.slice(from, from + e.range.getNumColumns()).filter(Boolean);
+      if (touched.some((n) => [t.key, 'published', 'version'].includes(n))) tell('The columns ' + t.key + ', published and version are filled in by the forms. Press Ctrl+Z to undo a change there.');
+      const by = name || 'Typed in the Sheet', at = new Date().toISOString(), ops = [];
+      for (let line = first; line <= last; line++) {
+        const r = t.at(line - 1);
+        if (!r) continue;
+        if (!r[t.key]) { if (touched.some((n) => r[n])) tell('This row has no ID yet, so the forms cannot see it. Add new records with PLMA > Open the archive.'); continue; }
+        const id = r[t.key], data = { updated_by: by, updated_at: at }, notes = 'Changed: ' + touched.join(', ');
+        if (kind === 'catalog' && r.status === 'Approved' && !touched.includes('status')) data.status = 'Submitted for review';
+        ops.push({ op: 'update', kind, id, version: r.version, data });
+        if (kind === 'catalog') ops.push({ op: 'insert', kind: 'history', id: newId(), data: { objectid: id, at, action: 'Edited in the Sheet', notes, by } });
+        else if (r.accession_no) ops.push({ op: 'insert', kind: 'log', id: newId(), data: { accession_no: r.accession_no, at, action: 'Edited in the Sheet', notes: (id === r.accession_no ? '' : id + '. ') + notes, by } });
+        else ops.push({ op: 'insert', kind: 'event', id: newId(), data: { parent: kind + ':' + id, at, action: 'Edited in the Sheet', notes, by } });
+      }
+      if (ops.length) save(ops);
+    });
+  } catch (x) { tell('This change could not be added to the history: ' + (x.code ? x.message : 'try again.')); console.error(x.message); }
+}

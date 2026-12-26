@@ -2,7 +2,6 @@
 //   node tools/build-collections.mjs --local    records on this computer
 //   node tools/build-collections.mjs --remote   records on Cloudflare
 //   node tools/build-collections.mjs --file approved.json   made-up records from a file: { "approved": [...], "pictures": { "objectid": "/media/x.jpg" } }
-//   node tools/build-collections.mjs --records folder   records kept in GitHub, from a copy of their branch (public/github.js)
 // --practice, after a file, builds the version shown inside the private practice copy, with the made-up records in practice/.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -13,7 +12,7 @@ import { collectionFiles } from '../public/collections.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), cb = path.join(root, 'collectionbuilder'), out = path.join(root, 'public/collections');
 const [from, file] = process.argv.slice(2);
-if (!['--local', '--remote', '--file', '--records'].includes(from)) throw new Error('Say where the records are: --local, --remote, --records folder or --file approved.json');
+if (!['--local', '--remote', '--file'].includes(from)) throw new Error('Say where the records are: --local, --remote or --file approved.json');
 
 const query = (db, sql) => {
   const text = execFileSync('npx', ['wrangler', 'd1', 'execute', db, from, '--json', '--command', sql], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32' });
@@ -23,11 +22,6 @@ let approved, pictures;
 if (from === '--file') {
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   approved = saved.approved; pictures = new Map(Object.entries(saved.pictures));
-} else if (from === '--records') {
-  const rows = (kind) => { const f = path.join(file, `records/${kind}.json`); return fs.existsSync(f) ? Object.values(JSON.parse(fs.readFileSync(f, 'utf8'))) : []; };
-  approved = rows('catalog').filter((r) => r.published).map((r) => JSON.parse(r.published));
-  pictures = new Map();
-  for (const p of rows('photo').sort((a, b) => a.added_at.localeCompare(b.added_at))) if (!pictures.has(p.parent)) pictures.set(p.parent, `/media/${p.id}.jpg`);
 } else {
   approved = query('DB', "SELECT published FROM catalog WHERE published <> ''").map((r) => JSON.parse(r.published));
   pictures = new Map();

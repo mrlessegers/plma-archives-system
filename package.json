@@ -7,15 +7,17 @@
     "setup:online": "wrangler d1 migrations apply DB --remote && wrangler d1 migrations apply PHOTOS --remote",
     "build": "node tools/build-screens.mjs",
     "dev": "wrangler dev",
-    "test": "node --test test/*.test.js",
+    "test": "node tools/build-form.mjs && node --test test/*.test.js",
     "deploy": "wrangler deploy",
     "collections:local": "node tools/build-collections.mjs --local",
     "collections:online": "node tools/build-collections.mjs --remote",
     "publish": "npm run collections:online && wrangler deploy",
-    "preview": "node tools/build-github.mjs /plma-archives-system https://script.google.com/macros/s/AKfycbzFNnkoVoJ9WVgXJrC9NpjQkvrF4I46dItnqACkvNsUtnn6p1ibc5_AghCrUXeNBHbrYQ/exec",
-    "collections:practice": "node tools/build-collections.mjs --file practice/approved.json --practice"
+    "site": "node tools/build-site.mjs /plma-archives-system https://script.google.com/macros/s/AKfycbzFNnkoVoJ9WVgXJrC9NpjQkvrF4I46dItnqACkvNsUtnn6p1ibc5_AghCrUXeNBHbrYQ/exec",
+    "collections:practice": "node tools/build-collections.mjs --file practice/approved.json --practice",
+    "forms": "node tools/build-form.mjs"
   },
   "devDependencies": {
-    "wrangler": "4.177.0"
+    "wrangler": "4.177.0",
+    "esbuild": "0.25.12"
   }
 }

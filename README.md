@@ -7,7 +7,7 @@ The PLMA archive mock-up, being turned into the working system one stage at a ti
 
 **Two parts:** `/collections/` is open to everyone and shows only approved records marked Public, under levels that are also Public. `/admin/` holds everything else, including the volunteer program, behind a login.
 
-**Use made-up records only until the site is in an account PLMA owns and the sign-in below is on and tested.**
+**Use made-up records only until the Sheet and the script are in an account PLMA owns and the staff sign-in is on and tested.**
 
 ## What is where
 
@@ -16,7 +16,8 @@ The PLMA archive mock-up, being turned into the working system one stage at a ti
 - `public/archive.js`: the menu, and which page is open. `public/live.js`: loads the records, and the accession, manifest and box form pages.
 - `screens.html`: the design of the accession, manifest, intake and box form pages. Run `npm run build` after changing it.
 - The other pages: `overview.js` (home, Overview), `lists.js` (box lists and their forms), `arrange.js`, `care.js` (preservation, digitization), `indexing.js`, `jobs.js` (tasks, volunteers), `guides.js` (How-To, locations, access, reference), and `parts.js` for the pieces they share.
-- `src/worker.js`: the server. It opens the collection pages to everyone and refuses `/admin/` to anyone who has not logged in through Cloudflare Access.
+- `sheet/`: the script of the Google Sheet. `site/`: the staff sign-in page and what joins the forms to the website. See "The website and the Google Sheet" below.
+- `src/worker.js`: the server of the Cloudflare version. It opens the collection pages to everyone and refuses `/admin/` to anyone who has not logged in through Cloudflare Access.
 - `public/describe.js`: the Description pages. `public/collections.js`: turns approved descriptions into CollectionBuilder's CSV. Only the columns named there leave the database.
 - `collectionbuilder/`: the CollectionBuilder-CSV template (MIT licence, by the CollectionBuilder team), set up for PLMA. See "The collection pages" below.
 - `migrations/` and `migrations-photos/`: the database tables.
@@ -32,18 +33,40 @@ Needs Node.js 22 or later.
 
 Then open http://localhost:8787/admin/ (the public pages are at http://localhost:8787). Records stay on that computer. `npm test` runs the checks.
 
-## The online preview (GitHub Pages)
+## The website and the Google Sheet
 
-https://mrlessegers.github.io/plma-archives-system/ shows the public finding aids with the made-up records in `practice/`. `.github/workflows/preview.yml` builds it after each change to `main`. `npm run preview` builds the same files into `preview/`.
+https://mrlessegers.github.io/plma-archives-system/ works like the UPFI Periodical Index. The Google Sheet is the only home of the records, the forms and their rules live in its script, and the website shows the same forms to signed-in staff.
 
-- The admin pages are at `admin/`. They read and save through the place named in the build line in `preview.yml`. Without a place, only the public pages are built.
-- **The Google Sheet (chosen):** the place is the web app address of the script attached to the sheet, `https://script.google.com/macros/s/.../exec`. An admin logs in with an access key made from the sheet's PLMA menu. The address may be public. A key, or the sheet's own address, must never be written in this repository. `public/sheet.js` does the saving.
-- **A private GitHub repository (kept as another way):** the place is `owner/repository#branch`. An admin logs in with a GitHub token that can open only that repository. The pages refuse to open if it is public. For now this works only for the owner of a personal repository. `public/github.js` does the saving.
-- `public/login.js` is the login page of both, and `public/browser-store.js` is what they share. The key stays in the browser tab. The rules in `core.js` and `records.js` are the ones the Cloudflare version uses, so the place can be changed later.
-- Never save records in this repository: everyone can read it. Anyone can also read the code and blank forms of the admin pages, but not the records.
-- New approvals do not reach the public pages by themselves yet.
+- **Public finding aids** (`collections/`): approved records marked Public. Nobody needs to sign in.
+- **Staff sign in** (`sign-in.html`): staff use their Google account. The script checks the account against the staff list on every request, so a removed person is out at once. A sign-in lasts 7 days. An "Edit this record" link then appears on the finding aids.
+- **The forms** (`admin/`): the same forms as the PLMA menu in the Sheet. Admins do everything. Staff fill in the inventory, processing and description forms, but do not approve, or manage volunteers, researchers, requests, job orders, locations, guides, the home page or the staff list.
+
+The Sheet stays private. Do not share it by link. The script gives the website only the approved Public records, and anything else only to signed-in staff.
+
+### How a change reaches the public pages
+
+`.github/workflows/site.yml` runs after each change to `main`, about once an hour, and when someone presses Actions > Update the site from the Google Sheet > Run workflow. It gets the approved Public records from the script, checks them (`tools/fetch-public.mjs`) and builds the site. If a check fails, the run gets a red cross and the live site stays as it was.
+
+- The run also stops when no records arrive, or when more than half would disappear. If that is right, run it by hand and tick "Allow a large removal".
+- A record changed from Public stays on the live pages until the next run. To remove it sooner, run it by hand.
+- GitHub pauses hourly runs after 60 days without a change to a public repository. The Actions page then shows a button to turn them on again.
+
+### Changing a form
+
+The forms are in `public/`, the script is in `sheet/`.
+
+    npm run forms     writes the three files to paste into the Sheet's Apps Script, in sheet/build/
+    npm run site      builds the website into preview/, with the made-up records in practice/ (needs Ruby)
+
+After a change, put the new files in the Sheet's script and deploy a new version of the same web app, so its address stays the same. Do this before the change goes to `main`. A new question on a form also needs its column in the Sheet and in `sheet/layout.json`.
+
+### Never in this repository
+
+Everyone can read it and its run logs. Keep out: records, photographs from the collection, the Sheet's own address, staff email addresses and passwords. The address of the script (`/exec`) and the Google client ID may be public.
 
 ## Put it online with Cloudflare
+
+On hold. This is another way to run the same pages, with a Cloudflare database in place of the Google Sheet.
 
 These steps have not been run on a real Cloudflare account yet.
 
@@ -99,7 +122,7 @@ A personal account is fine for the sandbox. For the PLMA account, start from a f
 
 ## Not built yet
 
-- Different permissions for admins and volunteers: everyone who signs in can do everything here. The admin and volunteer views on the Tasks page only change what is shown.
+- A volunteer login. Only admins and staff can sign in. The admin and volunteer views on the Tasks page only change what is shown.
 - A researcher login. Records marked "Approved researchers" are seen by admins only for now.
 - Email: a missing report or a new job is shown on the Tasks page, but nobody is emailed.
 - Space for all the photographs. One photo database holds about 1,500, and the archive has about 12,000 prints.

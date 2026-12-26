@@ -1,0 +1,152 @@
+// The script of the Google Sheet, tried with stand-ins for Google. Run `node tools/build-form.mjs` first; `npm test` does.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { makeCore } from '../public/core.js';
+import { collectionFiles } from '../public/collections.js';
+import { fakeGoogle } from './fake-google.js';
+import { ACC, BULK, BOX } from './helpers.js';
+
+const CLIENT = '1-a.apps.googleusercontent.com', KEY = { accession: 'accession_no', bulk: 'accession_no', box: 'container_id', catalog: 'objectid' };
+const samples = JSON.parse(fs.readFileSync(new URL('sheet-samples.json', import.meta.url))).db;
+const token = (g, id, email, more) => { g.tokens[id] = { aud: CLIENT, iss: 'https://accounts.google.com', email, email_verified: 'true', exp: String(Math.floor(g.clock() / 1000) + 3600), ...more }; return id; };
+// The made-up descriptions of the practice copy, most of them approved.
+const PRACTICE = { catalog: ['catalog', 'objectid'], catalog_log: ['history', 'id'] };
+for (const { path, data } of JSON.parse(fs.readFileSync(new URL('../practice/sample-descriptions.json', import.meta.url)))) {
+  const [folder, id] = path.split('/'), [kind, key] = PRACTICE[folder] || [], row = { ...data, [key]: data[key] || id };
+  if (kind) samples[kind] = [...samples[kind].filter((r) => r[key] !== row[key]), row];
+}
+// One admin in the Sheet and one staff member, both signed in on the website too.
+function ready() {
+  const g = fakeGoogle();
+  g.answers.push('Test Admin', CLIENT); g.run('setupSignIn()');
+  assert.equal(g.form(['saveStaff', { name: 'Test Staff', email: 'Staff@Example.org', role: 'staff' }])[0].ok, true);
+  const login = (id, email) => { const s = g.post({ fn: 'signIn', idToken: token(g, id, email) }).session; const web = (...calls) => { const a = g.post({ session: s, calls }); return a.results || a; }; return Object.assign((...c) => { const r = web(c)[0]; return r; }, { s, web }); };
+  return { g, admin: login('a.a.a', 'owner@example.org'), staff: login('b.b.b', 'staff@example.org') };
+}
+const ok = (r) => { assert.equal(r?.ok, true, JSON.stringify(r)); return r.result; };
+const DESC = { title: 'Sample', access_level: 'Public', date: '1986', extent: '1 box', creator: 'Sample', description: 'Sample', abstract: 'Sample', language: 'Filipino' };
+const PIC = '/9j/' + Buffer.from('made-up picture').toString('base64');
+function fill(g) {
+  for (const [kind, rows] of Object.entries(samples)) {
+    const names = g.run(`open('${kind}').names`), t = g.tabs.get(g.run(`TABS['${kind}'][0]`));
+    rows.forEach((r) => t.grid.push(names.map((n) => String(r[n] ?? ''))));
+  }
+  g.run('opened = null');
+}
+
+test('sign-in: only people on the list, with a good note from Google', () => {
+  const { g, admin } = ready(), no = (id, email, more) => g.post({ fn: 'signIn', idToken: token(g, id, email, more) });
+  const me = g.post({ fn: 'signIn', idToken: 'a.a.a' });
+  assert.deepEqual([me.name, me.role], ['Test Admin', 'admin']); assert.match(me.session, /^[0-9a-f]{64}$/); assert.match(me.ends, /^\d{4}-.*Z$/);
+  assert.ok(![...g.props].flat().join().includes(me.session), 'the session itself is not kept');
+  assert.match(no('c.c.c', 'other@example.org').message, /other@example.org is not on the staff list/);
+  for (const more of [{ aud: 'other' }, { iss: 'evil' }, { email_verified: 'false' }, { exp: '1' }]) assert.equal(no('d.d.d', 'owner@example.org', more).error, 'signin');
+  for (const idToken of ['x.y.z', '', null, {}, 'a.a.a&x=1', '__proto__']) assert.equal(g.post({ fn: 'signIn', idToken }).ok, false);
+  for (const email of ['__proto__', 'constructor', '']) assert.equal(no('e.e.e', email).error, 'signin');
+  for (const session of [undefined, null, '', {}, '0'.repeat(64), 'staff', 'google_client_id']) assert.equal(g.post({ session, calls: [['me']] }).error, 'signin');
+  assert.equal(g.post({ calls: [['listStaff']] }).error, 'signin'); assert.equal(g.raw('nope').error, 'invalid'); assert.equal(g.post({ key: 'plma_' + '0'.repeat(64), action: 'hello' }).error, 'signin');
+  assert.equal(ok(admin('me')).name, 'Test Admin');
+  g.post({ fn: 'signOut', session: admin.s }); assert.equal(admin.web(['me']).error, 'signin');
+});
+test('sessions end after seven days, and old ones are forgotten', () => {
+  const { g, admin } = ready();
+  g.clock = () => Date.now() + 8 * 864e5; assert.equal(admin.web(['me']).error, 'signin');
+  g.post({ fn: 'signIn', idToken: token(g, 'a.a.a', 'owner@example.org') }); assert.equal([...g.props.keys()].filter((k) => k.startsWith('sess_')).length, 1);
+});
+test('staff accounts: admins only, never without an admin, and changes count at once', () => {
+  const { g, admin, staff } = ready();
+  for (const c of [['listStaff'], ['saveStaff', { name: 'x', email: 'x@x.org', role: 'admin' }], ['removeStaff', 'owner@example.org']]) assert.equal(staff(...c).error, 'role');
+  assert.equal(admin('removeStaff', 'owner@example.org').ok, false); assert.equal(admin('saveStaff', { name: 'Test Admin', email: 'owner@example.org', role: 'staff' }).ok, false);
+  for (const p of [null, {}, { name: 'A', email: 'nope', role: 'staff' }, { name: '<b>', email: 'a@a.org', role: 'staff' }, { name: 'A', email: 'a@a.org', role: 'boss' }, { name: 'test staff', email: 'a@a.org', role: 'staff' }]) assert.equal(admin('saveStaff', p).ok, false);
+  ok(admin('saveStaff', { name: 'Test Staff', email: 'staff@example.org', role: 'admin' })); assert.equal(ok(staff('listStaff')).length, 2);
+  ok(admin('removeStaff', 'staff@example.org')); assert.equal(staff.web(['me']).error, 'signin');
+  g.user = 'visitor@example.org'; assert.equal(g.form(['me']).error, 'signin'); g.run('setupSignIn()'); assert.match(g.alerts.at(-1), /Only an admin/);
+});
+test('what staff may and may not do', () => {
+  const { staff, admin } = ready(), no = ok(staff('createAccession', ACC));
+  assert.equal(staff('act', no, 'decline', 'x', 1).error, 'role'); ok(staff('act', no, 'clear', '', 1)); ok(staff('saveBulk', no, BULK, null));
+  const box = ok(staff('createBox', no, BOX));
+  ok(staff('createRecord', 'folder', box, { theme: 'Sample', photo_count: '12', year: '198X' }));
+  const id = ok(staff('createCatalog', 'KMU', DESC));
+  ok(staff('actCatalog', id, 'submit', null, 1)); assert.equal(staff('actCatalog', id, 'approve', '', 2).error, 'role'); ok(admin('actCatalog', id, 'approve', '', 2));
+  for (const c of [['createRecord', 'volunteer', '', {}], ['updateRecord', 'home', 'home', {}], ['actRecord', 'job', 'JO-001', 'cancel', { note: 'x' }, 1], ['actRecord', 'job', 'JO-001', ['claim'], {}, 1], ['listRecords', 'researcher'], ['getRecord', 'request', 'x'], ['exportRows', 'researcher'], ['actPlan', 'KMU', 'approve', '', 1]]) assert.equal(staff(...c).error, 'role', c.join());
+  assert.equal(staff('createRecord', ['volunteer'], '', {}).ok, false);
+  ok(admin('createRecord', 'volunteer', '', { name: 'Volunteer A', email: 'a@example.org', agreement: 'Signed', standing: 'Active' }));
+  for (const r of [ok(staff('listRecords', 'volunteer'))[0], ok(staff('getRecord', 'volunteer', 'V-001')).rec, ok(staff('exportRows', 'volunteer')).rows[0]]) { assert.equal(r.name, 'Volunteer A'); assert.equal(r.email, ''); }
+  assert.equal(ok(admin('listRecords', 'volunteer'))[0].email, 'a@example.org');
+});
+test('the script and the site give the same answers for every made-up record', async () => {
+  const { g, admin } = ready(); fill(g);
+  const by = { history: 'objectid' }, list = async (kind, of) => structuredClone(samples[kind] || []).filter((r) => !of || r[by[kind] || (KEY[kind] || kind === 'log' ? 'accession_no' : 'parent')] === of);
+  const core = makeCore({ list, get: async (k, id) => (await list(k)).find((r) => r[KEY[k] || 'id'] === id) || null, boxNumbers: async (c) => (await list('box')).filter((b) => b.collection_code === c).map((b) => Number(b.box_no)) }, 'x');
+  const calls = [['listAccessions'], ['listBoxes'], ['listCatalog'], ...['folder', 'sheet', 'av', 'object', 'job', 'report', 'volunteer', 'guide', 'site', 'treat', 'digi', 'plan', 'survey', 'researcher', 'request', 'home'].map((k) => ['listRecords', k]), ...samples.accession.map((a) => ['getAccession', a.accession_no]), ['getPlan', 'KMU'], ['getCatalog', samples.catalog[0].objectid]];
+  const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x === '' || x === null || x === undefined ? undefined : typeof x === 'number' ? String(x) : x)));
+  const got = admin.web(...calls);
+  for (const [i, [name, ...args]] of calls.entries()) assert.deepEqual(plain(ok(got[i])), plain(await core[name](...args)), name + args);
+  const before = g.reads; admin.web(['listBoxes'], ['listBoxes'], ['listAccessions']); assert.equal(g.reads - before, 3, 'each tab is opened once');
+});
+test('saving: names, versions, mistakes, and two people at once', () => {
+  const { g, admin, staff } = ready(), no = ok(admin('createAccession', { ...ACC, source_name: '+63 912', updated_by: 'Someone Else' })), row = () => ok(admin('getAccession', no)).acc;
+  assert.equal(row().source_name, '+63 912'); assert.equal(row().updated_by, 'Test Admin'); assert.equal(row().created_by, 'Test Admin');
+  assert.ok(admin('createAccession', {}).errors.collection_code); assert.equal(admin('getAccession', '1999.001').error, 'refused');
+  ok(staff('updateAccession', no, { ...ACC, source_name: 'New' }, 1)); assert.match(admin('updateAccession', no, { ...ACC, source_name: 'Old' }, 1).message, /Someone else saved/);
+  assert.equal(row().version, 2); assert.equal(row().updated_by, 'Test Staff');
+  ok(admin('act', no, 'note', 'Hello', null)); assert.equal(ok(admin('getAccession', no)).log.at(-1).notes, 'Hello');
+  assert.match(admin('act', no, 'note', null, null).message, /short note/);
+  for (const c of [['constructor'], ['toString'], ['__proto__'], ['approved'], ['logPhoto', {}, 'x'], ['photoOwner', 'g1'], ['getAccession'], ['getAccession', {}], ['listRecords', 'constructor'], ['exportRows', 'photo'], []]) assert.equal(admin(...c).ok, false, c.join());
+  assert.equal(admin.web().error, 'invalid'); assert.equal(g.post({ session: admin.s, calls: Array(41).fill(['me']) }).error, 'invalid');
+  g.lockFree = false; assert.equal(admin('createAccession', ACC).error, 'busy'); assert.equal(admin.web(['listBoxes']).error, 'busy'); g.lockFree = true;
+  g.failWrite = true; const bad = admin('createAccession', ACC); assert.equal(bad.error, 'failed'); assert.ok(!JSON.stringify(bad).includes('secret'));
+});
+test('photos: kept in the owner\'s folder, and logged', () => {
+  const { g, admin, staff } = ready(), no = ok(admin('createAccession', ACC));
+  assert.equal(staff('addPhoto', no, 'a.jpg', 'PHN2Zz4=').ok, false); assert.equal(staff('addPhoto', 'nothing', 'a.jpg', PIC).error, 'refused'); assert.equal(g.files.size, 0);
+  const p = ok(staff('addPhoto', no, 'a.jpg', PIC)); assert.equal(ok(admin('photoData', p.id)), PIC);
+  assert.deepEqual(ok(admin('photos', no)), [{ id: p.id, name: 'a.jpg', parent: no }]);
+  g.user = 'staff@example.org'; assert.match(g.form(['photoData', p.id])[0].message, /website/); assert.match(g.form(['addPhoto', no, 'b', PIC])[0].message, /website/); g.user = 'owner@example.org';
+  ok(admin('removePhoto', p.id)); assert.equal(admin('photoData', p.id).ok, false); assert.ok([...g.files.values()].at(-1).trashed);
+  assert.deepEqual(ok(admin('getAccession', no)).log.map((l) => l.action), ['Received', 'Photo added', 'Photo removed']);
+});
+test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
+  const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'public' }).error, 'empty');
+  fill(g);
+  const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
+  assert.ok(feed.approved.length > 3 && feed.approved.length < samples.catalog.length);
+  assert.deepEqual(collectionFiles(feed.approved), collectionFiles(all));
+  for (const r of feed.approved) { assert.equal(r.access_level, 'Public'); assert.equal(Object.keys(r).length, 26); assert.ok(Object.values(r).every((v) => typeof v === 'string')); }
+  for (const secret of ['restriction', 'current_location', 'updated_by', 'people', 'status']) assert.ok(!JSON.stringify(feed).includes(`"${secret}`), secret);
+  // A picture is sent only while its record is shown.
+  const shown = feed.approved.at(-1).objectid, hidden = samples.catalog.find((r) => !feed.approved.some((a) => a.objectid === r.objectid)).objectid;
+  const pic = ok(g.form(['addPhoto', shown, 'a.jpg', PIC])[0]).id, other = ok(g.form(['addPhoto', hidden, 'b.jpg', PIC])[0]).id;
+  assert.deepEqual(g.ask({ what: 'public' }).pictures[shown] !== undefined, true); assert.ok(!(hidden in g.ask({ what: 'public' }).pictures));
+  assert.equal(g.ask({ what: 'picture', id: pic }).data, PIC); assert.equal(g.ask({ what: 'picture', id: other }).ok, false); assert.equal(g.ask({ what: 'picture' }).ok, false);
+  // A limit typed into the tab hides the record at once.
+  const line = cat.grid.find((r) => r[col('objectid')] === shown); line[col('access_level')] = 'Staff only';
+  assert.ok(!g.ask({ what: 'public' }).approved.some((r) => r.objectid === shown)); assert.equal(g.ask({ what: 'picture', id: pic }).ok, false);
+  line[col('published')] = '{broken'; assert.equal(g.ask({ what: 'public' }).error, 'unreadable');
+  line[col('published')] = cat.grid.slice(2).find((r) => r !== line && r[col('published')])[col('published')]; assert.equal(g.ask({ what: 'public' }).error, 'unreadable', 'the wording of another record');
+  cat.grid.slice(2).forEach((r) => { r[col('published')] = ''; }); assert.deepEqual(g.ask({ what: 'public' }), { ok: true, approved: [], pictures: {} });
+});
+test('typing in the tabs: history, a new version, and back to review', () => {
+  const { g, admin } = ready(); fill(g); ok(g.form(['me'])[0]);
+  const cat = g.tabs.get('Descriptions'), c = (n) => cat.grid[1].indexOf(n), i = cat.grid.findIndex((r) => r[c('status')] === 'Approved'), id = cat.grid[i][c('objectid')], v = Number(cat.grid[i][c('version')]) || 1;
+  g.edit('Descriptions', i + 1, c('title') + 1, [['New title']]);
+  const { rec, log } = ok(admin('getCatalog', id)); assert.deepEqual([rec.title, rec.status, rec.version, rec.updated_by], ['New title', 'Submitted for review', v + 1, 'Test Admin']); assert.equal(log.at(-1).action, 'Edited in the Sheet'); assert.equal(log.at(-1).notes, 'Changed: title');
+  const box = g.tabs.get('Boxes'), n = g.tabs.get('Accession log').grid.length; g.edit('Boxes', 3, box.grid[1].indexOf('shelf_location') + 1, [['A1'], ['A2']]);
+  assert.equal(g.tabs.get('Accession log').grid.length, n + 2);
+  g.edit('Boxes', 30, box.grid[1].indexOf('shelf_location') + 1, [['A9']]); assert.match(g.toasts.at(-1), /no ID/);
+  g.edit('Boxes', 3, 1, [[box.grid[2][0]]]); assert.match(g.toasts.at(-1), /filled in by the forms/);
+  g.edit('Photos', 3, 1, [['x']]); assert.match(g.toasts.at(-1), /filled in by the forms/); g.edit('Read me', 1, 1, [['x']]);
+});
+test('the menu, the first admin and the setup check', () => {
+  const g = fakeGoogle(); g.props.set('key_old', '{}'); g.run('onOpen()');
+  for (const f of Object.values(g.menus)) assert.equal(g.run(`Object.prototype.hasOwnProperty.call(globalThis, '${f}')`), true, f);
+  assert.equal(g.form(['me']).error, 'signin'); assert.equal(g.post({ fn: 'signIn', idToken: 'a.a.a' }).error, 'setup');
+  g.answers.push('Ana', ''); g.run('setupSignIn()'); assert.match(g.alerts.at(-1), /You are an admin now/); assert.equal(ok(g.form(['me'])[0]).role, 'admin'); assert.ok(!g.props.has('key_old'));
+  g.answers.push('nonsense'); g.run('setupSignIn()'); assert.match(g.alerts.at(-1), /not a Client ID/); assert.equal(g.ask({ what: 'config' }).clientId, '');
+  g.run('openStaff()'); assert.equal(g.alerts.at(-1), '[Form]<script>PLMA.open("staff")</script>');
+  g.run('checkSetup()'); assert.match(g.alerts.at(-1), /Everything works/); g.tabs.get('Boxes').grid[1][0] = 'oops'; g.run('checkSetup()'); assert.match(g.alerts.at(-1), /Boxes/);
+});

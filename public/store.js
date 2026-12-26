@@ -1,12 +1,12 @@
 // Where records are kept. On the PLMA site this talks to the server in src/worker.js.
-// Inside a Claude page (the practice copy) it uses that page's own private storage. In the online preview the page names
-// a place, and the records are kept there: the script of a Google Sheet (sheet.js) or a private GitHub repository (github.js).
+// Inside a Claude page (the practice copy) it uses that page's own private storage.
+// The forms in the Google Sheet and on the website use sheet/store.js instead of this file.
 import { makeCore, toCsv } from './core.js';
 
 export const practice = 'claude' in globalThis;
-export const recordsPlace = globalThis.document?.querySelector('meta[name=plma-records]')?.content || '';
+export const recordsPlace = '';
 // The public collection pages. On the site everything else lives under /admin/, behind the login.
-export const PUBLIC_PAGES = practice ? 'collections/' : recordsPlace ? '../collections/' : '/collections/';
+export const PUBLIC_PAGES = practice ? 'collections/' : '/collections/';
 export const CSV_FILES = [['accession', 'accessions.csv', 'Accessions'], ['bulk', 'bulk.csv', 'Bulk counts'], ['box', 'boxes.csv', 'Boxes'], ['log', 'log.csv', 'Action log']];
 export const recordCsv = (kind) => [kind, kind + '.csv'];
 export const CATALOG_CSV = ['catalog', 'descriptions.csv'];
@@ -131,9 +131,6 @@ async function practiceStore() {
   };
 }
 
-export const signOut = () => {
-  if (recordsPlace) sessionStorage.removeItem('plma-token');
-  location.href = recordsPlace ? PUBLIC_PAGES : '/cdn-cgi/access/logout';
-};
+export const signOut = () => { location.href = '/cdn-cgi/access/logout'; };
 
-export const openStore = async () => (practice ? practiceStore() : recordsPlace ? (await import('./login.js')).keyStore(recordsPlace, PUBLIC_PAGES) : siteStore());
+export const openStore = async () => (practice ? practiceStore() : siteStore());
