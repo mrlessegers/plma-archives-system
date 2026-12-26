@@ -1,4 +1,4 @@
-// The staff sign-in page. Google confirms who the person is; the Sheet's script checks them against its Staff tab.
+// The sign-in page for staff and volunteers. Google confirms who the person is; the Sheet's script checks who may come in.
 const card = document.getElementById('card'), wanted = new URLSearchParams(location.search).get('next') || '';
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 // Only a page of the admin side, never another site's address.
@@ -17,10 +17,10 @@ async function begin() {
     return;
   }
   const me = PLMA.who();
-  if (me) return show('Signed in', el('p', { textContent: `You are signed in as ${me.name}.` }), el('a', { className: 'btn main', href: next, textContent: 'Open the admin pages' }), el('a', { href: '#out', textContent: 'Sign out' }), back());
+  if (me) return show('Signed in', el('p', { textContent: `You are signed in as ${me.name}.` }), el('a', { className: 'btn main', href: next, textContent: me.role === 'volunteer' ? 'Open my job orders' : 'Open the admin pages' }), el('a', { href: '#out', textContent: 'Sign out' }), back());
   const place = el('div', { className: 'google' }, 'Loading…');
-  show('Staff sign in', el('p', { textContent: 'The finding aids are open to everyone. Everything else, including the volunteer program, is for staff. Use the Google account an admin added to the staff list.' }), place, problem,
-    el('p', { className: 'note', textContent: 'Only your name and email address are used, to check the staff list.' }), back());
+  show('Sign in', el('p', { textContent: 'For PLMA staff and volunteers. Use the Google account that an admin registered for you. The finding aids are open to everyone without signing in.' }), place, problem,
+    el('p', { className: 'note', textContent: 'Only your name and email address are used, to check that you are registered.' }), back());
   try {
     const { clientId } = await PLMA.ask();
     if (!clientId) { place.textContent = 'Google sign-in is not set up yet. An admin turns it on in the Google Sheet, from the PLMA menu.'; return; }

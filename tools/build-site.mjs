@@ -1,4 +1,4 @@
-// Builds the website for GitHub Pages into preview/ : the public finding aids, the staff sign-in page, and the admin
+// Builds the website for GitHub Pages into preview/ : the public finding aids, the sign-in page, and the admin
 // pages, which hold the same forms as the Google Sheet's own menu.
 //   node tools/build-site.mjs /site-name https://script.google.com/macros/s/.../exec [folder]
 // The folder comes from tools/fetch-public.mjs. Without it the public pages show the made-up records in practice/.
@@ -44,7 +44,7 @@ fs.writeFileSync(to('collections/built.json'), JSON.stringify({ ...JSON.parse(fs
 const page = (title, body) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${title}</title>\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow">\n<link rel="icon" href="data:,">\n${body}\n</html>\n`;
 fs.copyFileSync(from('site/staff.js'), to('staff.js'));
 fs.copyFileSync(from('site/sign-in.js'), to('sign-in.js'));
-fs.writeFileSync(to('sign-in.html'), rules(page('Staff sign in - PLMA Archive', `<link rel="stylesheet" href="admin/style.css">\n</head>\n<body>\n<main id="card" class="login-card"><h1>Staff sign in</h1></main>\n${staff}\n<script src="sign-in.js"></script>\n</body>`),
+fs.writeFileSync(to('sign-in.html'), rules(page('Sign in - PLMA Archive', `<link rel="stylesheet" href="admin/style.css">\n</head>\n<body>\n<main id="card" class="login-card"><h1>Sign in</h1></main>\n${staff}\n<script src="sign-in.js"></script>\n</body>`),
   `default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self'; img-src 'self' data:; connect-src https://accounts.google.com/gsi/ ${google}; base-uri 'none'; form-action 'none'`));
 fs.mkdirSync(to('admin'));
 run('tools/build-form.mjs', '--site', to('admin'));

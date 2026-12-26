@@ -424,6 +424,7 @@ export const VOLUNTEER = [
   { title: 'Volunteer', fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'email', label: 'Email (used to sign in)', type: 'email', required: true },
+    { name: 'sign_in', label: 'May sign in', type: 'select', options: ['No', 'Yes'], default: 'No', hint: 'Yes: they sign in on the website with this Google account and see job orders and the inventory forms. It opens once the agreement is signed, and only while they are active.' },
     { name: 'skills', label: 'Trained in', type: 'checks', options: ['Intake', 'Inventory', 'Arrangement', 'Preservation', 'Digitization', 'Description'] },
     { name: 'days', label: 'Usual days', type: 'checks', options: DAYS },
     { name: 'agreement', label: 'Confidentiality agreement', type: 'select', options: ['Pending', 'Signed'], required: true, default: 'Pending' },

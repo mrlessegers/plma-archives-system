@@ -12,6 +12,8 @@ import { PhotoIndex } from './indexing.js';
 import { tasksPage, volunteersPage } from './jobs.js';
 import { accessPage, howtoPage, referencePage, sitesPage } from './guides.js';
 
+import { VOLUNTEER_MENU, mayOpen, volunteerInventory } from './volunteer.js';
+
 const PAGES = { home: homePage, intro: introPage, invh: pathPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage };
 // Each menu entry: its label, its page, what to open it with, and the other pages that belong to it.
 const MENU = [
@@ -21,7 +23,8 @@ const MENU = [
 ];
 
 export class Archive extends LivePages {
-  constructor(props) { super(props); this.state = { screen: 'login', x: '', role: 'admin', ...props.start }; }
+  constructor(props) { super(props); this.state = { screen: 'login', x: '', role: 'admin', ...props.start };
+    if (props.role === 'volunteer') Object.assign(this.state, { vol: true, role: 'vol' }, !mayOpen(this.state) && { screen: 'tasks', x: '' }); }
   render() { return screens(this.renderVals()); }
 
   jobBox() {
@@ -35,12 +38,13 @@ export class Archive extends LivePages {
   }
 
   renderVals() {
-    const st = this.state, sc = st.screen, nav = (screen, extra) => () => this.setState({ screen, ...extra }), live = this.liveValues(nav), d = (on) => (on ? 'flex' : 'none'), n = st.pstage || 0;
+    const nav = (screen, extra) => Object.assign(() => this.setState({ screen, ...extra }), { closed: !!this.state.vol && !mayOpen({ screen, ...extra }) });
+    const st = this.state, sc = st.screen, menu = st.vol ? VOLUNTEER_MENU : MENU, live = this.liveValues(nav), d = (on) => (on ? 'flex' : 'none'), n = st.pstage || 0;
     const sub = sc === 'cb' ? (['browse', 'photos'].includes(st.page) ? st.page : 'home') : '';
     const at = sc === 'entry' ? { treat: 'pres', digi: 'digit' }[st.x.split('-')[0]] || 'folders' : sc;
-    const on = ([, page, extra, also]) => (page === at && (extra?.page || '') === sub) || (also || []).includes(sc), group = MENU.find(([, items]) => items.some(on)) || MENU[0];
-    return { ...live, page: PAGES[sc] ? (isReady(st) ? PAGES[sc](this, nav) : need(this)) : live.dsc, jobBox: this.jobBox(),
-      groups: MENU.map((g) => ({ label: g[0], open: nav(g[1][0][1]), cur: g === group ? 'true' : 'false', weight: g === group ? '600' : '400', bg: g === group ? '#2C3238' : 'transparent' })),
+    const on = ([, page, extra, also]) => (page === at && (extra?.page || '') === sub) || (also || []).includes(sc), group = menu.find(([, items]) => items.some(on)) || menu[0];
+    return { ...live, page: PAGES[sc] ? (isReady(st) ? (st.vol && sc === 'invh' ? volunteerInventory : PAGES[sc])(this, nav) : need(this)) : live.dsc, jobBox: this.jobBox(),
+      groups: menu.map((g) => ({ label: g[0], open: nav(g[1][0][1]), cur: g === group ? 'true' : 'false', weight: g === group ? '600' : '400', bg: g === group ? '#2C3238' : 'transparent' })),
       subs: group[1].map((it) => ({ label: it[0], open: nav(it[1], it[2] || {}), cur: on(it) ? 'page' : 'false', line: on(it) ? '#7FC4BC' : 'transparent', fg: on(it) ? '#FFFFFF' : '#C9C5BA' })),
       pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n >= 1 && n <= 5 ? null : !isReady(st) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: { ...live.inv, job: () => this.newJob({ stage: '2. Inventory' }) }, stw: live.later } : {},
       go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : signOut },

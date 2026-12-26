@@ -39,6 +39,7 @@ export function openForms(call, user) {
   return {
     ...Object.fromEntries(NAMES.map((n) => [n, (...args) => send(n, ...args)])),
     me: async () => user.name,
+    limited: user.role === 'volunteer', // no downloads
     async photoUrl(p) {
       const bytes = Uint8Array.from(atob(await send('photoData', p.id)), (c) => c.charCodeAt(0));
       return URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));

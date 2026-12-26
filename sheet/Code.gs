@@ -125,6 +125,7 @@ function runCall(call, me, core) {
   if (!Array.isArray(call) || typeof call[0] !== 'string') throw refuse('invalid', 'The request could not be read.');
   const name = call[0], args = call.slice(1).map((a) => (a === null ? undefined : a)), known = has(CALLS, name) ? CALLS[name] : has(OWN_CALLS, name) ? OWN_CALLS[name] : null;
   if (!known) throw refuse('invalid', 'The request could not be read.');
+  if (me.role === 'volunteer') return asVolunteer(name, args, known, me, core);
   if (me.role !== 'admin' && (known.who === 'admin' || (typeof known.who === 'function' && known.who(...args)))) throw refuse('role', 'Only an admin can do this.');
   if (known.run) return known.run(me, core, ...args);
   if (name === 'exportRows' && !EXPORTS.includes(args[0]) && !has(Rules.KINDS, String(args[0]))) throw refuse('invalid', 'The request could not be read.');
@@ -132,6 +133,42 @@ function runCall(call, me, core) {
   if (known.count && name !== 'createAccession') args[0] = text(args[0]);
   const result = locked(() => core[name](...args.slice(0, known.count)));
   return me.role !== 'admin' && args[0] === 'volunteer' ? hidePersonal(name, result) : result;
+}
+
+// ---- A volunteer sign-in: job orders, their own reports, and the inventory forms. What is not named here is refused.
+const LISTING = ['folder', 'sheet', 'print', 'av', 'object'];
+const OPEN_KINDS = LISTING.concat('job', 'report', 'volunteer', 'guide', 'site');
+const FOR_VOLUNTEERS = {
+  me: () => true, listPeople: () => true, listHeadings: () => true, listAccessions: () => true, getAccession: () => true, listBoxes: () => true, saveBulk: () => true, createBox: () => true, updateBox: () => true,
+  photos: (me, parent) => mayPhoto(parent), addPhoto: (me, parent) => mayPhoto(parent) && !/-step-/.test(parent),
+  photoData: (me, id) => { const p = open('photo').find(text(id)); return !!p && mayPhoto(p.parent); },
+  removePhoto: (me, id) => { const p = open('photo').find(text(id)); return !!p && p.added_by === me.name && mayPhoto(p.parent) && !/-step-/.test(p.parent); },
+  listRecords: (me, kind) => OPEN_KINDS.includes(kind), getRecord: (me, kind) => LISTING.concat('job').includes(kind),
+  createRecord: (me, kind) => LISTING.includes(kind), updateRecord: (me, kind) => LISTING.includes(kind),
+  actRecord: (me, kind, id, key, input) => kind === 'job' && (key === 'claim' ? !!input && input.volunteer === me.volunteer
+    : ['progress', 'handover', 'final'].includes(key) && (open('job').find(text(id)) || {}).holder === me.volunteer),
+};
+// Photos of boxes, listed items, reports and guides. Those of accessions, descriptions and everything else stay with staff.
+function mayPhoto(parent) {
+  const id = text(parent);
+  return /^g\d+-step-\d+$/.test(id) || ['box', 'job', 'report'].concat(LISTING).some((kind) => !!open(kind).find(id));
+}
+function asVolunteer(name, args, known, me, core) {
+  if (!has(FOR_VOLUNTEERS, name) || !locked(() => FOR_VOLUNTEERS[name](me, ...args))) throw refuse('role', 'This part is for staff.');
+  if (known.run) return known.run(me, core, ...args);
+  if (known.count) args[0] = text(args[0]);
+  return locked(() => volunteerSees(name, args[0], core[name](...args.slice(0, known.count)), me));
+}
+// Nothing about donors, agreements or appraisal, no logs, no one else's report or contact details.
+const ABOUT_ACCESSION = ['accession_no', 'collection_code', 'status', 'date_received', 'extent_received', 'condition_on_arrival', 'stage_path', 'version', 'boxes_done', 'boxes_counted'];
+const only = (r, names) => { const out = {}; Object.keys(r).forEach((k) => { out[k] = names.includes(k) ? r[k] : ''; }); return out; };
+function volunteerSees(name, kind, result, me) {
+  if (name === 'listAccessions') return result.map((a) => only(a, ABOUT_ACCESSION));
+  if (name === 'getAccession') return Object.assign({}, result, { acc: only(result.acc, ABOUT_ACCESSION), log: [] });
+  if (name === 'getRecord') return { rec: result.rec, log: [] };
+  if (name === 'listRecords' && kind === 'volunteer') return result.map((v) => (v.id === me.volunteer ? Object.assign(only(v, ['id', 'version', 'name', 'standing', 'agreement', 'skills', 'days']), { you: 'Yes' }) : only(v, ['id', 'name'])));
+  if (name === 'listRecords' && kind === 'report') { const mine = open('job').rows().filter((j) => j.holder === me.volunteer).map((j) => j.id); return result.filter((r) => r.volunteer === me.volunteer || mine.includes(r.parent)); }
+  return result;
 }
 
 // Staff see who can take a job, but not how to reach them or anything else about them.
@@ -218,11 +255,12 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '6';
+const LAYOUT = '7';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
     ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
+  volunteer: [['sign_in', 'May sign in']],
   plan: [['storage', 'Where the permanent boxes are']],
   av: [['wanted', 'Headings waiting for an admin']],
   catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']],
@@ -458,8 +496,18 @@ const admins = (list) => Object.keys(list).filter((e) => list[e].role === 'admin
 
 function onStaff(email) {
   const list = staffList(), at = clean(email);
-  if (!at || !has(list, at)) throw refuse('signin', (at || 'This Google account') + ' is not on the staff list. Ask an admin to add it under Staff accounts.');
+  if (!at || !has(list, at)) return volunteerWith(at) || (() => { throw refuse('signin', (at || 'This Google account') + ' is not on the staff list. Ask an admin to add it under Staff accounts.'); })();
   return { email: at, name: list[at].name, role: list[at].role };
+}
+
+// Volunteers sign in through their entry on the Volunteers page. It is read on every request, so a change there counts at once.
+function volunteerWith(email) {
+  if (!email) return null;
+  upgrade();
+  const v = locked(() => open('volunteer').rows().find((r) => clean(r.email) === email));
+  if (!v) return null;
+  if (v.sign_in !== 'Yes' || v.standing !== 'Active' || v.agreement !== 'Signed') throw refuse('signin', email + ' cannot sign in yet. An admin opens it on the Volunteers page, once the confidentiality agreement is signed.');
+  return { email, name: v.name, role: 'volunteer', volunteer: v.id };
 }
 
 function listStaff() {

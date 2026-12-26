@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '6'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '7'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -146,6 +146,26 @@ test('the people that a "... by" question offers: names only, each once', () => 
   const { admin, staff } = ready(), add = (name, standing) => ok(admin('createRecord', 'volunteer', '', { name, email: name.replace(' ', '') + '@example.org', agreement: 'Signed', standing }));
   add('Vol B', 'Active'); add('Vol A', 'Left'); add('Test Staff', 'Active');
   assert.deepEqual(ok(staff('listPeople')), [{ name: 'Test Admin', group: 'Staff' }, { name: 'Test Staff', group: 'Staff' }, { name: 'Vol B', group: 'Volunteers' }, { name: 'Vol A', group: 'No longer active' }]);
+});
+test('a volunteer sign-in: job orders and inventory, and nothing else', () => {
+  const { g, admin } = ready(); fill(g);
+  const person = { name: 'Vol One', email: 'Vol@Example.org', agreement: 'Pending', standing: 'Active', sign_in: 'Yes' }, id = ok(admin('createRecord', 'volunteer', '', person)), other = ok(admin('createRecord', 'volunteer', '', { ...person, name: 'Vol Two', email: 'two@example.org', agreement: 'Signed' }));
+  const change = (more) => { const { rec } = ok(admin('getRecord', 'volunteer', id)); ok(admin('updateRecord', 'volunteer', id, { ...person, ...more }, rec.version)); };
+  assert.match(g.post({ fn: 'signIn', idToken: token(g, 'c.c.c', 'vol@example.org') }).message, /cannot sign in yet/);
+  change({ agreement: 'Signed' }); const { session, role, name } = g.post({ fn: 'signIn', idToken: token(g, 'd.d.d', 'vol@example.org') }); assert.deepEqual([role, name], ['volunteer', 'Vol One']);
+  const vol = (...c) => { const a = g.post({ session, calls: [c] }); return a.results ? a.results[0] : a; }, no = (...c) => assert.equal(vol(...c).error, 'role', c.join(' '));
+  // Every call the script knows is either on the short list or refused.
+  const names = JSON.parse(g.run('JSON.stringify(Object.keys(CALLS).concat(Object.keys(OWN_CALLS)))')), may = JSON.parse(g.run('JSON.stringify(Object.keys(FOR_VOLUNTEERS))')); names.filter((n) => !may.includes(n)).forEach((n) => no(n, 'KMU', 'x', 'x'));
+  for (const n of ['listCatalog', 'getPlan', 'arrange', 'exportRows', 'listStaff', 'createAccession', 'updateAccession', 'act', 'setStage', 'importRows']) assert.ok(names.includes(n) && !may.includes(n), n);
+  for (const k of ['researcher', 'request', 'treat', 'digi', 'plan', 'place', 'file', 'photo', 'event', 'home']) no('listRecords', k);
+  const box = ok(vol('listBoxes'))[0], accs = ok(vol('listAccessions')), acc = accs.find((a) => a.accession_no === box.accession_no); assert.ok(accs.every((a) => a.source_name === '' && a.deed_of_gift === '')); const one = ok(vol('getAccession', acc.accession_no)); assert.deepEqual([one.acc.source_name, one.acc.custodial_history, one.log], ['', '', []]);
+  no('photos', acc.accession_no); assert.deepEqual(ok(vol('photos', box.container_id)).filter((p) => p.parent !== box.container_id), []); no('addPhoto', acc.accession_no, 'x', PIC); no('addPhoto', 'g1-step-1', 'x', PIC); const pic = ok(vol('addPhoto', box.container_id, 'x', PIC)); ok(vol('photoData', pic.id)); const theirs = ok(admin('addPhoto', box.container_id, 'y', PIC)); no('removePhoto', theirs.id); ok(vol('removePhoto', pic.id)); const secret = ok(admin('addPhoto', acc.accession_no, 'z', PIC)); no('photoData', secret.id);
+  const vols = ok(vol('listRecords', 'volunteer')); assert.ok(vols.every((v) => !v.email)); assert.deepEqual(vols.filter((v) => v.you).map((v) => v.id), [id]); no('getRecord', 'volunteer', id); no('updateRecord', 'volunteer', id, person, 1);
+  const job = ok(admin('createRecord', 'job', '', { title: 'Sample', collection_code: 'KMU', stage: '2. Inventory', instructions: 'Do it', site: 'plma', focal: 'S' })), when = new Date(g.clock() + 864e5).toISOString().slice(0, 10), v = () => ok(vol('getRecord', 'job', job)).rec.version;
+  no('updateRecord', 'job', job, {}, 1); no('actRecord', 'job', job, 'cancel', {}, 1); no('actRecord', 'job', job, 'claim', { volunteer: other, date: when, slot: '9:00 to 12:00' }, v()); no('actRecord', 'job', job, 'final', {}, v());
+  ok(vol('actRecord', 'job', job, 'claim', { volunteer: id, date: when, slot: '9:00 to 12:00' }, v())); const today = new Date(g.clock()).toISOString().slice(0, 10);
+  const report = vol('actRecord', 'job', job, 'progress', { date_worked: today, hours: '2', pct: '50', done: 'x', left_at: 'x', next_date: when, next_slot: '9:00 to 12:00' }, v()); ok(report); const seen = ok(vol('listRecords', 'report')); assert.ok(seen.length && seen.every((r) => r.parent === job));
+  change({ agreement: 'Signed', standing: 'Paused' }); assert.equal(vol('listBoxes').error, 'signin', 'a paused volunteer is out at once');
 });
 test('the menu, the first admin and the setup check', () => {
   const g = fakeGoogle(); g.props.set('key_old', '{}'); g.run('onOpen()');

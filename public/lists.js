@@ -58,7 +58,7 @@ export function boxLists(app, nav) {
       bar(link('Open the box form', nav('boxform', { aid: box.accession_no, bid: id })), link('Open the manifest', nav('manifest', { aid: box.accession_no, mStage: 2, mTab: 'box', mMsg: '' })))),
     h('div', { class: 'save-bar end' }, pickOne('Go to another box', id, boxes.map((b) => [b.container_id, `${b.container_id} · ${b.main_format}`]), (x) => app.setState({ screen: 'folders', x })),
       (photos > 0 || of('sheet').length > 0 || of('print').length > 0) && button('Next: photo indexing', nav('index')), jobLink(app, { label: id, coll: box.collection_code, stage: '2. Inventory' })),
-    st.justSaved?.box === id && savedNext(app, nav, id, st.justSaved),
+    !st.vol && st.justSaved?.box === id && savedNext(app, nav, id, st.justSaved),
     !open ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase() || 'not found'}, so nothing can be added to its lists for now.`)
       : panel('Add to this list', note('A box can hold folders and single items together. Use the buttons you need.'),
         [['By folder or sheet', ['folder', 'sheet']], ['Item by item', ['print', 'av', 'object']]].map(([label, kinds]) => h('div', { class: 'stack tight' }, h('strong', null, label), bar(kinds.map((k) => button(FORM_TITLES[k][2], nav('entry', { x: `${k}-${id}` }), k === first)))))),
@@ -72,8 +72,8 @@ export function boxLists(app, nav) {
       r.objectid ? link('Open its description', nav('form', { rid: r.objectid })) : bar(link('Digitize', nav('entry', { x: `digi-${id}`, covers: r.id })), link('Index', indexIt(nav, { ...r, kind: 'print' })))], 1000),
     section('av', 'Tapes and discs', ['Item', 'Format', 'Label on item', 'Content type', 'Date', 'Condition'], (r) => [r.media_format, r.label_text || r.alt_title || 'No label', r.content_type, r.date || 'Undated', r.condition.split(':')[0]]),
     section('object', 'Objects, books and documents', ['Item', 'Type', 'Name or description', 'Date', 'Condition', 'Storage'], (r) => [r.object_type, r.label_text || r.description, r.date, r.condition, r.storage]),
-    h('section', { class: 'panel dashed' }, h('h3', null, 'Send this box to volunteers'), note('Starts a job order with the box, instructions and guides already filled in. You check it before it is posted.'), bar(button('+ Digitization job order', () => send(true)), button('+ Description job order', () => send(false)), button('+ Both, one after the other', () => app.newJob({ ...order(true), next: order(false) })))),
-    gone.length > 0 && h('details', { class: 'panel' }, h('summary', null, `Removed from this list (${gone.length})`), h('ul', { class: 'tree' }, gone.map((r) => h('li', null, h('span', { class: 'grow' }, `${r.id} · ${nameOf(r.kind, r)} · ${r.removed_why}`), open && link('Put it back', () => app.change(() => app.props.store.actRecord(r.kind, r.id, 'restore', {}, r.version), 'Back on the list.')))))));
+    !st.vol && h('section', { class: 'panel dashed' }, h('h3', null, 'Send this box to volunteers'), note('Starts a job order with the box, instructions and guides already filled in. You check it before it is posted.'), bar(button('+ Digitization job order', () => send(true)), button('+ Description job order', () => send(false)), button('+ Both, one after the other', () => app.newJob({ ...order(true), next: order(false) })))),
+    gone.length > 0 && h('details', { class: 'panel' }, h('summary', null, `Removed from this list (${gone.length})`), h('ul', { class: 'tree' }, gone.map((r) => h('li', null, h('span', { class: 'grow' }, `${r.id} · ${nameOf(r.kind, r)} · ${r.removed_why}`), open && !st.vol && link('Put it back', () => app.change(() => app.props.store.actRecord(r.kind, r.id, 'restore', {}, r.version), 'Back on the list.')))))));
 }
 
 // One form page for folders, contact sheets, tapes, objects, preservation and digitization.
@@ -101,7 +101,7 @@ export function entryPage(app, nav) {
   return h('div', { class: 'stack narrow' }, head({ back: [care ? 'Back' : `Box list · ${box.container_id}`, back], over: `${collectionName(box.collection_code)} · ${box.container_id} · ${box.main_format}`, title: rec ? `${title} · ${rec.id}` : title, lead: !rec && !care ? 'The ID is made for you when you save. Your name and the time come from your sign-in.' : '' }),
     rec?.objectid && h('p', { class: 'panel' }, 'This is already described. ', link('Open its description', nav('form', { rid: rec.objectid }))),
     shut ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase()}, so its lists are closed for now.`) : rec?.status === 'Removed' ? h('p', { class: 'alert' }, `This entry was removed: ${rec.removed_why}`) : form,
-    rec && !rec.objectid && rec.status !== 'Removed' && !shut && h('div', null, link('Remove from the list', async () => {
+    !st.vol && rec && !rec.objectid && rec.status !== 'Removed' && !shut && h('div', null, link('Remove from the list', async () => {
       const got = await ask({ title: `Remove ${rec.id}?`, label: 'Why is it being removed? The entry is kept, and its number is not used again.', ok: 'Remove', required: true });
       if (got) { if (app.form) app.form.dirty = false; await app.change(() => store.actRecord(kind, rec.id, 'remove', { note: got.note }, rec.version), 'Removed from the list.'); back(); }
     })));

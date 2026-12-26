@@ -18,7 +18,7 @@ else {
     // The session is read each time, so someone whose sign-in ended can sign in again in another tab and keep a half-filled form.
     async call(calls) {
       const now = PLMA.who();
-      const ended = () => { PLMA.forget(); return Object.assign(new Error('Your sign-in has ended. Open "Staff sign in" in another tab, sign in, then come back here and try again.'), { code: 'signin' }); };
+      const ended = () => { PLMA.forget(); return Object.assign(new Error('Your sign-in has ended. Open the sign-in page in another tab, sign in, then come back here and try again.'), { code: 'signin' }); };
       if (!now) throw ended();
       try { return (await PLMA.ask({ session: now.session, calls })).results; } catch (e) { throw e.code === 'signin' ? ended() : e; }
     },

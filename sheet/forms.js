@@ -15,7 +15,7 @@ export function start({ call, user, signOut = () => {}, hash, page }) {
   const app = document.getElementById('app'), store = openForms(call, user);
   onSignOut(signOut);
   app.textContent = '';
-  const Other = { staff: StaffAccounts, import: ImportPage, headings: HeadingsPage }[page];
+  const Other = user.role !== 'volunteer' && { staff: StaffAccounts, import: ImportPage, headings: HeadingsPage }[page];
   render(Other ? h(Other, { store, user })
-    : h(Archive, { store, who: user.name, start: fromHash(hash ?? location.hash) || { screen: 'home' } }), app);
+    : h(Archive, { store, who: user.name, role: user.role, start: fromHash(hash ?? location.hash) || { screen: 'home' } }), app);
 }

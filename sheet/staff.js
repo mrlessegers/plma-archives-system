@@ -17,7 +17,7 @@ export class StaffAccounts extends Component {
     this.setState({ busy: false });
   }
   render({ user }, { list, form, editing, busy, problem }) {
-    const title = head({ title: 'Staff accounts', lead: 'People on this list sign in with their Google account. A change here takes effect the next time they open or save anything.' });
+    const title = head({ title: 'Staff accounts', lead: 'Staff and admins on this list sign in with their Google account. Volunteers are not added here: open Volunteer program > Volunteers and set "May sign in" to Yes. A change here takes effect the next time they open or save anything.' });
     if (user.role !== 'admin') return h('main', { class: 'mainp', style: PAGE }, title, note('Only admins can open this page.'));
     const set = (k) => (e) => this.setState({ form: { ...form, [k]: e.currentTarget.value } });
     const field = (k, label, type, more) => h('label', { class: 'fld' }, h('span', null, label), h('input', { type, value: form[k], onInput: set(k), required: true, maxLength: 120, ...more }));

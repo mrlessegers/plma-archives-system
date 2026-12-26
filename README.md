@@ -38,8 +38,8 @@ Then open http://localhost:8787/admin/ (the public pages are at http://localhost
 https://mrlessegers.github.io/plma-archives-system/ works like the UPFI Periodical Index. The Google Sheet is the only home of the records, the forms and their rules live in its script, and the website shows the same forms to signed-in staff.
 
 - **Public finding aids** (`collections/`): approved records marked Public. Nobody needs to sign in.
-- **Staff sign in** (`sign-in.html`): staff use their Google account. The script checks the account against the staff list on every request, so a removed person is out at once. A sign-in lasts 7 days. An "Edit this record" link then appears on the finding aids.
-- **The forms** (`admin/`): the same forms as the PLMA menu in the Sheet. Admins do everything. Staff fill in the inventory, processing and description forms, but do not approve, or manage volunteers, researchers, requests, job orders, locations, guides, the home page or the staff list.
+- **Sign in** (`sign-in.html`): staff and volunteers use their Google account. The script checks the account against the staff list on every request, so a removed person is out at once. A sign-in lasts 7 days. An "Edit this record" link then appears on the finding aids.
+- **The forms** (`admin/`): the same forms as the PLMA menu in the Sheet. Admins do everything. Staff fill in the inventory, processing and description forms, but do not approve, or manage volunteers, researchers, requests, job orders, locations, guides, the home page or the staff list. Volunteers see only job orders, their own reports, guides, locations and the inventory forms, once an admin sets "May sign in" on their entry and their agreement is signed.
 
 The Sheet stays private. Do not share it by link. The script gives the website only the approved Public records, and anything else only to signed-in staff.
 
@@ -127,7 +127,6 @@ A personal account is fine for the sandbox. For the PLMA account, start from a f
 
 ## Not built yet
 
-- A volunteer login. Only admins and staff can sign in. The admin and volunteer views on the Tasks page only change what is shown.
 - A researcher login. Records marked "Approved researchers" are seen by admins only for now.
 - Email: a missing report or a new job is shown on the Tasks page, but nobody is emailed.
 - Space for all the photographs. One photo database holds about 1,500, and the archive has about 12,000 prints.
