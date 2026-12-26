@@ -161,17 +161,25 @@ main .request-kinds { display: grid; grid-template-columns: repeat(auto-fit, min
 .source-lc { border-color: #7A3E1D; color: #7A3E1D; }
 .source-tgm { border-color: $grey; color: #4A4F55; }
 
-/* browse */
-#browseItems .card { font-size: 14px; height: 100%; }
-#browseItems .item { margin-bottom: 20px !important; }
-#browseItems .card-body { text-align: left !important; }
-#browseItems .card-title { font-size: 18px; }
-#browseItems .card-img-top { height: 190px; object-fit: cover; background: #DDE2EA; }
-#browseItems .card-body > p > a > .bi { height: 48px; width: 48px; opacity: .35; }
-#browseItems hr { display: none; }
-#browseItems .btn-secondary { background: #E6ECF6; border-color: #E6ECF6; color: #102544; margin: 2px 4px 2px 0 !important; }
-#browseItems .btn-light { border-color: $teal; color: $teal; background: #FFFFFF; }
-#numberOf { font-size: 18px; margin-top: 12px; }
+/* browse: a search box, the kinds, then one line for each record */
+.plma-finder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; margin-bottom: 12px;
+    .plma-search { grid-column: 1 / -1; }
+    #numberOf { color: $grey; font-size: 15px; }
+}
+#fieldSelect, #browseFilter .dropdown.d-lg-none { display: none !important; }
+#browseItems { row-gap: 8px; }
+.plma-row { display: flex; gap: 16px; align-items: flex-start; background: #FFFFFF; border: 1px solid $line; border-radius: 4px; padding: 12px 16px;
+    .pic { flex: 0 0 112px; height: 76px; display: flex; align-items: center; justify-content: center; background: #EEF1F6; border-radius: 4px; overflow: hidden;
+        img { width: 100%; height: 100%; object-fit: cover; }
+        .bi { width: 32px; height: 32px; opacity: .35; }
+    }
+    .what { flex: 1; min-width: 0; }
+    h3 { font-size: 19px; margin: 0; }
+    .facts { color: $grey; font-size: 15px; margin: 2px 0 0; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
+}
+#browseItems .btn-secondary { background: #E6ECF6; border-color: #E6ECF6; color: #102544; min-height: 28px; padding: 2px 10px; font-size: 13px; }
+@media (max-width: 640px) { .plma-row { gap: 12px; padding: 10px 12px; .pic { flex-basis: 72px; height: 56px; } } }
 img.timeline-thumb { max-height: 140px; }
 svg.timeline-thumb { height: 40px; width: 40px; opacity: .35; }
 @media (max-width: 640px) {
