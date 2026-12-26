@@ -194,7 +194,7 @@ export const FOLDER = [
     { name: 'month', label: 'Month', type: 'text', more: [PAPERS], hint: 'AUG, a range such as AUG-SEP, or ud.' },
     { name: 'day', label: 'Day', type: 'text', more: [PAPERS], hint: '20, 11-12, various or ud.' },
     { name: 'enclosure_label', label: 'Label on Original Enclosure', type: 'text', more: [PAPERS], hint: 'Copy it exactly. Leave blank if there is none.' },
-    { name: 'restrictions', label: 'Condition or restrictions', type: 'area', only: [PAPERS, BOTH], hint: 'Damage, or personal or sensitive information. Staff only. Do not copy the private details here.' },
+    { name: 'restrictions', staffOnly: true, label: 'Condition or restrictions', type: 'area', only: [PAPERS, BOTH], hint: 'Damage, or personal or sensitive information. Staff only. Do not copy the private details here.' },
     { name: 'monitoring', label: 'Status', type: 'select', options: ['Not started', 'In progress', 'Partial', 'Completed', 'For reprocessing'], only: [PAPERS, BOTH] },
     { name: 'sorted_by', label: 'Sorted By', type: 'person' },
     { name: 'sort_date', label: 'Sort Date', type: 'date' },

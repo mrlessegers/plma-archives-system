@@ -131,7 +131,10 @@ function runCall(call, me, core) {
   if (name === 'exportRows' && !EXPORTS.includes(args[0]) && !has(Rules.KINDS, String(args[0]))) throw refuse('invalid', 'The request could not be read.');
   // Only the answers the forms give are passed on. The first is always the name of something, except for a new accession.
   if (known.count && name !== 'createAccession') args[0] = text(args[0]);
-  const result = locked(() => core[name](...args.slice(0, known.count)));
+  const result = locked(() => {
+    if (args[0] === 'volunteer' && ['createRecord', 'updateRecord'].includes(name)) { const p = args[2] || {}; oneName(p.name, p.email, name === 'updateRecord' ? args[1] : ''); }
+    return core[name](...args.slice(0, known.count));
+  });
   return me.role !== 'admin' && args[0] === 'volunteer' ? hidePersonal(name, result) : result;
 }
 
@@ -155,8 +158,11 @@ function mayPhoto(parent) {
 }
 function asVolunteer(name, args, known, me, core) {
   if (!has(FOR_VOLUNTEERS, name) || !locked(() => FOR_VOLUNTEERS[name](me, ...args))) throw refuse('role', 'This part is for staff.');
-  if (known.run) return known.run(me, core, ...args);
+  if (known.run) { const out = known.run(me, core, ...args); return name === 'listHeadings' ? out.filter((x) => x.shown !== 'No') : out; }
   if (known.count) args[0] = text(args[0]);
+  // They never see the answers meant for staff, so what is saved there stays as it is.
+  const at = { createRecord: 2, updateRecord: 2 }[name], old = name === 'updateRecord' && locked(() => open(args[0]).find(text(args[1])));
+  if (at && args[at] && typeof args[at] === 'object') args[at] = Object.assign({}, args[at], { restrictions: (old && old.restrictions) || '' });
   return locked(() => volunteerSees(name, args[0], core[name](...args.slice(0, known.count)), me));
 }
 // Nothing about donors, agreements or appraisal, no logs, no one else's report or contact details.
@@ -165,10 +171,11 @@ const only = (r, names) => { const out = {}; Object.keys(r).forEach((k) => { out
 function volunteerSees(name, kind, result, me) {
   if (name === 'listAccessions') return result.map((a) => only(a, ABOUT_ACCESSION));
   if (name === 'getAccession') return Object.assign({}, result, { acc: only(result.acc, ABOUT_ACCESSION), log: [] });
-  if (name === 'getRecord') return { rec: result.rec, log: [] };
+  const forThem = (r) => ('restrictions' in r ? Object.assign({}, r, { restrictions: '' }) : r);
+  if (name === 'getRecord') return { rec: forThem(result.rec), log: [] };
   if (name === 'listRecords' && kind === 'volunteer') return result.map((v) => (v.id === me.volunteer ? Object.assign(only(v, ['id', 'version', 'name', 'standing', 'agreement', 'skills', 'days']), { you: 'Yes' }) : only(v, ['id', 'name'])));
   if (name === 'listRecords' && kind === 'report') { const mine = open('job').rows().filter((j) => j.holder === me.volunteer).map((j) => j.id); return result.filter((r) => r.volunteer === me.volunteer || mine.includes(r.parent)); }
-  return result;
+  return name === 'listRecords' ? result.map(forThem) : result;
 }
 
 // Staff see who can take a job, but not how to reach them or anything else about them.
@@ -255,7 +262,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '7';
+const LAYOUT = '8';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
@@ -507,7 +514,14 @@ function volunteerWith(email) {
   const v = locked(() => open('volunteer').rows().find((r) => clean(r.email) === email));
   if (!v) return null;
   if (v.sign_in !== 'Yes' || v.standing !== 'Active' || v.agreement !== 'Signed') throw refuse('signin', email + ' cannot sign in yet. An admin opens it on the Volunteers page, once the confidentiality agreement is signed.');
+  locked(() => oneName(v.name, email, v.id)); // also when a name was typed in the tab
   return { email, name: v.name, role: 'volunteer', volunteer: v.id };
+}
+
+// The history goes by name, so two people never share one. Someone who is both staff and volunteer has one Google account.
+function oneName(name, email, volunteer) {
+  const same = (n) => String(n || '').trim().toLowerCase() === String(name || '').trim().toLowerCase(), list = staffList(), at = clean(email);
+  if (Object.keys(list).some((e) => e !== at && same(list[e].name)) || open('volunteer').rows().some((v) => v.id !== volunteer && clean(v.email) !== at && same(v.name))) throw refuse('invalid', 'Someone else among the staff or volunteers has this name. The history shows only names, so make them different.');
 }
 
 function listStaff() {
@@ -522,7 +536,7 @@ function saveStaff(p) {
   if (!ROLES.includes(role)) throw refuse('invalid', 'Pick a role.');
   return locked(() => {
     const list = staffList();
-    if (Object.keys(list).some((e) => e !== email && list[e].name.toLowerCase() === name.toLowerCase())) throw refuse('invalid', 'Someone else on the list has this name. The history shows only names, so make them different.');
+    oneName(name, email, '');
     if (role !== 'admin' && admins(list).join() === email) throw refuse('invalid', 'This is the only admin. Make someone else an admin first.');
     list[email] = { name, role };
     set('staff', JSON.stringify(list));

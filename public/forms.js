@@ -112,7 +112,7 @@ export class Form extends Component {
         onChange: (next) => { this.heads[f.name] = next; this.dirty = true; this.props.touched(this); this.forceUpdate(); } }) : h('input', { id, disabled: true, placeholder: 'Opening the list…' }), extra);
   }
 
-  shows = (f) => f.type === 'wanted' || isAsked(f, this.start) || !!this.start[f.name];
+  shows = (f) => !(f.staffOnly && this.props.store.limited) && (f.type === 'wanted' || isAsked(f, this.start) || !!this.start[f.name]);
   field(f) {
     if (f.type === 'wanted' || f.auto || !this.shows(f)) return null;
     const err = this.state.errors[f.name], v = this.start[f.name], id = 'f-' + f.name;
