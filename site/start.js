@@ -2,7 +2,7 @@
 // Two pages use it: the archive (admin/) and the Volunteer program (volunteers/). The page's address says which.
 import { start } from './admin.js';
 
-const area = location.pathname.startsWith(PLMA.base + 'volunteers/') ? 'volunteers' : 'archive';
+const area = location.pathname.startsWith(PLMA.base + 'volunteers/') ? 'program' : 'archive';
 
 // Older links name these pages before the place in the address.
 const asked = new URLSearchParams(location.search).get('page');
@@ -10,11 +10,11 @@ if (['headings', 'import', 'staff'].includes(asked)) history.replaceState(null, 
 
 const signIn = () => location.replace(`${PLMA.base}sign-in.html?area=${area}&next=${encodeURIComponent(location.hash)}`), me = PLMA.who();
 if (!me) signIn();
-else if (me.role === 'volunteer' && area === 'archive' && !location.hash) location.replace(PLMA.home('volunteers'));
+else if (me.role === 'volunteer' && area === 'archive' && !location.hash) location.replace(PLMA.home('program'));
 else {
   start({
     area,
-    go: (to, hash = '') => { location.href = PLMA.home(to) + hash; },
+    pages: { archive: PLMA.home('archive'), program: PLMA.home('program') },
     user: { name: me.name, role: me.role }, hash: location.hash,
     signOut: () => { location.href = PLMA.base + 'sign-in.html#out'; },
     // The session is read each time, so someone whose sign-in ended can sign in again in another tab and keep a half-filled form.
