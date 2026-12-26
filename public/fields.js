@@ -1,4 +1,5 @@
 import { administrationFor } from './administrations.js';
+import { SITES } from './defaults.js';
 
 // Every form, table, printed record and CSV column is made from the lists in this file.
 // Adding a field also needs a new column: add a migration, then run the tests.
@@ -19,7 +20,7 @@ export function useCollections(rows) {
 }
 export const isAdded = (code) => COLLECTIONS.findIndex((c) => c[0] === code) >= FIRST;
 // Codes that would clash with the name of a page.
-const RESERVED = ['INDEX', 'HOME', 'BROWSE', 'PHOTOS', 'SEARCH', 'ABOUT', 'SUBJECTS', 'TIMELINE', 'HEADINGS', 'ITEMS', 'ASSETS', 'MEDIA', 'DATA', 'MAP', 'ADMIN'];
+const RESERVED = ['INDEX', 'HOME', 'BROWSE', 'PHOTOS', 'SEARCH', 'ABOUT', 'SUBJECTS', 'TIMELINE', 'HEADINGS', 'ITEMS', 'ASSETS', 'MEDIA', 'DATA', 'MAP', 'ADMIN', 'REQUEST'];
 const NEW = '*new';
 export const NEW_COLLECTION = [NEW, '+ A new collection'];
 // The name and code of a new collection, tidied, and what is wrong with them.
@@ -519,7 +520,10 @@ export const RESEARCHER = [
 ];
 export const REQUEST = [
   { title: 'Request', std: 'SAA-ACRL/RBMS public services measures', fields: [
+    { name: 'kind', label: 'Kind of request', type: 'select', options: ['Research', 'Archives visit'], default: 'Research' },
+    { name: 'visit_on', label: 'Date of the visit', type: 'date', hint: 'Only for a visit.' },
     { name: 'researcher', label: 'Who asked', type: 'text', required: true },
+    { name: 'contact', label: 'How to reach them', type: 'text' },
     { name: 'date_asked', label: 'Date', type: 'date', required: true },
     { name: 'channel', label: 'How they asked', type: 'select', options: ['Email', 'In person', 'Phone', 'Online form'], required: true },
     { name: 'purpose', label: 'What they are looking for', type: 'area', required: true },
@@ -601,6 +605,7 @@ export const TAKEDOWN = [{ title: 'What was asked', fields: [
   { name: 'kind', label: 'Kind', type: 'select', options: ['Takedown request', 'Appeal'], required: true, default: 'Takedown request' },
   { name: 'date_received', label: 'Received on', type: 'date', required: true },
   { name: 'from_name', label: 'From', type: 'text', required: true },
+  { name: 'contact', label: 'How to reach them', type: 'text' },
   { name: 'relation', label: 'Their connection', type: 'text', hint: 'Named or pictured, family, donor, union.' },
   { name: 'about', label: 'Which record or decision', type: 'text', required: true, hint: 'A reference code, a web link, or the number of the refused request.' },
   { name: 'reason', label: 'Why', type: 'area', required: true },
@@ -613,6 +618,38 @@ export const TAKEDOWN = [{ title: 'What was asked', fields: [
   { name: 'told_on', label: 'Requester told on', type: 'date' },
   { name: 'notes', label: 'Notes', type: 'area' },
 ] }];
+// ---- The forms that anyone can fill in on the public pages. What they send waits under Admin > From the website, and becomes
+// a volunteer, a researcher, a request or a takedown only when an admin accepts it. tools/public-forms.mjs draws the forms.
+const AGREE = 'Yes, PLMA may use these answers to reply to me';
+const who = (note) => ({ title: 'About you', note, fields: [
+  { name: 'name', label: 'Your name', type: 'text', required: true, fill: 'name' },
+  { name: 'email', label: 'Email', type: 'email', required: true, fill: 'email', hint: 'PLMA replies to this address.' },
+  { name: 'phone', label: 'Mobile number', type: 'text', fill: 'tel' },
+  { name: 'affiliation', label: 'School, union or organization', type: 'text', fill: 'organization' },
+] });
+const RECORDS = { name: 'records', label: 'Collections or records you have in mind', type: 'area', hint: 'Names of collections, or reference codes such as PH PLMA/KMU. Leave it blank if you are not sure.' };
+const agree = { title: 'Your privacy', note: "Only PLMA's admins see what you send here. It is never shown on the public pages.", fields: [{ name: 'agree', label: 'Do you agree?', type: 'checks', options: [AGREE], required: true }] };
+export const WEB_FORMS = {
+  volunteer: { kind: 'Volunteer', becomes: 'volunteer', form: [who(), { title: 'Volunteering', fields: [
+    { name: 'interests', label: 'What would you like to help with?', type: 'checks', options: ['Listing boxes and folders', 'Sorting and arranging', 'Cleaning and rehousing', 'Scanning', 'Describing photographs', 'Events'] },
+    { name: 'days', label: 'Days you are usually free', type: 'checks', options: DAYS },
+    { name: 'purpose', label: 'Why would you like to volunteer?', type: 'area', required: true, hint: 'Tell us about any experience too. None is needed.' }] }, agree] },
+  researcher: { kind: 'Researcher', becomes: 'researcher', form: [who(), { title: 'Your research', fields: [
+    { name: 'purpose', label: 'Research topic and purpose', type: 'area', required: true, hint: 'What you are working on, and what it is for: a thesis, a publication, a union project.' }, RECORDS] }, agree] },
+  research: { kind: 'Research request', becomes: 'request', form: [who(), { title: 'Your question', fields: [
+    { name: 'purpose', label: 'What are you looking for?', type: 'area', required: true, hint: 'People, places, events and years help us search.' }, RECORDS,
+    { name: 'wants', label: 'What do you need?', type: 'checks', options: ['An answer or advice', 'A copy', 'Permission to publish'] }] }, agree] },
+  visit: { kind: 'Archives visit', becomes: 'request', form: [who(), { title: 'Your visit', note: 'Please wait for a reply before you come. PLMA confirms the day with you.', fields: [
+    { name: 'place', label: 'Which office', type: 'select', options: SITES.map((s) => s.name), required: true },
+    { name: 'visit_on', label: 'Day you would like to come', type: 'date', required: true },
+    { name: 'visit_other', label: 'Another day that works', type: 'date' },
+    { name: 'visitors', label: 'How many people', type: 'int', required: true },
+    { name: 'purpose', label: 'What is the visit for?', type: 'area', required: true }, RECORDS] }, agree] },
+  takedown: { kind: 'Takedown request', becomes: 'takedown', form: [who(), { title: 'What should be taken down', fields: [
+    { name: 'about', label: 'Which record', type: 'text', required: true, hint: 'Its web address or reference code.' },
+    { name: 'relation', label: 'Your connection to it', type: 'text', hint: 'For example: I am in the photo, I am family, I am the photographer.' },
+    { name: 'purpose', label: 'Why should it be taken down?', type: 'area', required: true }] }, agree] },
+};
 export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Short introduction to the archive', type: 'area', required: true }] }];
 
 // Photo indexing: the few questions a volunteer answers. The rest comes from the inventory.
@@ -628,7 +665,8 @@ export const INDEX = [
 ];
 
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
-  collection: COLLECTION, flag: FLAG, policy: POLICY, term: TERM, retrieval: RETRIEVAL, permission: PERMISSION, copy: COPY, takedown: TAKEDOWN, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
+  collection: COLLECTION, flag: FLAG, policy: POLICY, term: TERM, retrieval: RETRIEVAL, permission: PERMISSION, copy: COPY, takedown: TAKEDOWN, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, ...Object.fromEntries(Object.entries(WEB_FORMS).map(([k, w]) => ['web_' + k, w.form])),
+  sent: [{ title: 'What was sent', fields: Object.values(WEB_FORMS).flatMap((w) => w.form).flatMap((s) => s.fields).filter((f, i, all) => all.findIndex((x) => x.name === f.name) === i) }], index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
 const optionValues = (f) => f.options.map((o) => (Array.isArray(o) ? o[0] : o));

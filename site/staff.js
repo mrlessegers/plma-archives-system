@@ -13,7 +13,7 @@ globalThis.PLMA = {
   async ask(body) {
     let out;
     try { out = await (await fetch(script.dataset.api + (body ? '' : '?what=config'), { cache: 'no-store', credentials: 'omit', ...(body && { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }) })).json(); } catch { throw new Error('The Google Sheet did not answer.'); }
-    if (out?.ok !== true) throw Object.assign(new Error(out?.message || 'The Google Sheet could not do that.'), { code: out?.error });
+    if (out?.ok !== true) throw Object.assign(new Error(out?.message || 'The Google Sheet could not do that.'), { code: out?.error, errors: out?.errors });
     return out;
   },
 };

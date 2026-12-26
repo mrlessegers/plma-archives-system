@@ -29,6 +29,7 @@ const TREE = [
   { key: 'collections', label: 'Collections', kids: [page('home', 'Collections home'), page('cb-home', 'Public pages', 'cb', { page: 'home' }), page('cb-browse', 'Browse', 'cb', { page: 'browse' }), page('cb-photos', 'Photo index', 'cb', { page: 'photos' })] },
   { key: 'admin', label: 'Admin', kids: [
     page('approvals', 'View For Approval', 'approvals', {}, { admin: true, waits: true }),
+    page('sent', 'From the website', 'sent', { x: '' }, boss),
     page('flagged', 'View Flagged Items', 'flagged', { x: '' }, { admin: true, open: true, kids: FLAG_PAGES.map(([x, label]) => page('flag-' + x, label, 'flagged', { x }, { admin: true, flags: x })) }),
     page('print', 'Print Management', 'print', { x: '' }, admin),
     page('staff', 'Staff accounts', 'staff', {}, admin)] },

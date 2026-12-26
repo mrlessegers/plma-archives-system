@@ -1,9 +1,10 @@
 // The admin's lists: what waits for approval, and what is flagged. And the way to put a flag on the record that is open.
 import { h, Component } from './preact.js';
-import { FLAGS_FOR, collectionName } from './fields.js';
+import { FLAGS_FOR, WEB_FORMS, collectionName, fieldsOf } from './fields.js';
+import { recordActions } from './records.js';
 import { APPROVALS, FLAG_PAGES, LISTED } from './waiting.js';
-import { bar, button, chips, head, link, need, note, panel, pill, table, tiles } from './parts.js';
-import { ask, toast, when } from './ui.js';
+import { bar, button, chips, csvLink, facts, head, link, need, note, panel, pill, table, tiles } from './parts.js';
+import { ask, plural, toast, when } from './ui.js';
 
 const KIND_WORDS = { accession: 'Accession', box: 'Box', folder: 'Folder', sheet: 'Contact sheet', print: 'Photograph', av: 'Tape or disc', object: 'Item', catalog: 'Description', arr: 'Working folder' };
 const openIt = (nav, kind, id, code) => (kind === 'accession' ? nav('acc', { aid: id }) : kind === 'box' ? nav('folders', { x: id }) : kind === 'catalog' ? nav('form', { rid: id, under: '' }) : kind === 'arr' ? nav('arr', { x: code }) : nav('entry', { x: `${kind}-${id}` }));
@@ -15,7 +16,7 @@ export function approvalsPage(app, nav) {
   if (shut) return shut;
   if (!st.waiting) return loading(app);
   const all = st.waiting.approval, f = st.ap || '', of = (k) => all.filter((r) => r.group === k), words = Object.fromEntries(APPROVALS);
-  const way = { desc: (r) => nav('form', { rid: r.id, under: '' }), index: (r) => nav('form', { rid: r.id, under: '' }), plan: (r) => nav('arr', { x: r.id }), report: (r) => nav('tasks', { x: r.id }), researcher: (r) => nav('researchers', { x: r.id }), permission: (r) => nav('permission', { x: r.id }), takedown: (r) => nav('takedowns', { x: r.id }), heading: () => nav('headings', { x: '' }) };
+  const way = { desc: (r) => nav('form', { rid: r.id, under: '' }), index: (r) => nav('form', { rid: r.id, under: '' }), plan: (r) => nav('arr', { x: r.id }), report: (r) => nav('tasks', { x: r.id }), researcher: (r) => nav('researchers', { x: r.id }), permission: (r) => nav('permission', { x: r.id }), takedown: (r) => nav('takedowns', { x: r.id }), sent: (r) => nav('sent', { x: r.id }), heading: () => nav('headings', { x: '' }) };
   return h('div', { class: 'stack' }, head({ title, lead: `${all.length} waiting. Open each one to approve it or send it back. The oldest are first.` }),
     tiles([{ n: all.length, label: 'All', on: !f, go: () => app.setState({ ap: '' }) }, ...APPROVALS.map(([k, label]) => ({ n: of(k).length, label, on: f === k, go: () => app.setState({ ap: k }) }))]),
     all.length ? table(['What waits', 'Kind', 'Collection', 'Sent by', 'When', ''], (f ? of(f) : all).map((r) => [h('span', null, link(r.title || r.id, way[r.group](r)), r.note && [h('br'), h('span', { class: 'note' }, r.note)]), words[r.group], r.collection_code ? collectionName(r.collection_code) : '', r.by, r.at ? when(r.at) : '', button('Open', way[r.group](r))]), 820, 'Nothing of this kind is waiting.') : note('Nothing is waiting for you.'));
@@ -35,6 +36,34 @@ export function flaggedPage(app, nav) {
       r.flag ? button('Settle', act(r, 'settle', 'Settle this flag', 'What was decided or done?')) : button('Open', openIt(nav, r.kind, r.id, r.collection_code))]), 900) : note('Nothing is on this list.'),
     done.length > 0 && h('details', { class: 'panel' }, h('summary', null, `Settled flags (${done.length})`), table(['Record', ...(key ? [] : ['Flag']), 'Why it was flagged', 'What was done', 'Settled', ''], done.map((r) => [what(r), ...(key ? [] : [names[r.page]]), r.why, r.settled_note, `${r.settled_on}, ${r.settled_by}`, link('Open it again', act(r, 'reopen', 'Open it again', 'Why is it open again?'))]), 820)),
     bar(button('Print this list', nav('print', { x: key ? 'flags-' + key : 'flags' }))));
+}
+
+// What people sent with the forms on the public pages. Accepting one makes the volunteer, researcher, request or takedown.
+const SENT_TO = { V: 'vols', R: 'researchers', REF: 'refs', TD: 'takedowns' };
+const SENT_WORDS = { volunteer: 'It becomes a volunteer who cannot sign in or take jobs until you mark the agreement as signed.', researcher: 'It becomes a researcher who is waiting. You approve them once the terms of use are signed.', request: 'It becomes an open request under Reference.', takedown: 'It becomes a takedown to decide. The record stays public until you take it off the pages.' };
+export function sentPage(app, nav) {
+  const { st, recs } = app.data(), title = 'From the website', shut = adminOnly(app, title), all = recs.sent, back = nav('sent', { x: '' });
+  if (shut) return shut;
+  if (!all) return need(app);
+  const rec = all.find((r) => r.id === st.x), became = (r) => r.became && link(r.became, nav(SENT_TO[r.became.split('-')[0]], { x: r.became })), state = (r) => pill(r.status, { Waiting: 'amber', Accepted: 'green', Declined: 'grey' }[r.status]);
+  const step = (r, a) => async () => { const got = a.note ? await ask({ title: `${a.label}: ${r.name}`, label: a.note, ok: a.label, required: true }) : { note: '' }; if (got) app.change(() => app.props.store.actRecord('sent', r.id, a.key, { note: got.note }, r.version), a.key === 'accept' ? 'Accepted.' : 'Saved.'); };
+  if (rec) {
+    const [key, form] = Object.entries(WEB_FORMS).find(([, w]) => w.kind === rec.kind) || ['', null];
+    return h('div', { class: 'stack narrow' }, head({ back: [title, back], over: `${rec.id} · ${when(rec.received_at)}`, title: `${rec.kind}: ${rec.name}` }), h('div', null, state(rec), ' ', became(rec)),
+      note('Anyone can fill in these forms, so check who it is before you accept.', rec.status === 'Waiting' && form ? ' ' + SENT_WORDS[form.becomes] : ''),
+      facts(fieldsOf(key ? 'web_' + key : 'sent').filter((f) => f.name !== 'agree'), rec), rec.status !== 'Waiting' && note([`${rec.status} by ${rec.decided_by} on ${rec.decided_on}.`, rec.note].filter(Boolean).join(' ')),
+      bar(recordActions('sent', rec).map((a) => button(a.label, step(rec, a), a.main))));
+  }
+  const f = st.sf ?? 'Waiting', rows = all.filter((r) => !f || r.status === f).sort((a, b) => (a.received_at < b.received_at ? 1 : -1));
+  return h('div', { class: 'stack' }, head({ title, lead: 'Volunteer and researcher registrations, research requests, visits and takedowns that people sent with the forms on the public pages. Open one to accept or decline it. Nobody is emailed, so reply to the person yourself.' }),
+    tiles([...['Waiting', 'Accepted', 'Declined'].map((s) => ({ n: all.filter((r) => r.status === s).length, label: s, on: f === s, go: () => app.setState({ sf: s }) })), { n: all.length, label: 'All', on: !f, go: () => app.setState({ sf: '' }) }]),
+    rows.length ? table(['No.', 'Kind', 'From', 'Received', 'Status', 'Became'], rows.map((r) => [link(r.id, nav('sent', { x: r.id })), r.kind, h('span', null, r.name, h('br'), h('span', { class: 'note' }, r.email)), when(r.received_at), state(r), became(r)]), 760) : note('Nothing here.'),
+    bar(csvLink(app.props.store, 'sent', 'Download (CSV)')));
+}
+// A line on the pages where these end up.
+export function sentNote(app, nav, kinds) {
+  const n = (app.data().st.waiting?.approval || []).filter((r) => kinds.includes(r.sent)).length;
+  return n > 0 && h('div', { class: 'panel save-bar' }, `${plural(n, 'form')} from the website ${n === 1 ? 'waits' : 'wait'} for you.`, button('Open', nav('sent', { x: '' })));
 }
 
 // The record that the open page is about, if it can be flagged.

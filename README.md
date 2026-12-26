@@ -44,6 +44,15 @@ https://mrlessegers.github.io/plma-archives-system/ works like the UPFI Periodic
 
 The Sheet stays private. Do not share it by link. The script gives the website only the approved Public records, and anything else only to signed-in staff.
 
+### The forms on the public pages
+
+`volunteer.html`, `researcher.html` and `request.html` (research, archives visit, take down) are for anyone, without a sign-in. Their questions are `WEB_FORMS` in `public/fields.js`. `tools/public-forms.mjs` draws them, and `site/public-form.js` sends them to the script.
+
+- What people send goes only into the tab "From the website" of the private Sheet. It is never in the public feed, and the script answers with a number and nothing else.
+- An admin opens it under Admin > From the website. Accepting it makes a volunteer (no sign-in, agreement pending), a researcher (waiting), a request or a takedown. Declining keeps the entry with a note.
+- Against misuse: a hidden question that only programs fill in, short answers, 5 forms a day from one email address, and 40 a day in all. Takedowns have their own 40.
+- Nobody is emailed. The number beside View For Approval counts what waits.
+
 ### How a change reaches the public pages
 
 `.github/workflows/site.yml` runs after each change to `main`, about once an hour, and when someone presses Actions > Update the site from the Google Sheet > Run workflow. It gets the approved Public records from the script, checks them (`tools/fetch-public.mjs`) and builds the site. If a check fails, the run gets a red cross and the live site stays as it was.

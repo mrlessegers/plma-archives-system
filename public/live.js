@@ -14,16 +14,16 @@ import { INVENTORY_LEVELS } from './sidebar.js';
 import { PROGRAM, areaOf, homeOf, keep, viewOf } from './program.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search', 'policy', 'levels', 'restrictions', 'researchers', 'retrieval', 'permission', 'copies', 'takedowns'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search', 'policy', 'levels', 'restrictions', 'researchers', 'retrieval', 'permission', 'copies', 'takedowns', 'sent'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
   item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
-const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher', 'takedown'], refs: ['request'], policy: ['policy', 'term'], restrictions: ['term'], researchers: ['researcher'], retrieval: ['retrieval'], permission: ['permission'], copies: ['copy'], takedowns: ['takedown'] };
+const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher', 'takedown'], refs: ['request'], policy: ['policy', 'term'], restrictions: ['term'], researchers: ['researcher'], retrieval: ['retrieval'], permission: ['permission'], copies: ['copy'], takedowns: ['takedown'], sent: ['sent'] };
 // A volunteer sign-in gets less: no preservation entries.
 // Lists about people are read for admins only.
-const PRIVATE = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown'];
+const PRIVATE = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
 const needs = (s, role) => ['job', 'collection', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || []).filter((k) => !role || role === 'admin' || !PRIVATE.includes(k))];
 export const isReady = (s, role) => needs(s, role).every((k) => s.recs?.[k]);
 const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'levels', 'restrictions', 'desc', 'form'];

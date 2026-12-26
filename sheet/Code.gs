@@ -16,7 +16,7 @@ const TABS = {
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
   home: ['Home page', 'id'], collection: ['Collections', 'id'], flag: ['Flags', 'id'],
-  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
+  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], sent: ['From the website', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
 };
 const LOGS = ['log', 'history', 'event']; // these are only added to, never changed
 const PARENTS = { accession: 'accession_no', bulk: 'accession_no', box: 'accession_no', catalog: 'accession_no', log: 'accession_no', history: 'objectid' }; // all others: 'parent'
@@ -49,8 +49,19 @@ function doPost(e) {
     if (!req || typeof req !== 'object') throw refuse('invalid', 'The request could not be read.');
     if (req.fn === 'signIn') return signIn(req.idToken);
     if (req.fn === 'signOut') return signOut(req.session);
+    if (req.fn === 'send') return receive(req);
     return { results: runCalls(req.calls, sessionUser(req.session)) };
   });
+}
+
+// The forms on the public pages: registering as a volunteer or a researcher, and filing a request. Nobody signs in for these, so
+// this only adds a row to the tab "From the website" and answers with its number. An admin decides what happens with it.
+function receive(req) {
+  const v = req.values;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || JSON.stringify(v).length > 20000) throw refuse('invalid', 'The request could not be read.');
+  if (req.trap) throw refuse('invalid', 'This form could not be sent. Leave the last question empty.'); // people do not see that question, but programs fill it in
+  upgrade();
+  return locked(() => ({ number: Rules.makeCore(repo(), 'The public pages').receiveWeb(req.form, v) }));
 }
 
 // Called by the forms in the Sheet's own window. Google says who is using the Sheet.
@@ -72,8 +83,8 @@ function problem(x) {
 // ---- What the forms may ask for: how many answers each call takes, and who may make it.
 // `who` is 'staff' for everyone on the list, 'admin', or a test that says whether these answers need an admin.
 
-const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown'];
-const PRIVATE_KINDS = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown'];
+const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
+const PRIVATE_KINDS = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
 const JOB_STEPS = ['claim', 'progress', 'handover', 'final', 'attach'];
 const reading = (kind) => PRIVATE_KINDS.includes(kind);
 const rule = (count, who) => ({ count, who });
@@ -138,6 +149,7 @@ function runCall(call, me, core) {
   // Only the answers the forms give are passed on. The first is always the name of something, except for a new accession.
   if (known.count && name !== 'createAccession') args[0] = text(args[0]);
   const result = locked(() => {
+    if (args[0] === 'sent' && args[2] === 'accept') { const r = open('sent').find(text(args[1])); if (r && r.kind === 'Volunteer') oneName(r.name, r.email, ''); }
     if (args[0] === 'volunteer' && ['createRecord', 'updateRecord'].includes(name)) { const p = args[2] || {}; oneName(p.name, p.email, name === 'updateRecord' ? args[1] : ''); }
     return core[name](...args.slice(0, known.count));
   });
@@ -293,12 +305,14 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '14';
+const LAYOUT = '15';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
     ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
   researcher: [['identity', 'How identity was confirmed']],
+  request: [['kind', 'Kind of request'], ['visit_on', 'Date of the visit'], ['contact', 'How to reach them']],
+  takedown: [['contact', 'How to reach them']],
   volunteer: [['sign_in', 'May sign in'], ['phone', 'Mobile number'], ['other_contact', 'Another way to reach them']],
   plan: [['storage', 'Where the permanent boxes are']],
   av: [['wanted', 'Headings waiting for an admin']],
@@ -310,7 +324,7 @@ const FIRST_SUB_THEMES = ['Protest', 'Event documentation', 'Meeting or conferen
 
 // The columns of a tab that this script makes, worded like its form.
 const OWN_WORDS = { id: 'ID', parent: 'Belongs to', collection_code: 'Collection', accession_no: 'Accession', status: 'Status', objectid: 'Description ID', wanted: 'Headings waiting for an admin', removed_why: 'Why it was removed', updated_by: 'Changed by', updated_at: 'Changed at', version: 'Version',
-  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', about_kind: 'Kind of record', about_title: 'What it is', flagged_by: 'Flagged by', flagged_on: 'Flagged on', settled_by: 'Settled by', settled_on: 'Settled on', settled_note: 'How it was settled', series: 'Series (ID)', number: 'File number' };
+  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', about_kind: 'Kind of record', about_title: 'What it is', flagged_by: 'Flagged by', flagged_on: 'Flagged on', settled_by: 'Settled by', settled_on: 'Settled on', settled_note: 'How it was settled', kind: 'Kind', received_at: 'Received', became: 'What it became', decided_by: 'Decided by', decided_on: 'Decided on', series: 'Series (ID)', number: 'File number' };
 function columnsOf(kind) {
   const asked = {};
   if (kind !== 'place') Rules.fieldsOf(kind).forEach((f) => { asked[f.name] = f.label; });
@@ -327,15 +341,16 @@ function upgrade() {
       try { book.getSheetByName('Boxes').getRange(1, 1, HEAD, 1).copyTo(tab.getRange(1, column, HEAD, count), { formatOnly: true }); } catch (x) { console.warn(x.message); }
     };
     const label = (tab, column, columns) => { looks(tab, column, columns.length); write(tab, 1, [columns.map((c) => c[1]), columns.map((c) => c[0])], column); };
+    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
+      const tab = book.getSheetByName(name) || book.insertSheet(name);
+      if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
+    });
+    opened = null;
     Object.keys(MORE_COLUMNS).forEach((kind) => {
       const t = open(kind), missing = MORE_COLUMNS[kind].filter((c) => !t.names.includes(c[0])), at = t.names.length;
       if (!missing.length) return;
       if (t.tab.getMaxColumns() < at + missing.length) t.tab.insertColumnsAfter(t.tab.getMaxColumns(), at + missing.length - t.tab.getMaxColumns());
       label(t.tab, at + 1, missing);
-    });
-    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['policy', 'term', 'retrieval', 'permission', 'copy', 'takedown'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
-      const tab = book.getSheetByName(name) || book.insertSheet(name);
-      if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
     });
     opened = null;
     if (!open('heading').rows().length) Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: 'The first list', newId }).addHeadings({ kind: 'sub_theme', items: FIRST_SUB_THEMES.map((heading) => ({ heading })) });

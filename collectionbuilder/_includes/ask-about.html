@@ -1,0 +1,7 @@
+{% comment %} PLMA: the ways to ask about one record or collection. {% include ask-about.html code="PH PLMA/KMU" %} {% endcomment %}
+{%- assign form = '/request.html?about=' | relative_url | append: include.code | replace: ' ', '%20' -%}
+<aside class="ask-about"><h2 class="h5">Ask about this {{ include.what | default: 'record' }}</h2>
+    <a class="btn btn-outline-primary" href="{{ form }}#research">Ask a question or for a copy</a>
+    <a class="btn btn-outline-primary" href="{{ form }}#visit">Ask to visit</a>
+    <a class="btn btn-outline-primary" href="{{ form }}#takedown">Ask to take it down</a>
+</aside>

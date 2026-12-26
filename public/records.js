@@ -1,7 +1,7 @@
 // The rules for everything below and around the box: folder and item lists, arrangement, preservation, digitization,
 // photo indexing, job orders, volunteers, guides, locations, researchers and requests.
 // Used by the website's server and by the practice copy, like public/core.js. Every record here has an `id` and a `parent`.
-import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf, nameErrors, stageName } from './fields.js';
+import { COLLECTIONS, DAYS, DECISIONS, SLOTS, WEB_FORMS, check, fieldsOf, nameErrors, stageName } from './fields.js';
 import { GUIDES, SITES } from './defaults.js';
 import { nameOfRecord } from './waiting.js';
 import { makeArrangement, seriesTree } from './arrangement.js';
@@ -13,7 +13,7 @@ export const KINDS = {
   survey: { label: 'Box survey' }, plan: { label: 'Processing plan' }, place: { label: 'Arrangement entry' }, file: { label: 'Final file' },
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
   researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' }, collection: { label: 'Collection' }, flag: { label: 'Flag' },
-  policy: { label: 'Access policy' }, term: { label: 'Donor term' }, retrieval: { label: 'Retrieval' }, permission: { label: 'Permission' }, copy: { label: 'Copy request' }, takedown: { label: 'Takedown' },
+  policy: { label: 'Access policy' }, term: { label: 'Donor term' }, retrieval: { label: 'Retrieval' }, permission: { label: 'Permission' }, copy: { label: 'Copy request' }, takedown: { label: 'Takedown' }, sent: { label: 'Entry from the website' },
 };
 export const ITEM_KINDS = ['folder', 'sheet', 'print', 'av', 'object'];
 export const NUMBERED = ['sheet', 'print', 'av', 'object']; // these share one run of numbers in a box
@@ -46,6 +46,7 @@ export const LEVELS_OF_WORK = [
 // Hours for each linear foot, by level and by the condition and order of the material.
 export const HOURS = { 1: { poor: [1, 3], avg: [1, 2], exc: [1, 1] }, 2: { poor: [4, 8], avg: [3, 6], exc: [2, 4] }, 3: { poor: [9, 14], avg: [7, 11], exc: [5, 8] } };
 export const RATINGS = [['Physical condition', 'State of the materials and how fast they may decline in this storage.'], ['Quality of housing', 'Boxes and folders: archival, suited to the contents, clearly labeled.'], ['Physical access', 'How well the arrangement lets people reach the material.'], ['Intellectual access', 'How good and how findable the description is.'], ['Research value', 'Combined interest and quality, rated for the whole collection.']];
+const WEB_SHORT = 200, WEB_LONG = 1500, WEB_EACH = 5, WEB_DAY = 40; // the longest answers, and how many forms a day from one address and from everyone
 const PLAN_ALWAYS = ['prep', 'finish', 'ratings', 'created_by_whom', 'gaps'];
 const PLACE = ['goes_to', 'to_check', 'see_also', 'note', 'working_folder', 'staging_box', 'moved_by', 'moved_on', 'file'];
 const PLAN_OTHER = ['storage'];
@@ -60,6 +61,7 @@ export function planActions(p) {
 export function recordActions(kind, r) {
   if ([...ITEM_KINDS, 'treat', 'digi'].includes(kind)) return r.status === 'Removed' ? [{ key: 'restore', label: 'Put it back' }] : [{ key: 'remove', label: 'Remove from the list', note: 'Why is it being removed? The entry is kept, and its number is not used again.' }];
   if (kind === 'researcher') return { Waiting: [{ key: 'approve', label: 'Approve', main: true }], Approved: [{ key: 'end', label: 'End access', note: 'Why is access ending?' }], Ended: [{ key: 'approve', label: 'Approve again' }] }[r.status];
+  if (kind === 'sent') return r.status === 'Waiting' ? [{ key: 'accept', label: 'Accept', main: true }, { key: 'decline', label: 'Decline', note: 'Why? Only admins see this note.' }] : r.status === 'Declined' ? [{ key: 'reopen', label: 'Put it back to waiting' }] : [];
   if (kind === 'flag') return r.status === 'Open' ? [{ key: 'settle', label: 'Settle this flag', main: true, note: 'What was decided or done?' }] : [{ key: 'reopen', label: 'Open it again', note: 'Why is it open again?' }];
   if (kind === 'request') return r.status === 'Open' ? [{ key: 'close', label: 'Mark as answered', main: true }] : [{ key: 'open', label: 'Open it again' }];
   if (kind === 'job') return { Open: [{ key: 'cancel', label: 'Cancel this job', note: 'Why is it cancelled?' }], 'In progress': [{ key: 'release', label: 'Put it back to open', note: 'Why? The next volunteer sees this note.' }], 'Needs review': [{ key: 'approve', label: 'Accept final report and close job', main: true }, { key: 'sendback', label: 'Send back with a note', note: 'What still needs doing?' }], Done: [], Cancelled: [] }[r.status];
@@ -156,10 +158,37 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
   };
   const realCode = (code) => { if (!COLLECTIONS.some((c) => c[0] === code)) throw new Refused('There is no such collection.', { status: 404 }); };
 
+  // What an entry from the website becomes when an admin accepts it: the kind of record, and its answers.
+  const fromWebsite = (r) => {
+    const contact = [r.email, r.phone].filter(Boolean).join(', '), lines = (...all) => all.filter(([, v]) => v).map(([label, v]) => (label ? `${label}: ${v}` : v)).join('\n'), sent = r.received_at.slice(0, 10);
+    const [what] = Object.entries(WEB_FORMS).find(([, w]) => w.kind === r.kind) || [];
+    if (what === 'volunteer') return ['volunteer', { name: r.name, email: r.email, phone: r.phone, days: r.days, sign_in: 'No', agreement: 'Pending', standing: 'Active', notes: lines(['Applied on the website', sent], ['Organization', r.affiliation], ['Would like to help with', r.interests], ['Why', r.purpose]) }];
+    if (what === 'researcher') return ['researcher', { name: r.name, email: r.email, affiliation: r.affiliation, purpose: r.purpose, agreement: 'Not yet signed', notes: lines(['Registered on the website', sent], ['Mobile', r.phone], ['Records in mind', r.records]) }];
+    if (what === 'takedown') return ['takedown', { kind: 'Takedown request', date_received: sent, from_name: r.name, contact, relation: r.relation, about: r.about, reason: r.purpose, removed: 'Not yet', decision: 'Waiting', notes: lines(['Organization', r.affiliation]) }];
+    if (!what) throw new Refused('This entry does not say what it is.');
+    return ['request', { kind: what === 'visit' ? 'Archives visit' : 'Research', visit_on: r.visit_on, researcher: r.name, contact, date_asked: sent, channel: 'Online form', reproduction: 'None', handled_by: who,
+      purpose: lines(['', r.purpose], ['Organization', r.affiliation], ['Records in mind', r.records], ['Asks for', r.wants], ['Office', r.place], ['Another day', r.visit_other], ['Visitors', r.visitors]) }];
+  };
+
   const arrange = makeArrangement({ repo, who, day, Refused, update, add, event, planParts, realCode, valid, core });
 
   return {
     arrange,
+    // From the forms on the public pages, where nobody signs in. Nothing here says what is already on file, and there is a
+    // limit for each day. Takedowns have a limit of their own, so that a flood of other entries cannot shut them out.
+    async receiveWeb(what, input) {
+      if (typeof what !== 'string' || !Object.hasOwn(WEB_FORMS, what)) throw new Refused('Not found.', { status: 404 });
+      const w = WEB_FORMS[what], form = 'web_' + what, { data, errors } = check(form, input);
+      for (const f of fieldsOf(form)) { const most = f.type === 'area' ? WEB_LONG : WEB_SHORT; if (!errors[f.name] && data[f.name].length > most) errors[f.name] = `Keep this under ${most} characters.`; }
+      for (const k of ['visit_on', 'visit_other']) if (data[k] && !errors[k] && data[k] < day()) errors[k] = 'Pick a day that is still to come.';
+      if (data.visitors && !errors.visitors && !(Number(data.visitors) >= 1 && Number(data.visitors) <= 200)) errors.visitors = 'Use a number from 1 to 200.';
+      if (Object.keys(errors).length) throw wrong(errors);
+      const rows = await repo.list('sent'), same = rows.find((r) => r.status === 'Waiting' && r.kind === w.kind && Object.keys(data).every((k) => (r[k] || '') === data[k]));
+      if (same) return same.id; // the button was pressed twice
+      const since = new Date(now().getTime() - 864e5).toISOString(), recent = rows.filter((r) => r.received_at > since);
+      if (recent.filter((r) => r.email.toLowerCase() === data.email.toLowerCase()).length >= WEB_EACH || recent.filter((r) => (r.kind === 'Takedown request') === (what === 'takedown')).length >= WEB_DAY) throw new Refused('The archive has received too many forms today. Please try again tomorrow.');
+      return numbered('sent', 'WEB-', 4, data, { kind: w.kind, status: 'Waiting', received_at: now().toISOString(), became: '', note: '', decided_by: '', decided_on: '' }, 'Sent from the website');
+    },
     listRecords: async (kind) => { known(kind); return (await all(kind)).sort((x, y) => (x.id < y.id ? -1 : 1)); },
     async getRecord(kind, id) {
       known(kind);
@@ -175,6 +204,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         return numbered('job', 'JO-', 3, data, { status: data.give_to ? 'In progress' : 'Open', holder: data.give_to, assigned: data.give_to ? 'yes' : '', next_date: '', next_slot: '', pct: '0', hand_by: '', hand_note: '', items: '' }, data.give_to ? 'Assigned' : 'Posted');
       }
       if (kind === 'collection') throw new Refused('A new collection starts with its first intake.');
+      if (kind === 'sent') throw new Refused('These come from the forms on the public pages.');
       if (kind === 'flag') {
         const about = await aboutOf(data.about);
         if ((await repo.list('flag', data.about)).some((f) => f.status === 'Open' && f.flag === data.flag)) throw wrong({ flag: 'It already has this flag.' });
@@ -203,7 +233,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         await repo.commit([before ? update(kind, before, data) : add(kind, kind, '', data), event(kind, kind, before ? 'Edited' : 'Added')]);
         return kind;
       }
-      if (['plan', 'report', 'survey', 'place', 'file'].includes(kind)) throw new Refused('Not found.', { status: 404 });
+      if (['plan', 'report', 'survey', 'place', 'file', 'sent'].includes(kind)) throw new Refused('Not found.', { status: 404 });
       // A guide or a location that nobody has changed yet is saved for the first time.
       const base = { guide: GUIDES, site: SITES }[kind]?.find((d) => d.id === id), saved = await repo.get(kind, id);
       if (!saved && !base) await need(kind, id);
@@ -250,6 +280,15 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       if (KINDS[kind].on === 'box') {
         if (key === 'remove' && r.objectid) throw new Refused(`It is already described as ${r.objectid}. Take care of that description first.`);
         return void await repo.commit([update(kind, r, { status: key === 'remove' ? 'Removed' : 'Listed', removed_why: note }), log(r.accession_no, key === 'remove' ? 'Removed from a list' : 'Put back on a list', `${id}${note ? ': ' + note : ''}`)]);
+      }
+      if (kind === 'sent') {
+        let became = '';
+        if (key === 'accept') {
+          const [to, answers] = fromWebsite(r);
+          try { became = await this.createRecord(to, '', answers); } catch (e) { if (!e.errors) throw e; throw new Refused(`It could not be accepted. ${Object.values(e.errors)[0]}`); }
+        }
+        await repo.commit([update(kind, r, { status: { accept: 'Accepted', decline: 'Declined', reopen: 'Waiting' }[key], became, note, decided_by: key === 'reopen' ? '' : who, decided_on: key === 'reopen' ? '' : day() }), event(kind, id, a.label, became || note)]);
+        return became;
       }
       if (kind === 'researcher' && key === 'approve') {
         if (r.agreement !== 'Signed') throw new Refused('The terms of use must be signed before approval.');
@@ -388,6 +427,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], sent: ['kind', 'status', 'received_at', 'became', 'note', 'decided_by', 'decided_on'], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

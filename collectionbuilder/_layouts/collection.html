@@ -26,3 +26,4 @@ layout: page
     {% if c.rights_name or c.rights %}<dt class="field">Rights:</dt><dd class="field-value">{{ c.rights_name }}{% if c.rights_name and c.rights %}. {% endif %}{{ c.rights }}</dd>{% endif %}
 </dl></div>
 {% else %}<p class="plma-lead">This collection is not described here yet. It appears when an archivist approves its description.</p>{% endif %}
+{% include ask-about.html code=c.identifier what="collection" %}

@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasForms, putForms } from './public-forms.mjs';
 
 const [base, api, folder] = process.argv.slice(2);
 if (!/^\/[\w.-]+$/.test(base || '') || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api || '')) throw new Error('Use: node tools/build-site.mjs /site-name https://script.google.com/macros/s/.../exec [folder]');
@@ -22,6 +23,8 @@ const google = 'https://script.google.com https://script.googleusercontent.com';
 
 // The finding aids. Their addresses start at the top of a site; here the site is one folder down.
 const publicRules = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'";
+// Only the pages with a form may reach the script in the Sheet.
+const formRules = publicRules.replace("connect-src 'self'", `connect-src 'self' ${google}`), sender = `<script src="${base}/public-form.js"></script>`;
 fs.cpSync(from('public/collections'), to('collections'), { recursive: true });
 fs.mkdirSync(to('collections/media'), { recursive: true });
 fs.cpSync(from('public/fonts'), to('fonts'), { recursive: true });
@@ -30,7 +33,9 @@ for (const f of fs.readdirSync(to('collections'), { recursive: true }).map(Strin
   let text = fs.readFileSync(to('collections/' + f), 'utf8').replace(/(["'(=`])\/(collections|admin|fonts)\//g, `$1${base}/$2/`);
   if (f.endsWith('.html')) {
     const id = path.basename(f, '.html');
-    text = rules(text, publicRules, quiet + (ids.has(id) ? `\n<meta name="plma-record" content="${id}">` : '')).replace('</body>', () => staff + '\n</body>');
+    const form = hasForms(text);
+    if (form) text = putForms(text);
+    text = rules(text, form ? formRules : publicRules, quiet + (ids.has(id) ? `\n<meta name="plma-record" content="${id}">` : '')).replace('</body>', () => staff + (form ? '\n' + sender : '') + '\n</body>');
     // Until the Sheet has its first approved Public record, every page says that what it shows is made up.
     if (source === 'practice') text = text.replace('</header>', '</header>\n<p class="plma-sample">The records on these pages are made-up samples. The archive\'s own records will appear here once they are approved.</p>');
     if (!text.includes('Content-Security-Policy') || !/noindex/.test(text) || !text.includes(staff)) throw new Error(`${f} has lost its safety settings.`);
@@ -45,6 +50,7 @@ fs.writeFileSync(to('collections/built.json'), JSON.stringify({ ...JSON.parse(fs
 // The staff side: the sign-in page and the forms. The records stay in the private Google Sheet.
 const page = (title, body) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${title}</title>\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow">\n<link rel="icon" href="data:,">\n${body}\n</html>\n`;
 fs.copyFileSync(from('site/staff.js'), to('staff.js'));
+fs.copyFileSync(from('site/public-form.js'), to('public-form.js'));
 fs.copyFileSync(from('site/sign-in.js'), to('sign-in.js'));
 fs.writeFileSync(to('sign-in.html'), rules(page('Sign in - PLMA Archive', `<link rel="stylesheet" href="admin/style.css">\n</head>\n<body>\n<main id="card" class="login-card"><h1>Sign in</h1></main>\n${staff}\n<script src="sign-in.js"></script>\n</body>`),
   `default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self'; img-src 'self' data:; connect-src https://accounts.google.com/gsi/ ${google}; base-uri 'none'; form-action 'none'`));

@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '14'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '15'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -263,4 +263,49 @@ test('the Access pages: numbered records, private to admins, and old stage 8 job
   const job = ok(admin('createRecord', 'job', '', { title: 'Sample', collection_code: 'KMU', stage: '7. Access', instructions: 'x', site: 'plma', focal: 'S' }));
   const t = g.tabs.get('Job orders'), col = t.grid[1].indexOf('stage'); t.grid.find((r) => r[0] === job)[col] = '8. Reference';
   assert.equal(ok(admin('listRecords', 'job')).find((j) => j.id === job).stage, '7. Access');
+});
+
+test('the forms on the public pages: anyone may send, only admins see and accept, and nothing else opens', () => {
+  const { g, admin, staff } = ready(); fill(g);
+  const agree = 'Yes, PLMA may use these answers to reply to me', me = { name: 'Sample Person', email: 'person@example.org', phone: '+63 900 000 0000', agree }, soon = new Date(g.clock() + 9 * 864e5).toISOString().slice(0, 10);
+  const send = (form, values, more) => g.post({ fn: 'send', form, values: { ...me, ...values }, ...more }), number = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(Object.keys(r).sort(), ['number', 'ok']); return r.number; };
+  const vols = ok(admin('listRecords', 'volunteer')).length;
+  const v = number(send('volunteer', { purpose: '=1+1', days: 'Mon; Tue', interests: 'Scanning', sign_in: 'Yes', status: 'Accepted' }));
+  assert.equal(v, 'WEB-0001'); assert.equal(number(send('volunteer', { purpose: '=1+1', days: 'Mon; Tue', interests: 'Scanning' })), v, 'pressed twice');
+  const r = number(send('researcher', { purpose: 'A thesis' })), q = number(send('research', { purpose: 'A strike', wants: 'A copy' })), a = number(send('visit', { purpose: 'To see prints', place: 'PLMA Office', visit_on: soon, visitors: '2' }));
+  const t = number(send('takedown', { email: 'other@example.org', about: 'PH PLMA/KMU', purpose: 'I am in it' }));
+  // What is refused.
+  assert.ok(send('volunteer', { purpose: 'x', agree: '' }).errors.agree); assert.ok(send('visit', { purpose: 'x', place: 'Elsewhere', visit_on: '2020-01-01', visitors: '0' }).errors.visit_on);
+  assert.ok(send('research', { purpose: 'x'.repeat(1501) }).errors.purpose); assert.equal(send('research', { purpose: 'x' }, { trap: 'x' }).ok, false);
+  for (const form of ['sent', 'accession', 'constructor', '', null, ['research']]) assert.equal(send(form, { purpose: 'x' }).ok, false, String(form));
+  for (const values of [null, [], 'x', { purpose: 'x'.repeat(30000) }]) assert.equal(g.post({ fn: 'send', form: 'research', values }).ok, false);
+  number(send('research', { purpose: 'five' })); assert.match(send('research', { purpose: 'six' }).message, /too many/, 'five a day from one address');
+  // Nobody but an admin sees them, and the public feed does not have them.
+  assert.equal(staff('listRecords', 'sent').error, 'role'); assert.equal(staff('actRecord', 'sent', v, 'accept', {}, 1).error, 'role'); assert.equal(g.post({ calls: [['listRecords', 'sent']] }).error, 'signin');
+  assert.ok(!g.get({ what: 'public' }).includes('person@example.org')); assert.equal(admin('createRecord', 'sent', '', me).ok, false); assert.equal(admin('updateRecord', 'sent', v, me, 1).ok, false);
+  assert.equal(ok(admin('listRecords', 'volunteer')).length, vols, 'nothing is made before an admin accepts');
+  assert.equal(ok(admin('listWaiting')).approval.filter((x) => x.group === 'sent').length, 6);
+  const accept = (id) => { ok(admin('actRecord', 'sent', id, 'accept', {}, 1)); return ok(admin('listRecords', 'sent')).find((x) => x.id === id).became; }, find = (kind, id) => ok(admin('listRecords', kind)).find((x) => x.id === id);
+  const vol = find('volunteer', accept(v)); assert.deepEqual([vol.name, vol.sign_in, vol.agreement, vol.days], ['Sample Person', 'No', 'Pending', 'Mon; Tue']); assert.match(vol.notes, /=1\+1/);
+  assert.equal(find('researcher', accept(r)).status, 'Waiting');
+  const asked = find('request', accept(q)); assert.deepEqual([asked.kind, asked.channel, asked.contact, asked.handled_by], ['Research', 'Online form', 'person@example.org, +63 900 000 0000', 'Test Admin']);
+  const visit = find('request', accept(a)); assert.deepEqual([visit.kind, visit.visit_on], ['Archives visit', soon]); assert.match(visit.purpose, /PLMA Office/);
+  const down = find('takedown', accept(t)); assert.deepEqual([down.from_name, down.decision, down.removed, down.contact.split(',')[0]], ['Sample Person', 'Waiting', 'Not yet', 'other@example.org']);
+  assert.equal(admin('actRecord', 'sent', v, 'accept', {}, 2).ok, false, 'only once');
+  // The same person again: a clear answer, and the entry stays.
+  g.clock = () => Date.now() + 2 * 864e5;
+  const again = number(send('researcher', { purpose: 'Another thesis' })), late = g.form(['actRecord', 'sent', again, 'accept', {}, 1])[0];
+  assert.match(late.message, /already on the list/); assert.equal(g.form(['listRecords', 'sent'])[0].result.find((x) => x.id === again).status, 'Waiting');
+  assert.equal(g.form(['actRecord', 'sent', again, 'decline', { note: '' }, 1])[0].ok, false); assert.equal(g.form(['actRecord', 'sent', again, 'decline', { note: 'Twice' }, 1])[0].ok, true);
+  // A flood of other forms does not shut out a takedown.
+  for (let i = 0; i < 45; i++) send('research', { email: `p${i}@example.org`, purpose: 'x' });
+  assert.match(send('research', { email: 'late@example.org', purpose: 'x' }).message, /too many/); number(send('takedown', { email: 'late@example.org', about: 'x', purpose: 'x' }));
+});
+
+test('a sheet from version 14 gets the new tab and columns once', () => {
+  const { g, admin } = ready(); ok(admin('listRecords', 'request'));
+  const names = (kind) => g.run(`open('${kind}').names`);
+  for (const n of ['kind', 'visit_on', 'contact']) assert.ok(names('request').includes(n), n);
+  assert.equal(names('takedown').filter((n) => n === 'contact').length, 1); assert.ok(names('sent').includes('received_at'));
+  g.run("PropertiesService.getScriptProperties().setProperty('layout', '14')"); const before = names('takedown').length; ok(admin('listRecords', 'takedown')); assert.equal(names('takedown').length, before);
 });

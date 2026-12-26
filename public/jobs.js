@@ -3,6 +3,7 @@ import { h, Component } from './preact.js';
 import { COLLECTIONS, FORMS, SLOTS, collectionName } from './fields.js';
 import { canWork, isClear, isOverdue, list, recordActions, reportDue, weekday } from './records.js';
 import { openWork, workPages } from './program.js';
+import { sentNote } from './admin-pages.js';
 import { PhotoBox, bar, button, chips, csvLink, facts, head, link, need, note, panel, pickOne, pill, progress, table, tiles } from './parts.js';
 import { ask, plural, toast, today, when } from './ui.js';
 
@@ -173,6 +174,6 @@ export function volunteersPage(app, nav) {
   if (st.x === 'new' || rec) return h('div', { class: 'stack narrow' }, head({ back: ['All volunteers', back], title: rec ? rec.name : 'Add a volunteer' }),
     rec && h('p', { class: 'panel' }, `${plural(active(rec), 'active job')} · ${hours(rec)} hours logged in ${plural(reports.filter((r) => r.volunteer === rec.id).length, 'report')}.`),
     app.makeForm(`vol-${rec?.id || 'new'}-${rec?.version || 0}`, { kind: 'volunteer', rec: rec || null, values: rec || {}, noPhotos: true, cancel: back, label: rec ? 'Save changes' : 'Add volunteer', save: (v, version) => (rec ? store.updateRecord('volunteer', rec.id, v, version) : store.createRecord('volunteer', '', v)), saved: (id, v) => { toast(`${v.name} is saved.`); back(); } }));
-  return h('div', { class: 'stack' }, head({ title: 'Manage Volunteers', lead: 'Everyone who does archive work. To let someone sign in on the website, open their name and set "May sign in" to Yes. It works once their agreement is signed, and stops when they are paused or have left.', side: app.props.role !== 'staff' && button('+ Add a volunteer', nav('vols', { x: 'new' }), true) }),
+  return h('div', { class: 'stack' }, head({ title: 'Manage Volunteers', lead: 'Everyone who does archive work. To let someone sign in on the website, open their name and set "May sign in" to Yes. It works once their agreement is signed, and stops when they are paused or have left.', side: app.props.role !== 'staff' && button('+ Add a volunteer', nav('vols', { x: 'new' }), true) }), sentNote(app, nav, ['Volunteer']),
     vols.length ? table(['Name', 'Email', 'Trained in', 'Agreement', 'Signs in', 'Active jobs', 'Hours logged', 'Status'], vols.map((v) => [app.props.role === 'staff' ? v.name : link(v.name, nav('vols', { x: v.id })), v.email, v.skills || 'Not yet trained', v.agreement, v.sign_in === 'Yes' ? (canWork(v) ? 'Yes' : 'Not yet') : 'No', active(v), hours(v), canWork(v) ? pill('Active', 'green') : pill(v.standing === 'Active' ? 'Cannot claim yet' : v.standing, 'amber')]), 860) : note('No volunteers yet.'), bar(csvLink(store, 'volunteer', 'Volunteers (CSV)')));
 }

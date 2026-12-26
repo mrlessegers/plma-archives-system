@@ -5,6 +5,7 @@ import { RIGHTS, fieldsOf } from './fields.js';
 import { recordActions } from './records.js';
 import { bar, button, csvLink, facts, head, lines, link, need, note, panel, pill, table, tiles } from './parts.js';
 import { ask, plural, toast, today } from './ui.js';
+import { sentNote } from './admin-pages.js';
 
 const OVER = 'Access';
 // A form of one of these records, new or saved.
@@ -74,7 +75,7 @@ export function researchersPage(app, nav) {
   const rec = people.find((r) => r.id === st.x), step = (r, a) => async () => { const got = a.note ? await ask({ title: `${a.label}: ${r.name}`, label: a.note, ok: a.label, required: true }) : { note: '' }; if (got) app.change(() => store.actRecord('researcher', r.id, a.key, { note: got.note }, r.version), 'Saved.'); };
   if (st.x === 'new' || rec) return h('div', { class: 'stack narrow' }, head({ back: [title, back], title: rec ? rec.name : 'Add a researcher', lead: rec ? '' : 'They start as waiting. Approve them once the terms of use are signed.' }), simple(app, 'researcher', rec || null, {}, back));
   const state = (r) => (r.status === 'Approved' && r.access_until && r.access_until < now ? pill('Date has passed', 'red') : pill(r.status, { Waiting: 'amber', Approved: 'green', Ended: 'grey' }[r.status]));
-  return h('div', { class: 'stack' }, head({ over: OVER, title, lead: 'Registration, signed terms, approval and renewal. This list is the record of who was approved. It does not let anyone sign in.', side: button('+ Add a researcher', nav('researchers', { x: 'new' }), true) }),
+  return h('div', { class: 'stack' }, head({ over: OVER, title, lead: 'Registration, signed terms, approval and renewal. This list is the record of who was approved. It does not let anyone sign in.', side: button('+ Add a researcher', nav('researchers', { x: 'new' }), true) }), sentNote(app, nav, ['Researcher']),
     people.length ? table(['Name', 'Topic', 'Terms of use', 'Access ends', 'Status', ''], people.map((r) => [link(r.name, nav('researchers', { x: r.id })), r.purpose, r.agreement, r.access_until || 'No end date', state(r), bar(recordActions('researcher', r).map((a) => button(a.label, step(r, a), a.main)))]), 860) : note('No researchers yet.'), bar(csvLink(store, 'researcher', 'Researchers (CSV)')));
 }
 
@@ -102,7 +103,7 @@ function plainPage(kind) {
     const rec = all.find((r) => r.id === st.x), choices = { box: boxes.map((b) => [b.container_id, `${b.container_id} · ${b.main_format}`]) };
     const person = kind === 'retrieval' ? { taken_by: who } : {};
     if (st.x === 'new' || rec) return h('div', { class: 'stack narrow' }, head({ back: [p.title, back], title: rec ? rec.id : p.add.slice(2) }), simple(app, kind, rec || null, { ...p.start(), ...person }, back, { choices }));
-    return h('div', { class: 'stack' }, head({ over: p.over, title: p.title, lead: p.lead, side: button(p.add, nav(page, { x: 'new' }), true) }),
+    return h('div', { class: 'stack' }, head({ over: p.over, title: p.title, lead: p.lead, side: button(p.add, nav(page, { x: 'new' }), true) }), kind === 'takedown' && sentNote(app, nav, ['Takedown request']),
       all.length ? table(p.cols, [...all].reverse().map((r) => [link(r.id, nav(page, { x: r.id })), ...p.row(r)]), 860) : note('Nothing is logged yet.'),
       bar(csvLink(store, kind, 'Download (CSV)'), all.length > 0 && button('Print this list', nav('print', { x: kind }))));
   };
