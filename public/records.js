@@ -64,6 +64,7 @@ export function planActions(p) {
 export function recordActions(kind, r) {
   if ([...ITEM_KINDS, 'treat', 'digi'].includes(kind)) return r.status === 'Removed' ? [{ key: 'restore', label: 'Put it back' }] : [{ key: 'remove', label: 'Remove from the list', note: 'Why is it being removed? The entry is kept, and its number is not used again.' }];
   if (kind === 'researcher') return { Waiting: [{ key: 'approve', label: 'Approve', main: true }], Approved: [{ key: 'end', label: 'End access', note: 'Why is access ending?' }], Ended: [{ key: 'approve', label: 'Approve again' }] }[r.status];
+  if (['sent', 'request'].includes(kind) && r.status === 'Binned') return [{ key: 'restore', label: 'Put it back', main: true }];
   if (kind === 'sent') return r.status === 'Waiting' ? [{ key: 'accept', label: r.kind === 'Donation offer' ? 'Take it in' : 'Accept', main: true }, { key: 'decline', label: 'Decline', note: 'Why? Only admins see this note.' }] : r.status === 'Declined' ? [{ key: 'reopen', label: 'Put it back to waiting' }] : [];
   if (kind === 'flag') return r.status === 'Open' ? [{ key: 'settle', label: 'Settle this flag', main: true, note: 'What was decided or done?' }] : [{ key: 'reopen', label: 'Open it again', note: 'Why is it open again?' }];
   if (kind === 'request') return r.status === 'Open' ? [{ key: 'close', label: 'Mark as answered', main: true }] : [{ key: 'open', label: 'Open it again' }];
@@ -72,6 +73,24 @@ export function recordActions(kind, r) {
     return { Draft: [{ key: 'publish', label: 'Publish on the website', main: true }, { key: 'remove', label: 'Delete' }], Published: [{ key: 'unpublish', label: 'Take it off the website' }], Removed: [{ key: 'restore', label: 'Put it back as a draft' }] }[r.status];
   }
   return [];
+}
+// PLMA's periods. A form that was declined or never answered goes to the waste bin after a year, and an accepted research or
+// visit request after three years. Six months later what is in the bin is deleted for good. Only admins see the bin, and can
+// put an entry back until then. Takedowns are kept for good.
+export const KEEP_DAYS = 365, KEEP_REQUEST_DAYS = 1095, BIN_DAYS = 183, EMPTY_BIN = true;
+export const daysBefore = (today, days) => new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10);
+const REQUESTS = ['Research request', 'Archives visit'];
+// `kind` is 'sent', a form from the website, or 'request', an entry under Research requests.
+export function binDue(kind, r, today) {
+  let from, keep = KEEP_REQUEST_DAYS;
+  if (kind === 'request') { if (!['Open', 'Answered'].includes(r.status)) return false; from = r.date_asked; }
+  else if (r.kind === 'Takedown request') return false;
+  else if (r.status === 'Waiting') { from = r.received_at; keep = KEEP_DAYS; }
+  else if (r.status === 'Declined') { from = r.decided_on; keep = KEEP_DAYS; }
+  else if (r.status === 'Accepted' && REQUESTS.includes(r.kind)) from = r.decided_on;
+  else return false;
+  const since = [from, r.restored_on].map((d) => String(d || '').slice(0, 10)).sort().pop();
+  return /^\d{4}-\d{2}-\d{2}$/.test(since) && since <= daysBefore(today, keep);
 }
 export const PUBLISHED = ['post', 'program']; // written as drafts, and public once published
 export const canWork = (v) => v?.standing === 'Active' && v.agreement === 'Signed';
@@ -290,6 +309,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         if (key === 'remove' && r.objectid) throw new Refused(`It is already described as ${r.objectid}. Take care of that description first.`);
         return void await repo.commit([update(kind, r, { status: key === 'remove' ? 'Removed' : 'Listed', removed_why: note }), log(r.accession_no, key === 'remove' ? 'Removed from a list' : 'Put back on a list', `${id}${note ? ': ' + note : ''}`)]);
       }
+      if (['sent', 'request'].includes(kind) && key === 'restore') return void await repo.commit([update(kind, r, { status: r.was || 'Waiting', was: '', binned_on: '', restored_on: day() }), event(kind, id, a.label)]);
       if (kind === 'sent') {
         let became = '';
         if (key === 'accept') {
@@ -314,6 +334,16 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       const data = kind === 'job' ? { cancel: { status: 'Cancelled' }, release: { status: 'Open', holder: '', assigned: '', give_to: '', next_date: '', next_slot: '', hand_by: 'an admin', hand_note: note }, approve: { status: 'Done', pct: '100', closed_at: day() }, sendback: { status: 'In progress', next_date: '', next_slot: '', back_note: note } }[key]
         : { status: { approve: 'Approved', end: 'Ended', close: 'Answered', open: 'Open' }[key] };
       await repo.commit([update(kind, r, data), event(kind, id, a.label, note)]);
+    },
+
+    // Run by the script once a day. Says how many entries it moved.
+    async tidy() {
+      const ops = [];
+      for (const kind of ['sent', 'request']) {
+        for (const r of (await repo.list(kind)).filter((x) => binDue(kind, x, day()))) ops.push(update(kind, r, { status: 'Binned', was: r.status, binned_on: day() }), event(kind, r.id, 'Moved to the waste bin'));
+      }
+      if (ops.length) await repo.commit(ops);
+      return ops.length / 2;
     },
 
     // ---- Arrangement
@@ -440,6 +470,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], sent: ['kind', 'status', 'received_at', 'became', 'note', 'decided_by', 'decided_on'], post: ['status', 'published_on'], program: ['status', 'published_on'], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], request: ['status', 'was', 'binned_on', 'restored_on'], sent: ['kind', 'status', 'received_at', 'became', 'note', 'decided_by', 'decided_on', 'was', 'binned_on', 'restored_on'], post: ['status', 'published_on'], program: ['status', 'published_on'], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

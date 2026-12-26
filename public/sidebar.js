@@ -33,6 +33,7 @@ const TREE = [
     page('approvals', 'View For Approval', 'approvals', {}, { admin: true, waits: true }),
     page('sent', 'From the website', 'sent', { x: '' }, boss),
     page('donations', 'Manage donation offers', 'donations', { x: '' }, boss),
+    page('bin', 'Waste bin', 'bin', { x: '' }, boss),
     page('flagged', 'View Flagged Items', 'flagged', { x: '' }, { admin: true, open: true, kids: FLAG_PAGES.map(([x, label]) => page('flag-' + x, label, 'flagged', { x }, { admin: true, flags: x })) }),
     page('print', 'Print Management', 'print', { x: '' }, admin),
     page('staff', 'Staff accounts', 'staff', {}, admin)] },

@@ -1,7 +1,7 @@
 // The admin's lists: what waits for approval, and what is flagged. And the way to put a flag on the record that is open.
 import { h, Component } from './preact.js';
 import { FLAGS_FOR, WEB_FORMS, collectionName, fieldsOf } from './fields.js';
-import { recordActions } from './records.js';
+import { BIN_DAYS, recordActions } from './records.js';
 import { APPROVALS, FLAG_PAGES, LISTED } from './waiting.js';
 import { bar, button, chips, csvLink, facts, head, link, need, note, panel, pill, table, tiles } from './parts.js';
 import { ask, plural, toast, when } from './ui.js';
@@ -18,7 +18,7 @@ export function approvalsPage(app, nav) {
   const all = st.waiting.approval, f = st.ap || '', of = (k) => all.filter((r) => r.group === k), words = Object.fromEntries(APPROVALS);
   const way = { desc: (r) => nav('form', { rid: r.id, under: '' }), index: (r) => nav('form', { rid: r.id, under: '' }), plan: (r) => nav('arr', { x: r.id }), report: (r) => nav('tasks', { x: r.id }), researcher: (r) => nav('researchers', { x: r.id }), permission: (r) => nav('permission', { x: r.id }), takedown: (r) => nav('takedowns', { x: r.id }), sent: (r) => nav('sent', { x: r.id }), heading: () => nav('headings', { x: '' }) };
   return h('div', { class: 'stack' }, head({ title, lead: `${all.length} waiting. Open each one to approve it or send it back. The oldest are first.` }),
-    tiles([{ n: all.length, label: 'All', on: !f, go: () => app.setState({ ap: '' }) }, ...APPROVALS.map(([k, label]) => ({ n: of(k).length, label, on: f === k, go: () => app.setState({ ap: k }) }))]),
+    tiles([{ n: live.length, label: 'All', on: !f, go: () => app.setState({ ap: '' }) }, ...APPROVALS.map(([k, label]) => ({ n: of(k).length, label, on: f === k, go: () => app.setState({ ap: k }) }))]),
     all.length ? table(['What waits', 'Kind', 'Collection', 'Sent by', 'When', ''], (f ? of(f) : all).map((r) => [h('span', null, link(r.title || r.id, way[r.group](r)), r.note && [h('br'), h('span', { class: 'note' }, r.note)]), words[r.group], r.collection_code ? collectionName(r.collection_code) : '', r.by, r.at ? when(r.at) : '', button('Open', way[r.group](r))]), 820, 'Nothing of this kind is waiting.') : note('Nothing is waiting for you.'));
 }
 
@@ -63,22 +63,35 @@ function regretLetter(rec) {
 const intakeFrom = (r) => ({ id: r.id, source_name: r.name, method: 'Donation', extent_received: r.extent, formats_included: r.formats, custodial_history: r.purpose, donor_restrictions: r.restrictions, condition_notes: [r.condition && `Donor says: ${r.condition}`, r.years && `Years: ${r.years}`].filter(Boolean).join('. ') });
 export const donationsPage = (app, nav) => sentPage(app, nav, 'donations');
 
+// Old forms and requests. They are put there by themselves, and deleted for good six months later.
+export function binPage(app, nav) {
+  const title = 'Waste bin', shut = adminOnly(app, title), { sent, request } = app.data().recs;
+  if (shut) return shut;
+  if (!sent || !request) return need(app);
+  const rows = [...sent.map((r) => ['sent', r, 'sent', r.kind, r.name, r.email]), ...request.map((r) => ['request', r, 'refs', `${r.kind || 'Research'} request`, r.researcher, r.contact])]
+    .filter(([, r]) => r.status === 'Binned').sort(([, a], [, b]) => (a.binned_on < b.binned_on ? 1 : -1));
+  const back = (kind, r) => () => app.change(() => app.props.store.actRecord(kind, r.id, 'restore', { note: '' }, r.version), 'Put back.');
+  const ends = (d) => new Date(Date.parse(d + 'T00:00:00Z') + BIN_DAYS * 864e5).toISOString().slice(0, 10);
+  return h('div', { class: 'stack' }, head({ title, lead: 'Forms that were declined or never answered for a year, and research and visit requests older than three years. They move here by themselves and are deleted for good six months later, unless you put them back. Takedowns are never moved here.' }),
+    rows.length ? table(['No.', 'Kind', 'From', 'Was', 'Moved here', 'Deleted after', ''], rows.map(([kind, r, screen, what, name, contact]) => [link(r.id, nav(screen, { x: r.id })), what, h('span', null, name, h('br'), h('span', { class: 'note' }, contact)), r.was, r.binned_on, ends(r.binned_on), button('Put it back', back(kind, r))]), 860) : note('The waste bin is empty.'));
+}
+
 export function sentPage(app, nav, screen = 'sent') {
-  const offers = screen === 'donations', { st, recs } = app.data(), title = offers ? 'Manage donation offers' : 'From the website', shut = adminOnly(app, title), all = recs.sent && recs.sent.filter((r) => !offers || r.kind === 'Donation offer'), back = nav(screen, { x: '' });
+  const offers = screen === 'donations', { st, recs } = app.data(), title = offers ? 'Manage donation offers' : 'From the website', shut = adminOnly(app, title), all = recs.sent && recs.sent.filter((r) => !offers || r.kind === 'Donation offer'), live = all && all.filter((r) => r.status !== 'Binned'), back = nav(screen, { x: '' });
   if (shut) return shut;
   if (!all) return need(app);
-  const rec = all.find((r) => r.id === st.x), became = (r) => r.became && link(r.became, nav(SENT_TO[r.became.split('-')[0]], { x: r.became })), state = (r) => pill(r.status, { Waiting: 'amber', Accepted: 'green', Declined: 'grey' }[r.status]);
+  const rec = all.find((r) => r.id === st.x), became = (r) => r.became && link(r.became, nav(SENT_TO[r.became.split('-')[0]], { x: r.became })), state = (r) => pill(r.status === 'Binned' ? 'In the waste bin' : r.status, { Waiting: 'amber', Accepted: 'green', Declined: 'grey', Binned: 'grey' }[r.status]);
   const step = (r, a) => async () => { const got = a.note ? await ask({ title: `${a.label}: ${r.name}`, label: a.note, ok: a.label, required: true }) : { note: '' }; if (got) app.change(() => app.props.store.actRecord('sent', r.id, a.key, { note: got.note }, r.version), a.key === 'accept' ? 'Accepted.' : 'Saved.'); };
   if (rec) {
     const [key, form] = Object.entries(WEB_FORMS).find(([, w]) => w.kind === rec.kind) || ['', null];
     return h('div', { class: 'stack narrow' }, head({ back: [title, back], over: `${rec.id} · ${when(rec.received_at)}`, title: `${rec.kind}: ${rec.name}` }), h('div', null, state(rec), ' ', became(rec)),
       note('Anyone can fill in these forms, so check who it is before you accept.', rec.status === 'Waiting' && form ? ' ' + SENT_WORDS[form.becomes] : ''),
-      facts(fieldsOf(key ? 'web_' + key : 'sent').filter((f) => f.name !== 'agree'), rec), rec.status !== 'Waiting' && note([`${rec.status} by ${rec.decided_by} on ${rec.decided_on}.`, rec.note].filter(Boolean).join(' ')),
+      facts(fieldsOf(key ? 'web_' + key : 'sent').filter((f) => f.name !== 'agree'), rec), !['Waiting', 'Binned'].includes(rec.status) && note([`${rec.status} by ${rec.decided_by} on ${rec.decided_on}.`, rec.note].filter(Boolean).join(' ')),
       bar(recordActions('sent', rec).map((a) => button(a.label, step(rec, a), a.main)),
         rec.kind === 'Donation offer' && rec.status === 'Accepted' && button('Start the intake', () => app.setState({ screen: 'flow', edit: '', seed: intakeFrom(rec) }), true)),
       rec.kind === 'Donation offer' && rec.status === 'Declined' && regretLetter(rec));
   }
-  const f = st.sf ?? 'Waiting', rows = all.filter((r) => !f || r.status === f).sort((a, b) => (a.received_at < b.received_at ? 1 : -1));
+  const f = st.sf ?? 'Waiting', rows = live.filter((r) => !f || r.status === f).sort((a, b) => (a.received_at < b.received_at ? 1 : -1));
   return h('div', { class: 'stack' }, head({ title, lead: offers ? 'Materials people have offered to give. Open one to take it in, which leads to Intake, or to decline it with a letter of regret.' : 'Donation offers, volunteer and researcher registrations, research requests, visits and takedowns that people sent with the forms on the public pages. Open one to accept or decline it. Nobody is emailed, so reply to the person yourself.' }),
     tiles([...['Waiting', 'Accepted', 'Declined'].map((s) => ({ n: all.filter((r) => r.status === s).length, label: s, on: f === s, go: () => app.setState({ sf: s }) })), { n: all.length, label: 'All', on: !f, go: () => app.setState({ sf: '' }) }]),
     rows.length ? table(['No.', 'Kind', 'From', 'Received', 'Status', 'Became'], rows.map((r) => [link(r.id, nav(screen, { x: r.id })), r.kind, h('span', null, r.name, h('br'), h('span', { class: 'note' }, r.email)), when(r.received_at), state(r), became(r)]), 760) : note('Nothing here.'),

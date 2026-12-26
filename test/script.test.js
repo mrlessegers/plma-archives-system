@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '18'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '19'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -320,4 +320,26 @@ test('staff and volunteers never learn who people outside the team are', () => {
   const kept = ok(admin('getAccession', no)).acc;
   assert.deepEqual([kept.source_name, kept.immediate_source, kept.custodial_history, kept.extent_received], ['Made-up Donor', 'Made-up Relative', 'Made-up House', '2 boxes']);
   for (const kind of ['researcher', 'request', 'takedown', 'sent', 'copy', 'permission', 'retrieval']) for (const call of [['listRecords', kind], ['exportRows', kind]]) assert.equal(staff(...call).error, 'role', call.join());
+});
+
+test('old forms and requests go to the waste bin, and leave it for good six months later', () => {
+  const { g, admin, staff } = ready(), ago = (days) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  admin('me');
+  const put = (kind, row) => { const names = g.run(`open('${kind}').names`); g.tabs.get(g.run(`TABS['${kind}'][0]`)).grid.push(names.map((n) => String(row[n] ?? ''))); g.run('opened = null'); };
+  const sent = (id, more) => put('sent', { id, kind: 'Volunteer', name: 'Made-up ' + id, email: id + '@example.org', status: 'Waiting', received_at: ago(400) + 'T00:00:00.000Z', version: '1', ...more });
+  sent('WEB-0001'); sent('WEB-0002', { status: 'Declined', decided_on: ago(366) }); sent('WEB-0003', { status: 'Declined', decided_on: ago(30) });
+  sent('WEB-0004', { kind: 'Takedown request', received_at: ago(2000) }); sent('WEB-0005', { status: 'Accepted', decided_on: ago(2000) });
+  sent('WEB-0006', { kind: 'Research request', status: 'Accepted', decided_on: ago(1100) }); sent('WEB-0007', { kind: 'Archives visit', status: 'Accepted', decided_on: ago(1000) });
+  put('request', { id: 'REF-2000-001', researcher: 'Made-up', date_asked: ago(1100), status: 'Answered', version: '1' }); put('request', { id: 'REF-2000-002', researcher: 'Made-up', date_asked: ago(100), status: 'Open', version: '1' });
+  const states = (kind) => Object.fromEntries(ok(admin('listRecords', kind)).map((r) => [r.id, r.status]));
+  const nextDay = () => { g.props.delete('tidied'); admin('me'); };
+  nextDay();
+  assert.deepEqual(states('sent'), { 'WEB-0001': 'Binned', 'WEB-0002': 'Binned', 'WEB-0003': 'Declined', 'WEB-0004': 'Waiting', 'WEB-0005': 'Accepted', 'WEB-0006': 'Binned', 'WEB-0007': 'Accepted' });
+  assert.deepEqual(states('request'), { 'REF-2000-001': 'Binned', 'REF-2000-002': 'Open' });
+  assert.equal(staff('actRecord', 'sent', 'WEB-0001', 'restore', {}, 2).error, 'role');
+  ok(admin('actRecord', 'sent', 'WEB-0001', 'restore', {}, 2)); nextDay(); assert.equal(states('sent')['WEB-0001'], 'Waiting');
+  const age = (kind, id) => { const t = g.tabs.get(g.run(`TABS['${kind}'][0]`)), names = g.run(`open('${kind}').names`); t.grid.find((r) => r.includes(id))[names.indexOf('binned_on')] = ago(184); g.run('opened = null'); };
+  age('sent', 'WEB-0002'); age('request', 'REF-2000-001'); nextDay();
+  assert.deepEqual(Object.keys(states('sent')), ['WEB-0001', 'WEB-0003', 'WEB-0004', 'WEB-0005', 'WEB-0006', 'WEB-0007']);
+  assert.deepEqual(Object.keys(states('request')), ['REF-2000-002']);
 });

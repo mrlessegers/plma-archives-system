@@ -71,7 +71,7 @@ export function referencePage(app, nav) {
   if (!all) return need(app);
   const rec = all.find((r) => r.id === st.x);
   if (st.x === 'new' || rec) return h('div', { class: 'stack narrow' }, head({ back: ['Research requests', back], title: rec ? rec.id : 'Log a request' }), simple(app, 'request', rec || null, { date_asked: today(), handled_by: who }, back));
-  const years = [...new Set(all.map((r) => r.date_asked.slice(0, 4)))].sort().reverse(), year = st.ry || years[0] || today().slice(0, 4), mine = all.filter((r) => r.date_asked.startsWith(year)).sort((a, b) => (a.id < b.id ? 1 : -1)), sum = (k) => mine.reduce((n, r) => n + Number(r[k] || 0), 0), f = st.rf || '';
+  const kept = all.filter((r) => r.status !== 'Binned'), years = [...new Set(kept.map((r) => r.date_asked.slice(0, 4)))].sort().reverse(), year = st.ry || years[0] || today().slice(0, 4), mine = kept.filter((r) => r.date_asked.startsWith(year)).sort((a, b) => (a.id < b.id ? 1 : -1)), sum = (k) => mine.reduce((n, r) => n + Number(r[k] || 0), 0), f = st.rf || '';
   const used = {}; mine.forEach((r) => (r.records_used || '').split(/[;\n]/).map((x) => x.trim()).filter(Boolean).forEach((x) => { used[x] = (used[x] || 0) + 1; }));
   const top = Object.entries(used).sort((a, b) => b[1] - a[1]).slice(0, 8);
   return h('div', { class: 'stack' }, head({ over: 'Reference', title: 'Research requests', lead: 'Log every research request, so you know who used what and can report on use.', side: button('+ Log a request', nav('refs', { x: 'new' }), true) }), sentNote(app, nav, ['Research request', 'Archives visit']),

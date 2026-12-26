@@ -61,6 +61,7 @@ function receive(req) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || JSON.stringify(v).length > 20000) throw refuse('invalid', 'The request could not be read.');
   if (req.trap) throw refuse('invalid', 'This form could not be sent. Leave the last question empty.'); // people do not see that question, but programs fill it in
   upgrade();
+  tidy();
   return locked(() => ({ number: Rules.makeCore(repo(), 'The public pages').receiveWeb(req.form, v) }));
 }
 
@@ -128,6 +129,7 @@ const text = (v) => { if (typeof v !== 'string' || !v || v.length > 300) throw r
 function runCalls(calls, me) {
   if (!Array.isArray(calls) || !calls.length || calls.length > MAX_CALLS) throw refuse('invalid', 'The request could not be read.');
   upgrade();
+  tidy();
   const core = Rules.makeCore(repo(), me.name);
   const all = () => calls.map((call) => { try { return { ok: true, result: runCall(call, me, core) }; } catch (x) { return problem(x); } });
   // A page asks for several lists at once. They are read together, so that each tab is opened once.
@@ -324,14 +326,16 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '18';
+const LAYOUT = '19';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
     ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
   researcher: [['identity', 'How identity was confirmed']],
-  sent: [['formats', 'What kinds of material'], ['extent', 'How much there is'], ['years', 'Years covered'], ['ownership', 'Are they yours to give?'], ['condition', 'Condition'], ['restrictions', 'What should stay closed'], ['other', 'Anything else']],
-  request: [['kind', 'Kind of request'], ['visit_on', 'Date of the visit'], ['contact', 'How to reach them']],
+  sent: [['formats', 'What kinds of material'], ['extent', 'How much there is'], ['years', 'Years covered'], ['ownership', 'Are they yours to give?'], ['condition', 'Condition'], ['restrictions', 'What should stay closed'], ['other', 'Anything else'],
+    ['was', 'Status before the waste bin'], ['binned_on', 'Moved to the waste bin on'], ['restored_on', 'Taken out of the waste bin on']],
+  request: [['kind', 'Kind of request'], ['visit_on', 'Date of the visit'], ['contact', 'How to reach them'],
+    ['was', 'Status before the waste bin'], ['binned_on', 'Moved to the waste bin on'], ['restored_on', 'Taken out of the waste bin on']],
   takedown: [['contact', 'How to reach them']],
   volunteer: [['sign_in', 'May sign in'], ['phone', 'Mobile number'], ['other_contact', 'Another way to reach them']],
   plan: [['storage', 'Where the permanent boxes are']],
@@ -344,7 +348,7 @@ const FIRST_SUB_THEMES = ['Protest', 'Event documentation', 'Meeting or conferen
 
 // The columns of a tab that this script makes, worded like its form.
 const OWN_WORDS = { id: 'ID', parent: 'Belongs to', collection_code: 'Collection', accession_no: 'Accession', status: 'Status', objectid: 'Description ID', wanted: 'Headings waiting for an admin', removed_why: 'Why it was removed', updated_by: 'Changed by', updated_at: 'Changed at', version: 'Version',
-  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', about_kind: 'Kind of record', about_title: 'What it is', flagged_by: 'Flagged by', flagged_on: 'Flagged on', settled_by: 'Settled by', settled_on: 'Settled on', settled_note: 'How it was settled', kind: 'Kind', received_at: 'Received', became: 'What it became', published_on: 'Published on', decided_by: 'Decided by', decided_on: 'Decided on', series: 'Series (ID)', number: 'File number' };
+  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', about_kind: 'Kind of record', about_title: 'What it is', flagged_by: 'Flagged by', flagged_on: 'Flagged on', settled_by: 'Settled by', settled_on: 'Settled on', settled_note: 'How it was settled', kind: 'Kind', received_at: 'Received', became: 'What it became', published_on: 'Published on', decided_by: 'Decided by', decided_on: 'Decided on', was: 'Status before the waste bin', binned_on: 'Moved to the waste bin on', restored_on: 'Taken out of the waste bin on', series: 'Series (ID)', number: 'File number' };
 function columnsOf(kind) {
   const asked = {};
   if (kind !== 'place') Rules.fieldsOf(kind).forEach((f) => { asked[f.name] = f.label; });
@@ -377,6 +381,33 @@ function upgrade() {
     if (!open('heading').rows().some((h) => h.kind === 'location')) Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: 'The first list', newId }).addHeadings({ kind: 'location', items: Rules.FIRST_PLACES });
     set('layout', LAYOUT);
   });
+}
+
+// ---- The waste bin. Old forms and requests move there the first time the script is used on a day. It needs no timer,
+// so it asks for no new permission. A fault here is logged and never stops what someone came to do.
+function tidy() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (setting('tidied') === today) return;
+  try {
+    locked(() => {
+      Rules.makeCore(repo(), 'Automatic cleanup').tidy();
+      if (Rules.EMPTY_BIN) emptyBin(today);
+      set('tidied', today);
+    });
+  } catch (x) { console.error(x.stack || x.message); }
+}
+// What has been in the bin for six months is deleted, with its lines in the history. The forms cannot bring it back.
+function emptyBin(today) {
+  opened = null;
+  const before = Rules.daysBefore(today, Rules.BIN_DAYS), events = [];
+  ['sent', 'request'].forEach((kind) => {
+    const gone = open(kind).rows().filter((r) => r.status === 'Binned' && r.binned_on && r.binned_on <= before).map((r) => r.id);
+    if (!gone.length) return;
+    open('event').rows().forEach((e) => { if (gone.some((id) => e.parent === kind + ':' + id)) events.push(e.id); });
+    removeRows(kind, gone);
+  });
+  if (events.length) removeRows('event', events);
+  opened = null;
 }
 
 // ---- The Library of Congress. Only the words that an admin types are sent there, and nothing about a record.

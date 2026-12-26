@@ -1,6 +1,6 @@
 // The site's own rules, as the script in the Google Sheet uses them. tools/build-form.mjs puts them into Code.gs.
 export { makeCore } from '../public/core.js';
-export { KINDS, recordCols } from '../public/records.js';
+export { KINDS, recordCols, daysBefore, BIN_DAYS, EMPTY_BIN } from '../public/records.js';
 export { peopleOf } from '../public/people.js';
 export { fieldsOf, useCollections } from '../public/fields.js';
 export { hiddenBecause } from '../public/collections.js';
