@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TERMS } from '../public/administrations.js';
 import { collectionFiles } from '../public/collections.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), cb = path.join(root, 'collectionbuilder'), out = path.join(root, 'public/collections');
@@ -31,6 +32,8 @@ const files = collectionFiles(approved, pictures, headings);
 fs.writeFileSync(path.join(cb, '_data/plma-metadata.csv'), files.metadata);
 fs.writeFileSync(path.join(cb, '_data/plma-collections.csv'), files.fonds);
 fs.writeFileSync(path.join(cb, '_data/plma-headings.json'), JSON.stringify(files.headings));
+// The Timeline groups records by the presidents' terms.
+fs.writeFileSync(path.join(cb, '_data/plma-terms.json'), JSON.stringify(TERMS));
 
 const practice = process.argv.includes('--practice');
 execFileSync('bundle', ['exec', 'jekyll', 'build', '-d', out, '--config', practice ? '_config.yml,_config-practice.yml' : '_config.yml'], { cwd: cb, stdio: 'inherit', shell: process.platform === 'win32', env: { TZ: 'UTC', ...process.env, JEKYLL_ENV: 'production' } });
