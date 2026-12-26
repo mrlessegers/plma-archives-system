@@ -14,7 +14,7 @@ import { INVENTORY_LEVELS } from './sidebar.js';
 import { PROGRAM, areaOf, homeOf, keep, viewOf } from './program.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
@@ -83,7 +83,7 @@ export class LivePages extends Component {
     }
     if (typeof next === 'object' && next.screen) {
       if (X_PAGES.includes(next.screen)) next = { x: '', covers: '', ...next };
-      if (next.screen !== this.state.screen) next = { attDone: '', att: null, ...next };
+      if (next.screen !== this.state.screen) next = { attDone: '', att: null, flagging: '', ...next };
       if (next.screen === 'boxform') next = { bid: '', aid: '', bxMsg: '', ...next };
       if (next.screen === 'proc') next = { pstage: 0, ...next };
       if (next.screen === 'flow') next = { edit: '', ...next };
@@ -126,6 +126,7 @@ export class LivePages extends Component {
       const { store } = this.props, kinds = needs(s);
       const [list, boxes, rec, ...rows] = await Promise.all([store.listAccessions(), store.listBoxes(), no ? store.getAccession(no) : null, ...kinds.map((k) => store.listRecords(k))]);
       useCollections(rows[kinds.indexOf('collection')]);
+      this.loadWaiting(['approvals', 'flagged'].includes(s.screen));
       set({ list, boxes, rec });
       if (me === this.loadNo) super.setState((now) => ({ recs: { ...now.recs, ...Object.fromEntries(kinds.map((k, i) => [k, rows[i]])) } }));
       if (NEEDS_CATALOG.includes(s.screen) && !['desc', 'form'].includes(s.screen)) set({ cat: await store.listCatalog() });
@@ -137,6 +138,16 @@ export class LivePages extends Component {
         set({ cat, catlog: one?.log, built });
       }
     } catch (e) { set({ problem: e.message }); }
+  }
+  // For admins: the number beside "View For Approval", and the lists behind it. The page does not wait for it,
+  // and it is not read again for every click.
+  async loadWaiting(now) {
+    const { store } = this.props;
+    if (this.props.role !== 'admin' || !store.listWaiting || (!now && Date.now() - (this.waitingAt || 0) < 60000)) return;
+    this.waitingAt = Date.now();
+    super.setState({ waitingProblem: '' });
+    try { super.setState({ waiting: await store.listWaiting() }); }
+    catch (e) { this.waitingAt = 0; super.setState({ waitingProblem: e.message }); }
   }
   async loadPlan(code, me = this.loadNo) {
     const plan = { ...(await this.props.store.getPlan(code)), code };
@@ -157,6 +168,7 @@ export class LivePages extends Component {
     this.changing = true;
     try { await work(); toast(message); } catch (e) { toast(e.message); }
     this.changing = false;
+    this.waitingAt = 0;
     await this.load();
   }
   async act(acc, key) {

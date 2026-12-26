@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '12'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '13'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -220,4 +220,29 @@ test('the menu, the first admin and the setup check', () => {
   assert.equal(ok(g.post({ session: way.session, calls: [['me']] }).results[0]).name, 'Ana'); g.clock = () => Date.now() + 13 * 36e5; assert.equal(g.post({ session: way.session, calls: [['me']] }).error, 'signin'); g.clock = () => Date.now();
   g.user = 'x</script>@y.org'; g.run('openArchive()'); assert.match(g.alerts.at(-1), /not on the staff list/); assert.equal(g.alerts.at(-1).split('</script>').length, 2); g.user = 'owner@example.org';
   g.run('checkSetup()'); assert.match(g.alerts.at(-1), /Everything works/); g.tabs.get('Boxes').grid[1][0] = 'oops'; g.run('checkSetup()'); assert.match(g.alerts.at(-1), /Boxes/);
+});
+
+test('what waits for approval, and flags: staff may flag, only admins see the lists and settle', () => {
+  const { g, admin, staff } = ready(); fill(g);
+  const box = ok(admin('listBoxes'))[0], waiting = () => ok(admin('listWaiting')), on = (page) => waiting().flagged.filter((r) => r.page === page);
+  assert.equal(staff('listWaiting').error, 'role');
+  const before = waiting();
+  const fid = ok(staff('createRecord', 'flag', '', { about: box.container_id, flag: 'For Disposal', reason: 'Sample reason' }));
+  assert.equal(fid, 'FL-001');
+  assert.match(JSON.stringify(staff('createRecord', 'flag', '', { about: box.container_id, flag: 'For Disposal', reason: 'Again' })), /already has this flag/);
+  assert.equal(staff('createRecord', 'flag', '', { about: 'NOPE', flag: 'Quarantine', reason: 'x' }).ok, false);
+  assert.equal(staff('createRecord', 'flag', '', { about: box.container_id, flag: 'Quarantine', reason: '' }).ok, false);
+  const row = on('disposal').find((r) => r.flag === fid); assert.deepEqual([row.id, row.kind, row.why, row.collection_code], [box.container_id, 'box', 'Sample reason', box.collection_code]);
+  assert.equal(staff('actRecord', 'flag', fid, 'settle', { note: 'x' }, row.version).error, 'role');
+  assert.equal(admin('actRecord', 'flag', fid, 'settle', { note: '' }, row.version).ok, false, 'a note is needed');
+  ok(admin('actRecord', 'flag', fid, 'settle', { note: 'Kept after all' }, row.version));
+  assert.ok(!on('disposal').some((r) => r.flag === fid)); assert.equal(waiting().settled[0].settled_note, 'Kept after all');
+  assert.equal(ok(admin('listBoxes')).length, ok(staff('listBoxes')).length, 'nothing is removed');
+  const all = ok(admin('listCatalog')), draft = all.find((r) => r.status === 'Draft');
+  ok(admin('actCatalog', draft.objectid, 'submit', '', draft.version));
+  assert.equal(waiting().approval.length, before.approval.length + 1);
+  const sent = ok(admin('getCatalog', draft.objectid)).rec; ok(admin('actCatalog', draft.objectid, 'sendback', 'Fix the date', sent.version));
+  assert.ok(on('corrections').some((r) => r.id === draft.objectid));
+  ok(admin('createRecord', 'flag', '', { about: draft.objectid, flag: 'For Further Research', reason: 'Who is shown?' }));
+  assert.ok(on('research').some((r) => r.id === draft.objectid && r.kind === 'catalog'));
 });

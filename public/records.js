@@ -3,6 +3,7 @@
 // Used by the website's server and by the practice copy, like public/core.js. Every record here has an `id` and a `parent`.
 import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf, nameErrors } from './fields.js';
 import { GUIDES, SITES } from './defaults.js';
+import { nameOfRecord } from './waiting.js';
 import { makeArrangement, seriesTree } from './arrangement.js';
 
 // `parent` is what a record hangs on: a box ID, a collection code, a job, or nothing.
@@ -11,7 +12,7 @@ export const KINDS = {
   treat: { label: 'Preservation work', on: 'box' }, digi: { label: 'Digitization', on: 'box' },
   survey: { label: 'Box survey' }, plan: { label: 'Processing plan' }, place: { label: 'Arrangement entry' }, file: { label: 'Final file' },
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
-  researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' }, collection: { label: 'Collection' },
+  researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' }, collection: { label: 'Collection' }, flag: { label: 'Flag' },
 };
 export const ITEM_KINDS = ['folder', 'sheet', 'print', 'av', 'object'];
 export const NUMBERED = ['sheet', 'print', 'av', 'object']; // these share one run of numbers in a box
@@ -57,6 +58,7 @@ export function planActions(p) {
 export function recordActions(kind, r) {
   if ([...ITEM_KINDS, 'treat', 'digi'].includes(kind)) return r.status === 'Removed' ? [{ key: 'restore', label: 'Put it back' }] : [{ key: 'remove', label: 'Remove from the list', note: 'Why is it being removed? The entry is kept, and its number is not used again.' }];
   if (kind === 'researcher') return { Waiting: [{ key: 'approve', label: 'Approve', main: true }], Approved: [{ key: 'end', label: 'End access', note: 'Why is access ending?' }], Ended: [{ key: 'approve', label: 'Approve again' }] }[r.status];
+  if (kind === 'flag') return r.status === 'Open' ? [{ key: 'settle', label: 'Settle this flag', main: true, note: 'What was decided or done?' }] : [{ key: 'reopen', label: 'Open it again', note: 'Why is it open again?' }];
   if (kind === 'request') return r.status === 'Open' ? [{ key: 'close', label: 'Mark as answered', main: true }] : [{ key: 'open', label: 'Open it again' }];
   if (kind === 'job') return { Open: [{ key: 'cancel', label: 'Cancel this job', note: 'Why is it cancelled?' }], 'In progress': [{ key: 'release', label: 'Put it back to open', note: 'Why? The next volunteer sees this note.' }], 'Needs review': [{ key: 'approve', label: 'Accept final report and close job', main: true }, { key: 'sendback', label: 'Send back with a note', note: 'What still needs doing?' }], Done: [], Cancelled: [] }[r.status];
   return [];
@@ -113,6 +115,15 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
     const kids = (await Promise.all(ITEM_KINDS.map((k) => repo.list(k, b.container_id)))).flat();
     if (!kids.some((r) => r.id === data.covers)) throw wrong({ covers: 'Pick the box or something listed in it.' });
   };
+  // What a flag can be put on: an accession, a box, something listed in a box, or a description.
+  const findAbout = async (id) => {
+    for (const kind of ['accession', 'box', ...ITEM_KINDS, 'catalog']) {
+      const r = await repo.get(kind, id);
+      if (r && r.status !== 'Removed') return { accession_no: r.accession_no || '', row: { about_kind: kind, about_title: nameOfRecord(kind === 'accession' ? { title: r.source_name } : r), collection_code: r.collection_code || '' } };
+    }
+    return null;
+  };
+  const aboutOf = async (id) => { const about = await findAbout(id); if (!about) throw wrong({ about: 'There is no such record.' }); return about; };
   const checkJob = async (data, id) => {
     const errors = {};
     if (!(await all('site')).some((s) => s.id === data.site)) errors.site = 'Pick a location from the list.';
@@ -156,6 +167,12 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         return numbered('job', 'JO-', 3, data, { status: data.give_to ? 'In progress' : 'Open', holder: data.give_to, assigned: data.give_to ? 'yes' : '', next_date: '', next_slot: '', pct: '0', hand_by: '', hand_note: '', items: '' }, data.give_to ? 'Assigned' : 'Posted');
       }
       if (kind === 'collection') throw new Refused('A new collection starts with its first intake.');
+      if (kind === 'flag') {
+        const about = await aboutOf(data.about);
+        if ((await repo.list('flag', data.about)).some((f) => f.status === 'Open' && f.flag === data.flag)) throw wrong({ flag: 'It already has this flag.' });
+        return insertNumbered(async () => 'FL-' + pad(highest(await repo.list('flag'), /^FL-(\d+)$/) + 1, 3), (id) => [add('flag', id, data.about, { ...data, status: 'Open', ...about.row, flagged_by: who, flagged_on: day(), settled_by: '', settled_on: '', settled_note: '' }),
+          event('flag', id, 'Flagged', `${data.flag}: ${data.reason}`), ...(about.accession_no ? [log(about.accession_no, `Flagged: ${data.flag}`, `${data.about}: ${data.reason}`)] : [])]);
+      }
       if (kind === 'volunteer') { await oneEmail(kind, data); return numbered('volunteer', 'V-', 3, data); }
       if (kind === 'researcher') { await oneEmail(kind, data); return numbered('researcher', 'R-', 3, data, { status: 'Waiting' }); }
       if (kind === 'request') {
@@ -184,6 +201,11 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       if (saved.status === 'Removed') throw new Refused('Put it back on the list before changing it.');
       if (KINDS[kind].on === 'box') { await boxChild.update(kind, saved, data); return id; }
       if (kind === 'volunteer' || kind === 'researcher') await oneEmail(kind, data, id);
+      if (kind === 'flag') {
+        if (saved.status !== 'Open') throw new Refused('This flag is settled. Open it again first.');
+        data.about = saved.about;
+        if ((await repo.list('flag', saved.parent)).some((f) => f.id !== id && f.status === 'Open' && f.flag === data.flag)) throw wrong({ flag: 'It already has this flag.' });
+      }
       if (kind === 'collection') {
         const { new_name } = nameErrors(data.name, id), old = saved.name;
         if (new_name) throw wrong({ name: new_name });
@@ -219,6 +241,10 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       if (kind === 'researcher' && key === 'approve') {
         if (r.agreement !== 'Signed') throw new Refused('The terms of use must be signed before approval.');
         if (r.access_until && r.access_until < day()) throw new Refused('The access end date has passed. Edit it first.');
+      }
+      if (kind === 'flag') {
+        const on = key === 'settle', about = await findAbout(r.about), acc = about?.accession_no;
+        return void await repo.commit([update(kind, r, { status: on ? 'Settled' : 'Open', settled_by: on ? who : '', settled_on: on ? day() : '', settled_note: on ? note : '' }), event(kind, id, a.label, note), ...(acc ? [log(acc, on ? `Flag settled: ${r.flag}` : `Flag opened again: ${r.flag}`, `${r.about}: ${note}`)] : [])]);
       }
       const data = kind === 'job' ? { cancel: { status: 'Cancelled' }, release: { status: 'Open', holder: '', assigned: '', give_to: '', next_date: '', next_slot: '', hand_by: 'an admin', hand_note: note }, approve: { status: 'Done', pct: '100', closed_at: day() }, sendback: { status: 'In progress', next_date: '', next_slot: '', back_note: note } }[key]
         : { status: { approve: 'Approved', end: 'Ended', close: 'Answered', open: 'Open' }[key] };
@@ -349,6 +375,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

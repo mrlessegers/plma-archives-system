@@ -528,6 +528,13 @@ export const REQUEST = [
     { name: 'handled_by', label: 'Handled by', type: 'person', required: true },
   ] },
 ];
+// A flag that a person puts on a record. The names are the ones in the menu, in the same order.
+export const FLAGS_FOR = ['Quarantine', 'For Further Research', 'For Disposal', 'For Corrections'];
+export const FLAG = [{ title: 'Flag', note: 'A flag only puts the record on the admins\' list. It does not change, move or remove anything.', fields: [
+  { name: 'about', label: 'What is it about', type: 'select', options: null, required: true },
+  { name: 'flag', label: 'Flag it as', type: 'select', options: FLAGS_FOR, required: true },
+  { name: 'reason', label: 'Why', type: 'area', required: true, hint: 'What did you see, and what should happen next?' },
+] }];
 export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Short introduction to the archive', type: 'area', required: true }] }];
 
 // Photo indexing: the few questions a volunteer answers. The rest comes from the inventory.
@@ -543,7 +550,7 @@ export const INDEX = [
 ];
 
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
-  collection: COLLECTION, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
+  collection: COLLECTION, flag: FLAG, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
 const optionValues = (f) => f.options.map((o) => (Array.isArray(o) ? o[0] : o));

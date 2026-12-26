@@ -4,6 +4,7 @@ import { STAGE_NAMES, collectionName } from './fields.js';
 import { STAGES, canInventory } from './core.js';
 import { head, link, note, pill, table } from './parts.js';
 import { programMenu } from './program.js';
+import { FLAG_PAGES } from './waiting.js';
 import { practice } from './store.js';
 import { plural } from './ui.js';
 
@@ -21,7 +22,11 @@ const TREE = [
     stage(6, 'proc', { pstage: 6 }, [page('desc', 'Describe records'), page('index', 'Photo indexing'), page('headings', 'Subject headings', 'headings', {}, admin)]),
     stage(7, 'access'), stage(8, 'refs')] },
   { key: 'collections', label: 'Collections', kids: [page('home', 'Collections home'), page('cb-home', 'Public pages', 'cb', { page: 'home' }), page('cb-browse', 'Browse', 'cb', { page: 'browse' }), page('cb-photos', 'Photo index', 'cb', { page: 'photos' })] },
-  { key: 'admin', label: 'Admin', kids: [page('staff', 'Staff accounts', 'staff', {}, admin)] },
+  { key: 'admin', label: 'Admin', kids: [
+    page('approvals', 'View For Approval', 'approvals', {}, { admin: true, waits: true }),
+    page('flagged', 'View Flagged Items', 'flagged', { x: '' }, { admin: true, open: true, kids: FLAG_PAGES.map(([x, label]) => page('flag-' + x, label, 'flagged', { x }, { admin: true, flags: x })) }),
+    page('print', 'Print Management', 'print', { x: '' }, admin),
+    page('staff', 'Staff accounts', 'staff', {}, admin)] },
 ];
 
 // The entry of the tree that a page belongs to.
@@ -31,6 +36,7 @@ export function placeOf(s) {
     case 'proc': return s.pstage ? 's' + s.pstage : 'proc';
     case 'acc': return 's1';
     case 'manifest': return Number(s.mStage || 2) === 2 ? 'level-' + (s.mTab || 'bulk') : 's' + s.mStage;
+    case 'flagged': return s.x ? 'flag-' + s.x : 'flagged';
     case 'level': return 'level-' + s.x;
     case 'boxform': return 'level-box';
     case 'entry': return { treat: 's4', digi: 's5', folder: 'level-folder', sheet: 'level-folder' }[kind] || 'level-item';
@@ -61,8 +67,9 @@ export function sidebar(app, nav) {
     const go = n.screen && !(n.admin && !mayAdmin) && goTo(app, nav, n), kids = (n.kids || []).map((k) => item(k, depth + 1)).filter(Boolean);
     const may = go && !go.closed;
     if (!may && !kids.length) return null;
-    const open = isOpen(n), count = n.stage ? jobs.filter((j) => j.stage === STAGE_NAMES[n.stage - 1]).length : 0;
-    const name = [n.stage && h('span', { class: 'side-no' }, n.stage), h('span', { class: 'side-name' }, n.label, n.screen === 'cb' && !practice && ' ↗'), count > 0 && h('span', { class: 'side-count', title: plural(count, 'open job'), 'aria-label': plural(count, 'open job') }, count)];
+    const open = isOpen(n), waiting = mayAdmin && st.waiting, waits = waiting && (n.waits || (n.key === 'admin' && !open)) ? waiting.approval.length : 0, marked = waiting && n.flags ? waiting.flagged.filter((r) => r.page === n.flags).length : 0;
+    const count = n.stage ? jobs.filter((j) => j.stage === STAGE_NAMES[n.stage - 1]).length : waits || marked, what = waits ? `${waits} waiting for approval` : marked ? plural(marked, 'flagged record') : plural(count, 'open job');
+    const name = [n.stage && h('span', { class: 'side-no' }, n.stage), h('span', { class: 'side-name' }, n.label, n.screen === 'cb' && !practice && ' ↗'), count > 0 && h('span', { class: 'side-count', title: what, 'aria-label': what }, count)];
     const sign = h('span', { class: 'side-sign', 'aria-hidden': 'true' }, open ? '▾' : '▸');
     return h('li', { key: n.key }, h('div', { class: 'side-row' + (n.key === now ? ' on' : '') + (depth ? '' : ' top') },
       may ? h('button', { type: 'button', class: 'side-go', 'aria-current': n.key === now ? 'page' : undefined, onClick: () => { if (kids.length) turn(n, true); close(); go(); } }, name)

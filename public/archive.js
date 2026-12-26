@@ -11,12 +11,14 @@ import { digitizationPage, preservationPage } from './care.js';
 import { PhotoIndex } from './indexing.js';
 import { minePage, openPage, profilePage, reportPage, reportsPage, tasksPage, volunteersPage } from './jobs.js';
 import { homeOf, kept, programButton, workingOn, areaOf } from './program.js';
+import { approvalsPage, flagBar, flaggedPage } from './admin-pages.js';
+import { PrintPage } from './print.js';
 import { accessPage, howtoPage, referencePage, sitesPage } from './guides.js';
 
 import { branchesOf, levelPage, menuButton, placeOf, sidebar } from './sidebar.js';
 import { mayOpen, volunteerInventory } from './volunteer.js';
 
-const PAGES = { home: homePage, intro: introPage, invh: accessionsPage, level: levelPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, reports: reportsPage, open: openPage, mine: minePage, report: reportPage, profile: profilePage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage };
+const PAGES = { home: homePage, intro: introPage, invh: accessionsPage, level: levelPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, reports: reportsPage, open: openPage, mine: minePage, report: reportPage, profile: profilePage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage, approvals: approvalsPage, flagged: flaggedPage, print: (app, nav) => h(PrintPage, { app, nav }) };
 // The stage that a working page belongs to. Its job orders and tools are at the top of that page.
 const STAGE_OF = { invh: 2, folders: 2, arr: 3, pres: 4, digit: 5, desc: 6, index: 6, access: 7, refs: 8 };
 const FOLDED = 'plma-menu-folded', remembered = () => { try { return localStorage.getItem(FOLDED) === 'yes'; } catch { return false; } };
@@ -62,7 +64,7 @@ export class Archive extends LivePages {
     const own = other ? this.morePage(sc) : PAGES[sc] ? (isReady(st) ? (sc === 'invh' && st.vol ? volunteerInventory : PAGES[sc])(this, nav, live.manifests) : need(this)) : live.dsc;
     const tools = STAGE_OF[sc] && !st.vol && !st.printing && (sc === 'arr' || sc === 'index' || !st.x);
     return { ...live, brand: st.area === 'volunteers' ? 'PLMA Volunteer Program' : 'PLMA Archive', areaButton: programButton(this, nav),
-      page: h('div', { class: 'stack' }, workingOn(this, nav), tools ? stageBox(this, nav, STAGE_OF[sc], true) : null, own), jobBox: this.jobBox(), side: sidebar(this, nav), menuButton: menuButton(this),
+      page: h('div', { class: 'stack' }, workingOn(this, nav), flagBar(this, nav), tools ? stageBox(this, nav, STAGE_OF[sc], true) : null, own), jobBox: this.jobBox(), side: sidebar(this, nav), menuButton: menuButton(this),
       pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n ? null : !isReady(st) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: live.inv, stw: live.later } : {},
       go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : signOut },
       show: { visit: d(sc === 'visit'), login: d(sc === 'login'), app: d(!['login', 'visit'].includes(sc)), page: d(!!PAGES[sc] || other || sc === 'desc' || sc === 'form'), ...Object.fromEntries(['acc', 'manifest', 'flow', 'boxform', 'proc', 'cb'].map((k) => [k, d(sc === k)])) } };

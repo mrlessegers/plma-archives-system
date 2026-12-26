@@ -46,7 +46,7 @@ export function introPage(app, nav) {
   return h('div', { class: 'stack narrow' }, head({ back: ['Collections home', nav('home')], title: 'Introduction on the home page' }), app.makeForm(`home-${rec?.version || 0}`, { kind: 'home', rec, values: rec || {}, noPhotos: true, cancel: nav('home'), label: 'Save', save: (v, version) => store.updateRecord('home', 'home', v, version), saved: nav('home') }));
 }
 
-const STAGE_INFO = [
+export const STAGE_INFO = [
   ['Decide whether to accept material and record the legal and physical transfer before anything is moved or sorted.', 'ISAD(G) 3.2.4 Immediate source of acquisition; ISAD(G) 3.3.2 Appraisal; ISAAR(CPF) for donors; SAA Guide to Deeds of Gift', '', [['Log an intake', 'flow']]],
   ['A quick, box-level list of what came in and where it sits, so nothing is lost before full processing.', 'ISAD(G) 3.1.5 Extent and medium; Getty AAT for formats; IPI A-D Strips for acetate film', '', [['Accessions', 'invh'], ['Box lists', 'folders']]],
   ['Organize each collection into series and files, respecting who created it and any original order.', 'Respect des fonds and original order; ISAD(G) 3.1.4, 3.3.4; NYU ACM manual', '', [['Arrangement', 'arr'], ['How-To: Arrangement', 'howto', 'g10']]],

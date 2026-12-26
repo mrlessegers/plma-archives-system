@@ -5,6 +5,7 @@ import { COLLECTIONS, LEVELS, checkCollection, fieldsOf } from './fields.js';
 import { checkWith } from './heading-lists.js';
 import { hiddenBecause } from './collections.js';
 import { KINDS, makeRecords, recordCols } from './records.js';
+import { WAITING_NEEDS, waitingFor } from './waiting.js';
 
 export class Refused extends Error {
   constructor(message, extra = {}) { super(message); Object.assign(this, { status: 422 }, extra); }
@@ -303,6 +304,8 @@ export function makeCore(repo, who, now = () => new Date()) {
       throw new Refused('There is no record to attach this photo to.', { status: 404 });
     },
     logPhoto: (owner, action, notes) => repo.commit([owner.objectid ? history(owner.objectid, action, notes) : owner.record ? { op: 'insert', kind: 'event', id: crypto.randomUUID(), data: { parent: owner.record, at: now().toISOString(), action, notes, by: who } } : log(owner.accession_no, action, notes)]),
+    // For admins: what waits for approval, and what is flagged.
+    async listWaiting() { const rows = await Promise.all(WAITING_NEEDS.map((k) => repo.list(k))); return waitingFor(Object.fromEntries(WAITING_NEEDS.map((k, i) => [k, rows[i]]))); },
     async exportRows(kind) {
       if (Object.hasOwn(KINDS, kind)) return { rows: await core.listRecords(kind), cols: recordCols(kind) };
       const rows = await repo.list(kind);
