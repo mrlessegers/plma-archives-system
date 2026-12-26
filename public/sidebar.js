@@ -15,6 +15,7 @@ const stage = (n, screen, extra, kids) => ({ key: 's' + n, stage: n, label: STAG
 const admin = { admin: true };
 const TREE = [
   page('proc', 'Overview', 'proc', { pstage: 0 }),
+  page('search', 'Inventory Search', 'search', {}, { admin: true }),
   { key: 'processing', label: 'Processing', open: true, kids: [
     stage(1, 'proc', { pstage: 1 }, [page('flow', 'Log an intake')]),
     stage(2, 'proc', { pstage: 2 }, [page('invh', 'Accessions'), page('folders', 'Box lists', 'folders', {}, { open: true, kids: INVENTORY_LEVELS.map(([x, label]) => page('level-' + x, label, 'level', { x }, { level: x })) }), page('import', 'Import an old inventory', 'import', {}, admin)]),

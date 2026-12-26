@@ -14,13 +14,13 @@ import { INVENTORY_LEVELS } from './sidebar.js';
 import { PROGRAM, areaOf, homeOf, keep, viewOf } from './program.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
   item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
-const LISTS = ITEM_KINDS, NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
+const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
 // A volunteer sign-in gets less: no preservation entries.
 const needs = (s) => ['job', 'collection', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || [])];
 export const isReady = (s) => needs(s).every((k) => s.recs?.[k]);
@@ -127,6 +127,8 @@ export class LivePages extends Component {
       const [list, boxes, rec, ...rows] = await Promise.all([store.listAccessions(), store.listBoxes(), no ? store.getAccession(no) : null, ...kinds.map((k) => store.listRecords(k))]);
       useCollections(rows[kinds.indexOf('collection')]);
       this.loadWaiting(['approvals', 'flagged'].includes(s.screen));
+      // The bulk counts come as their own list, which only the search reads.
+      if (s.screen === 'search' && s.role !== 'vol') set({ bulk: (await store.exportRows('bulk')).rows });
       set({ list, boxes, rec });
       if (me === this.loadNo) super.setState((now) => ({ recs: { ...now.recs, ...Object.fromEntries(kinds.map((k, i) => [k, rows[i]])) } }));
       if (NEEDS_CATALOG.includes(s.screen) && !['desc', 'form'].includes(s.screen)) set({ cat: await store.listCatalog() });

@@ -13,7 +13,7 @@ export const onSignOut = (f) => { leave = f; };
 const NAMES = ['listAccessions', 'getAccession', 'createAccession', 'updateAccession', 'act', 'setStage', 'listBoxes', 'moveBox', 'saveBulk', 'createBox', 'updateBox',
   'listCatalog', 'getCatalog', 'createCatalog', 'updateCatalog', 'actCatalog', 'listRecords', 'getRecord', 'createRecord', 'updateRecord', 'actRecord',
   'getPlan', 'savePlan', 'actPlan', 'describeSeries', 'arrange', 'saveSurvey', 'indexPhoto', 'photos', 'saveProfile', 'listPeople', 'listStaff', 'saveStaff', 'removeStaff', 'importRows', 'listImports', 'undoImport',
-  'listWaiting', 'listHeadings', 'listHeadingUse', 'addHeadings', 'saveHeading', 'removeHeading', 'settleWanted', 'searchLc', 'matchLc'];
+  'listWaiting', 'exportRows', 'listHeadings', 'listHeadingUse', 'addHeadings', 'saveHeading', 'removeHeading', 'settleWanted', 'searchLc', 'matchLc'];
 const READS = /^(list|searchLc$|matchLc$|get|photos$|photoData$|exportRows$)/;
 
 // `call(calls)` sends [[name, ...answers], ...] and gives one result for each. It throws an Error with a plain
