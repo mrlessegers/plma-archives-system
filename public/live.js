@@ -11,15 +11,16 @@ import { FORM_TITLES, itemFor, kindFor, nextSteps } from './lists.js';
 import { ask, plural, toast, today, when } from './ui.js';
 import { mayOpen } from './volunteer.js';
 import { INVENTORY_LEVELS } from './sidebar.js';
+import { PROGRAM, areaOf, homeOf, keep, viewOf } from './program.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', 'tasks', 'vols', 'howto', 'sites', 'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
   item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
-const LISTS = ITEM_KINDS, NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], tasks: ['report', 'volunteer', 'guide', 'site'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
+const LISTS = ITEM_KINDS, NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
 // A volunteer sign-in gets less: no preservation entries.
 const needs = (s) => ['job', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || [])];
 export const isReady = (s) => needs(s).every((k) => s.recs?.[k]);
@@ -60,7 +61,7 @@ export function fromHash(hash) {
 export class LivePages extends Component {
   constructor(props) { super(props); this.draft = props.draft; }
   componentDidMount() {
-    addEventListener('hashchange', () => { if (location.hash.slice(1) !== toHash(this.state)) this.setState({ mMsg: '', ...(fromHash(location.hash) || { screen: 'home' }) }); });
+    addEventListener('hashchange', () => { if (location.hash.slice(1) !== toHash(this.state)) this.setState({ mMsg: '', ...(fromHash(location.hash) || homeOf(this.state.area, this.state.vol)) }); });
     addEventListener('beforeunload', (e) => { if (this.form?.dirty && !practice) e.preventDefault(); });
     this.arrive();
   }
@@ -74,6 +75,8 @@ export class LivePages extends Component {
   }
   // Every change of page passes here, so a half-filled form is never lost without asking.
   setState(next, done) {
+    // Volunteers have their own page for a job order.
+    if (this.state.vol && next?.screen === 'tasks') next = { ...next, screen: 'mine' };
     if (this.state.vol && typeof next === 'object' && next.screen && !mayOpen(next)) {
       toast('This part is for staff.');
       return void history.replaceState(null, '', '#' + toHash(this.state));
@@ -85,16 +88,32 @@ export class LivePages extends Component {
       if (next.screen === 'proc') next = { pstage: 0, ...next };
       if (next.screen === 'flow') next = { edit: '', ...next };
       if (next.screen === 'form') next = { rid: '', under: '', editing: false, ...next };
+      const area = areaOf(next.screen, this.state.area);
+      if (area !== this.state.area) next = { menu: false, ...next, area };
+      next = { ...next, role: viewOf(next, this.state) };
+      // Guides and locations open from many pages, so they remember the way back.
+      if (['howto', 'sites'].includes(next.screen) && !['howto', 'sites'].includes(this.state.screen)) next.from = toHash(this.state);
       if (next.screen === 'cb' && !practice) return void (location.href = pageUrl(next.page));
     }
     if (typeof next === 'object' && this.form?.dirty && PLACE.some((k) => k in next && next[k] !== this.state[k])) {
       ask({ title: 'Leave without saving?', ok: 'Leave and lose the changes' }).then((ok) => {
         if (!ok) return history.replaceState(null, '', '#' + toHash(this.state));
-        this.form.dirty = false; super.setState(next, done);
+        this.form.dirty = false; this.move(next, done);
       });
       return;
     }
-    super.setState(next, done);
+    this.move(next, done);
+  }
+  // Back to a place kept as text, or somewhere else if it is not a place, or not in the part asked for.
+  openPlace(hash, or, area) { const at = hash ? fromHash(hash) : null; this.setState(at && (!area || areaOf(at.screen, this.state.area) === area) ? at : or); }
+  // On the website the archive and the volunteer program are two pages, and `go` leads from one to the other. In the Sheet's window both are here.
+  move(next, done) {
+    const { area } = typeof next === 'object' ? next : {};
+    if (!area || area === this.state.area) return super.setState(next, done);
+    if (this.state.area === 'archive') keep('place', toHash(this.state));
+    if (!this.props.go) return super.setState(next, done);
+    if (next.screen === 'tasks' && next.x === 'new' && this.seed) keep('seed', JSON.stringify(this.seed));
+    this.props.go(area, '#' + toHash({ ...this.state, ...next }));
   }
   async load() {
     const me = (this.loadNo = (this.loadNo || 0) + 1), s = this.state;
@@ -111,7 +130,7 @@ export class LivePages extends Component {
       if (NEEDS_CATALOG.includes(s.screen) && !['desc', 'form'].includes(s.screen)) set({ cat: await store.listCatalog() });
       if (s.screen === 'home' || s.screen === 'desc') set({ built: await fetch(PUBLIC_PAGES + 'built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) });
       if (s.screen === 'arr') await this.loadPlan(s.x.split('-')[0] || 'BB', me);
-      if (s.screen === 'tasks') { const job = s.x.match(/JO-\d+$/)?.[0]; set({ reclog: job && rows[0].some((j) => j.id === job) ? (await store.getRecord('job', job)).log : null }); }
+      if (['tasks', 'open', 'mine'].includes(s.screen)) { const job = s.x.match(/JO-\d+$/)?.[0]; set({ reclog: job && rows[0].some((j) => j.id === job) ? (await store.getRecord('job', job)).log : null }); }
       if (['desc', 'form'].includes(s.screen)) {
         const [cat, one, built] = await Promise.all([this.props.store.listCatalog(), s.screen === 'form' && s.rid ? this.props.store.getCatalog(s.rid).catch(() => null) : null, fetch(PUBLIC_PAGES + 'built.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
         set({ cat, catlog: one?.log, built });
@@ -129,7 +148,7 @@ export class LivePages extends Component {
       await this.load();
     });
   }
-  newJob(seed) { this.seed = { days: '', slots: '', ...seed }; this.setState({ screen: 'tasks', x: 'new', role: 'admin' }); }
+  newJob(seed) { this.seed = { days: '', slots: '', ...seed }; this.setState({ screen: 'tasks', x: 'new' }); }
   // What the pages in the other files read.
   data() { const st = this.state; return { st, recs: st.recs || {}, boxes: st.boxes, list: st.list || [], cat: st.cat, who: practice ? 'Practice user' : this.props.who }; }
   async change(work, message) {

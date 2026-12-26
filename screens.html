@@ -29,8 +29,9 @@
 <div style="display: {{ show.app }}; flex-direction: column; flex: 1">
 <header class="shell" style="background: #1D2125; color: #FFFFFF; padding: 0 16px 0 8px; display: flex; align-items: center; gap: 8px 16px; min-height: 60px">
 {{ menuButton }}
-<span style="font-family: 'IBM Plex Serif', serif; font-size: 20px; font-weight: 600">PLMA Archive</span>
+<span class="brand" style="font-family: 'IBM Plex Serif', serif; font-size: 20px; font-weight: 600">{{ brand }}</span>
 <span style="flex: 1"></span>
+{{ areaButton }}
 <span class="who" style="font-size: 13px; color: #C9C5BA">Signed in · {{ who }}</span>
 <button class="nav" onClick="{{ go.login }}">Sign out</button>
 </header>

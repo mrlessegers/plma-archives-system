@@ -3,6 +3,7 @@ import { h } from './preact.js';
 import { STAGE_NAMES, collectionName } from './fields.js';
 import { STAGES, canInventory } from './core.js';
 import { head, link, note, pill, table } from './parts.js';
+import { programMenu } from './program.js';
 import { practice } from './store.js';
 import { plural } from './ui.js';
 
@@ -19,7 +20,6 @@ const TREE = [
     stage(3, 'arr'), stage(4, 'pres'), stage(5, 'digit'),
     stage(6, 'proc', { pstage: 6 }, [page('desc', 'Describe records'), page('index', 'Photo indexing'), page('headings', 'Subject headings', 'headings', {}, admin)]),
     stage(7, 'access'), stage(8, 'refs')] },
-  { key: 'program', label: 'Volunteer program', kids: [page('tasks', 'Job orders'), page('vols', 'Volunteers'), page('howto', 'How-To guides'), page('sites', 'Locations')] },
   { key: 'collections', label: 'Collections', kids: [page('home', 'Collections home'), page('cb-home', 'Public pages', 'cb', { page: 'home' }), page('cb-browse', 'Browse', 'cb', { page: 'browse' }), page('cb-photos', 'Photo index', 'cb', { page: 'photos' })] },
   { key: 'admin', label: 'Admin', kids: [page('staff', 'Staff accounts', 'staff', {}, admin)] },
 ];
@@ -62,7 +62,7 @@ export function sidebar(app, nav) {
     const may = go && !go.closed;
     if (!may && !kids.length) return null;
     const open = isOpen(n), count = n.stage ? jobs.filter((j) => j.stage === STAGE_NAMES[n.stage - 1]).length : 0;
-    const name = [n.stage && h('span', { class: 'side-no' }, n.stage), h('span', { class: 'side-name' }, n.key === 'tasks' && st.vol ? 'My job orders' : n.label, n.screen === 'cb' && !practice && ' ↗'), count > 0 && h('span', { class: 'side-count', title: plural(count, 'open job'), 'aria-label': plural(count, 'open job') }, count)];
+    const name = [n.stage && h('span', { class: 'side-no' }, n.stage), h('span', { class: 'side-name' }, n.label, n.screen === 'cb' && !practice && ' ↗'), count > 0 && h('span', { class: 'side-count', title: plural(count, 'open job'), 'aria-label': plural(count, 'open job') }, count)];
     const sign = h('span', { class: 'side-sign', 'aria-hidden': 'true' }, open ? '▾' : '▸');
     return h('li', { key: n.key }, h('div', { class: 'side-row' + (n.key === now ? ' on' : '') + (depth ? '' : ' top') },
       may ? h('button', { type: 'button', class: 'side-go', 'aria-current': n.key === now ? 'page' : undefined, onClick: () => { if (kids.length) turn(n, true); close(); go(); } }, name)
@@ -70,10 +70,9 @@ export function sidebar(app, nav) {
       may && kids.length > 0 && h('button', { type: 'button', class: 'side-turn', 'aria-expanded': open ? 'true' : 'false', 'aria-label': `Pages under ${n.label}`, onClick: () => turn(n, !open) }, sign)),
     open && kids.length > 0 && h('ul', null, kids));
   };
-  const tree = st.vol ? [...TREE].sort((a, b) => (b.key === 'program') - (a.key === 'program')) : TREE;
   return [st.menu && h('div', { class: 'side-shade noprint', onClick: close }),
     h('nav', { id: 'side', 'aria-label': 'Pages', class: 'side noprint' + (st.fold ? ' folded' : '') + (st.menu ? ' shown' : ''), onKeyDown: (e) => { if (e.key === 'Escape' && st.menu) { close(); document.getElementById('menu-button')?.focus(); } } },
-      h('div', { class: 'side-in' }, h('button', { type: 'button', class: 'side-close', onClick: close }, 'Close the menu ×'), h('ul', null, tree.map((n) => item(n, 0)))))];
+      h('div', { class: 'side-in' }, h('button', { type: 'button', class: 'side-close', onClick: close }, 'Close the menu ×'), h('ul', null, st.area === 'volunteers' ? programMenu(app, nav, close) : TREE.map((n) => item(n, 0)))))];
 }
 // On a phone the menu slides over the page. On a wide screen the same button folds it away.
 export function menuButton(app) {

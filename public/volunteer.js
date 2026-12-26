@@ -1,4 +1,4 @@
-// What someone with a volunteer sign-in can open: job orders, reports, guides, locations, the inventory forms, digitization and photo indexing.
+// What someone with a volunteer sign-in can open: their side of the volunteer program, guides, locations, the inventory forms, digitization and photo indexing.
 // This only decides what the pages show. The script in the Sheet checks every request again (sheet/Code.gs).
 import { h } from './preact.js';
 import { collectionName } from './fields.js';
@@ -8,7 +8,8 @@ import { plural } from './ui.js';
 
 const FORMS = /^(folder|sheet|av|object|print|digi)-/;
 export function mayOpen({ screen, x = '', mStage = 2 }) {
-  if (['tasks', 'howto'].includes(screen)) return !/^(new$|edit-)/.test(x);
+  if (['open', 'mine', 'report', 'profile'].includes(screen)) return true;
+  if (screen === 'howto') return !/^(new$|edit-)/.test(x);
   if (screen === 'sites') return !x;
   if (screen === 'entry') return FORMS.test(x);
   return screen === 'manifest' ? Number(mStage) === 2 : ['invh', 'level', 'folders', 'boxform', 'digit', 'index', 'cb'].includes(screen);

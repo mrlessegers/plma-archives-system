@@ -432,6 +432,8 @@ export const VOLUNTEER = [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'email', label: 'Email (used to sign in)', type: 'email', required: true },
     { name: 'sign_in', label: 'May sign in', type: 'select', options: ['No', 'Yes'], default: 'No', hint: 'Yes: they sign in on the website with this Google account and see job orders, the inventory forms, digitization and photo indexing. It opens once the agreement is signed, and only while they are active.' },
+    { name: 'phone', label: 'Mobile number', type: 'text' },
+    { name: 'other_contact', label: 'Another way to reach them', type: 'text', hint: 'For example, a second email or a messaging app.' },
     { name: 'skills', label: 'Trained in', type: 'checks', options: ['Intake', 'Inventory', 'Arrangement', 'Preservation', 'Digitization', 'Description'] },
     { name: 'days', label: 'Usual days', type: 'checks', options: DAYS },
     { name: 'agreement', label: 'Confidentiality agreement', type: 'select', options: ['Pending', 'Signed'], required: true, default: 'Pending' },
@@ -439,6 +441,12 @@ export const VOLUNTEER = [
     { name: 'standing', label: 'Standing', type: 'select', options: ['Active', 'Paused', 'Left'], required: true, default: 'Active' },
     { name: 'notes', label: 'Notes', type: 'area', hint: 'Work notes only. Leave out health or other private details.' },
   ] },
+];
+// What volunteers may change about themselves. Everything else in their entry is for an admin.
+const mine = (name, more) => ({ ...VOLUNTEER[0].fields.find((f) => f.name === name), ...more });
+export const PROFILE = [
+  { title: 'How to reach you', note: 'Only admins see this.', fields: [mine('phone'), mine('other_contact', { label: 'Another way to reach you' })] },
+  { title: 'What you can do, and when', fields: [mine('skills', { label: 'Skills: what you have been trained in' }), mine('days', { label: 'Days you are available' })] },
 ];
 export const SITE = [
   { title: 'Location', fields: [
@@ -501,7 +509,7 @@ export const INDEX = [
 ];
 
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
-  volunteer: VOLUNTEER, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
+  volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
 const optionValues = (f) => f.options.map((o) => (Array.isArray(o) ? o[0] : o));

@@ -270,3 +270,10 @@ details.panel[open]>.stack{margin-top:14px}
 .stage-box[open]{padding-bottom:16px}
 .stage-box summary{line-height:32px}
 #menu-button{white-space:nowrap}
+/* The volunteer program */
+.nav.area{border:1px solid #6B747D;white-space:nowrap}
+.side-title{padding:10px 10px 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#C9C5BA}
+.side-other{margin-top:18px;padding-top:10px;border-top:1px solid #555D65}
+.side-other .side-go{width:100%;color:#A9D3CE}
+.on-job{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;background:#E4EEEC;border:1px solid #B9D3CF;border-radius:8px}
+@media (max-width:640px){header.shell{flex-wrap:wrap;gap:4px!important;padding:4px 8px 4px 4px!important}header.shell .nav{padding:10px 8px}.brand{font-size:15px!important}.on-job .grow{flex:1 1 100%}}

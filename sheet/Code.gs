@@ -105,6 +105,7 @@ const OWN_CALLS = {
   searchLc: { who: 'admin', run: searchLc }, matchLc: { who: 'admin', run: matchLc },
   // Only names: staff need them for the "... by" questions, and nothing else about anyone.
   listPeople: { who: 'staff', run: () => locked(() => { const list = staffList(); return Rules.peopleOf(Object.keys(list).map((e) => list[e].name), repo().list('volunteer')); }) },
+  saveProfile: { who: 'staff', run: saveProfile },
   listStaff: { who: 'admin', run: listStaff }, saveStaff: { who: 'admin', run: (me, core, p) => saveStaff(p) }, removeStaff: { who: 'admin', run: (me, core, email) => removeStaff(email) },
 };
 const imports = (me) => Rules.makeImports({ repo: repo(), remove: removeRows, who: me.name, newId });
@@ -143,7 +144,7 @@ const LISTING = ['folder', 'sheet', 'print', 'av', 'object'];
 const SAVING = LISTING.concat('digi');
 const OPEN_KINDS = SAVING.concat('job', 'report', 'volunteer', 'guide', 'site');
 const FOR_VOLUNTEERS = {
-  me: () => true, listPeople: () => true, listHeadings: () => true, listAccessions: () => true, getAccession: () => true, listBoxes: () => true, saveBulk: () => true, createBox: () => true, updateBox: () => true,
+  me: () => true, saveProfile: () => true, listPeople: () => true, listHeadings: () => true, listAccessions: () => true, getAccession: () => true, listBoxes: () => true, saveBulk: () => true, createBox: () => true, updateBox: () => true,
   photos: (me, parent) => mayPhoto(parent, me), addPhoto: (me, parent) => mayPhoto(parent, me) && !closed(parent) && !/-step-/.test(parent),
   photoData: (me, id) => { const p = open('photo').find(text(id)); return !!p && mayPhoto(p.parent, me); },
   removePhoto: (me, id) => { const p = open('photo').find(text(id)); return !!p && p.added_by === me.name && mayPhoto(p.parent, me) && !closed(p.parent) && !/-step-/.test(p.parent); },
@@ -180,6 +181,14 @@ function asVolunteer(name, args, known, me, core) {
   if (name === 'indexPhoto' || name === 'updateCatalog') { const i = name === 'indexPhoto' ? 2 : 1, was = name === 'updateCatalog' ? locked(() => open('catalog').find(args[0])) : {}, said = {}; indexing().forEach((n) => { said[n] = (args[i] && args[i][n]) || ''; }); args[i] = Object.assign({}, was, said); }
   return locked(() => volunteerSees(name, args[0], core[name](...args.slice(0, known.count)), me));
 }
+// Volunteers keep their own contact details, skills and days up to date. Their name, sign-in, agreement and standing stay with an admin.
+function saveProfile(me, core, p, version) {
+  if (me.role !== 'volunteer') throw refuse('role', 'An admin changes this under Manage Volunteers.');
+  const may = Rules.fieldsOf('profile').map((f) => f.name);
+  if (!p || typeof p !== 'object' || Array.isArray(p)) throw refuse('invalid', 'The request could not be read.');
+  if (Object.keys(p).some((k) => !may.includes(k))) throw refuse('role', 'Only an admin can change your name, sign-in, agreement or standing.');
+  return locked(() => core.updateRecord('volunteer', me.volunteer, Object.assign({}, open('volunteer').find(me.volunteer), p), version));
+}
 // Nothing about donors, agreements or appraisal, no logs, no one else's report or contact details.
 const ABOUT_ACCESSION = ['accession_no', 'collection_code', 'status', 'date_received', 'extent_received', 'condition_on_arrival', 'stage_path', 'version', 'boxes_done', 'boxes_counted'];
 const only = (r, names) => { const out = {}; Object.keys(r).forEach((k) => { out[k] = names.includes(k) ? r[k] : ''; }); return out; };
@@ -190,7 +199,7 @@ function volunteerSees(name, kind, result, me) {
   if (name === 'listCatalog') { const mine = ownIndexed(me); return result.map((r) => catalogFor(r, mine.has(r.objectid))); }
   if (name === 'getCatalog') return { rec: catalogFor(result.rec, true), log: result.log };
   if (name === 'getRecord') return { rec: forThem(result.rec), log: [] };
-  if (name === 'listRecords' && kind === 'volunteer') return result.map((v) => (v.id === me.volunteer ? Object.assign(only(v, ['id', 'version', 'name', 'standing', 'agreement', 'skills', 'days']), { you: 'Yes' }) : only(v, ['id', 'name'])));
+  if (name === 'listRecords' && kind === 'volunteer') return result.map((v) => (v.id === me.volunteer ? Object.assign(only(v, ['id', 'version', 'name', 'standing', 'agreement', 'skills', 'days', 'phone', 'other_contact']), { you: 'Yes' }) : only(v, ['id', 'name'])));
   if (name === 'listRecords' && kind === 'report') { const mine = open('job').rows().filter((j) => j.holder === me.volunteer).map((j) => j.id); return result.filter((r) => r.volunteer === me.volunteer || mine.includes(r.parent)); }
   return name === 'listRecords' ? result.map(forThem) : result;
 }
@@ -279,12 +288,12 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '10';
+const LAYOUT = '11';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
     ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
-  volunteer: [['sign_in', 'May sign in']],
+  volunteer: [['sign_in', 'May sign in'], ['phone', 'Mobile number'], ['other_contact', 'Another way to reach them']],
   plan: [['storage', 'Where the permanent boxes are']],
   av: [['wanted', 'Headings waiting for an admin']],
   catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['organizations', 'Organizations'], ['administration', 'Presidential Administration'], ['notes', 'Notes']],
@@ -527,13 +536,13 @@ function onStaff(email) {
   return { email: at, name: list[at].name, role: list[at].role };
 }
 
-// Volunteers sign in through their entry on the Volunteers page. It is read on every request, so a change there counts at once.
+// Volunteers sign in through their entry under Manage Volunteers. It is read on every request, so a change there counts at once.
 function volunteerWith(email) {
   if (!email) return null;
   upgrade();
   const v = locked(() => open('volunteer').rows().find((r) => clean(r.email) === email));
   if (!v) return null;
-  if (v.sign_in !== 'Yes' || v.standing !== 'Active' || v.agreement !== 'Signed') throw refuse('signin', email + ' cannot sign in yet. An admin opens it on the Volunteers page, once the confidentiality agreement is signed.');
+  if (v.sign_in !== 'Yes' || v.standing !== 'Active' || v.agreement !== 'Signed') throw refuse('signin', email + ' cannot sign in yet. An admin opens it under Manage Volunteers, once the confidentiality agreement is signed.');
   locked(() => oneName(v.name, email, v.id)); // also when a name was typed in the tab
   return { email, name: v.name, role: 'volunteer', volunteer: v.id };
 }
@@ -616,13 +625,14 @@ function sessionUser(session) {
 // ---- The PLMA menu in the sheet
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Overview', 'openProcessing').addItem('Descriptions', 'openDescriptions')
+  SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Overview', 'openProcessing').addItem('Descriptions', 'openDescriptions').addItem('Volunteer program', 'openProgram')
     .addSeparator().addItem('Subject headings', 'openHeadings').addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
 }
 function openArchive() { showForms('home'); }
 function openAccession() { showForms('flow'); }
 function openProcessing() { showForms('proc'); }
 function openDescriptions() { showForms('desc'); }
+function openProgram() { showForms('tasks'); }
 function openHeadings() { showForms('headings'); }
 function openImport() { showForms('import'); }
 function openStaff() { showForms('staff'); }

@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '10'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '11'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -146,6 +146,17 @@ test('the people that a "... by" question offers: names only, each once', () => 
   const { admin, staff } = ready(), add = (name, standing) => ok(admin('createRecord', 'volunteer', '', { name, email: { 'Test Staff': 'staff', 'Vol A': 'a', 'Vol B': 'b' }[name] + '@example.org', agreement: 'Signed', standing }));
   add('Vol B', 'Active'); add('Vol A', 'Left'); add('Test Staff', 'Active');
   assert.deepEqual(ok(staff('listPeople')), [{ name: 'Test Admin', group: 'Staff' }, { name: 'Test Staff', group: 'Staff' }, { name: 'Vol B', group: 'Volunteers' }, { name: 'Vol A', group: 'No longer active' }]);
+});
+test('volunteers change their own contact details, skills and days, and nothing else about themselves', () => {
+  const { g, admin, staff } = ready(), person = { name: 'Vol One', email: 'vol@example.org', agreement: 'Signed', standing: 'Active', sign_in: 'Yes', notes: 'Kept' }, id = ok(admin('createRecord', 'volunteer', '', person));
+  g.run("set('google_client_id', '" + CLIENT + "')");
+  const { session } = g.post({ fn: 'signIn', idToken: token(g, 'd.d.d', 'vol@example.org') }), vol = (...call) => g.post({ session, calls: [call] }).results[0], now = () => ok(admin('getRecord', 'volunteer', id)).rec;
+  ok(vol('saveProfile', { phone: '0900 000 0000', other_contact: 'Sample', skills: 'Inventory; Description', days: 'Mon; Sat' }, now().version));
+  const after = now(); assert.deepEqual([after.phone, after.skills, after.days, after.name, after.email, after.agreement, after.standing, after.sign_in, after.notes], ['0900 000 0000', 'Inventory; Description', 'Mon; Sat', 'Vol One', 'vol@example.org', 'Signed', 'Active', 'Yes', 'Kept']);
+  for (const [k, v] of Object.entries({ standing: 'Active', agreement: 'Signed', sign_in: 'Yes', email: 'x@example.org', name: 'X', notes: 'x', role: 'admin', id: 'V-009' })) assert.equal(vol('saveProfile', { phone: '1', [k]: v }, now().version).ok, false, k);
+  assert.equal(vol('saveProfile', { days: 'Someday' }, now().version).ok, false); assert.equal(vol('saveProfile', { phone: '2' }, 1).ok, false, 'an old copy');
+  assert.equal(now().phone, after.phone); assert.equal(admin('saveProfile', { phone: '3' }, 1).ok, false); assert.equal(vol('updateRecord', 'volunteer', id, person, now().version).ok, false);
+  assert.equal(ok(staff('listRecords', 'volunteer'))[0].phone, '', 'staff do not see it'); const me = ok(vol('listRecords', 'volunteer'))[0]; assert.deepEqual([me.phone, me.email, me.notes], [after.phone, '', '']);
 });
 test('a volunteer sign-in: job orders and inventory, and nothing else', () => {
   const { g, admin } = ready(); fill(g);
