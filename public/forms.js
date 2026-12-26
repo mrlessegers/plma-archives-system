@@ -1,7 +1,7 @@
 // The saving forms, drawn from public/fields.js and placed inside the pages.
 import { h, Component, createRef } from './preact.js';
 import { administrationChoices, administrationFor } from './administrations.js';
-import { COLLECTIONS, FORMS, NEW_COLLECTION, SPAN, checkCollection, fieldsOf, holdsOf, isAsked, isRequired, suggestCode } from './fields.js';
+import { DAYS, HALVES, COLLECTIONS, FORMS, NEW_COLLECTION, SPAN, checkCollection, fieldsOf, holdsOf, isAsked, isRequired, suggestCode } from './fields.js';
 import { checkWith, finder, headingFields, kindsOf, rehome, waiting, words, writeWanted } from './heading-lists.js';
 import { HeadingPicker } from './heading-picker.js';
 import { Editor } from './editor.js';
@@ -78,6 +78,8 @@ export class Form extends Component {
   }
   touch = (e) => {
     const f = fieldsOf(this.props.kind).find((x) => x.name === e.target.name);
+    // Ticking AM or PM replaces "no time" for that day.
+    if (f?.halves && e.target.checked && e.target.value.includes(' ')) this.form.current.querySelectorAll(`[name="${f.name}"][value="${e.target.value.split(' ')[0]}"]`).forEach((c) => { c.checked = false; });
     if (f?.exclusive && e.target.checked) this.form.current.querySelectorAll(`[name="${f.name}"]`).forEach((c) => { if ((c.value === f.exclusive) !== (e.target.value === f.exclusive)) c.checked = false; });
     // Another answer here changes the questions. What is already filled in stays, and stays in sight.
     if (f?.name === 'holds') { this.start = this.read(); this.forceUpdate(); }
@@ -140,6 +142,12 @@ export class Form extends Component {
     const label = [f.label, isRequired(f, this.start) && h('span', { class: 'req' }, ' (required)')];
     const extra = h('span', { id: id + '-h', class: 'hint' }, f.hint, err && h('span', { class: 'err' }, err));
     if (f.type === 'heading' && this.usesLists) return this.pickHeading(f, label, extra, id, err);
+    if (f.halves) {
+      // One line for each day. "no time" shows only where a day was saved without one.
+      const on = v.split('; '), box = (value, text) => h('label', null, h('input', { type: 'checkbox', name: f.name, value, defaultChecked: on.includes(value) }), text);
+      return h('div', { class: 'fld wide', role: 'group', 'aria-labelledby': id + '-l', ...about }, h('span', { id: id + '-l' }, label),
+        h('div', { class: 'halves' }, DAYS.map((day) => h('div', { class: 'checks', role: 'group', 'aria-label': day }, h('span', { class: 'day' }, day), HALVES.map((half) => box(`${day} ${half}`, half)), on.includes(day) && box(day, 'no time')))), extra);
+    }
     if (f.type === 'checks') {
       const on = v.split('; ');
       return h('div', { class: 'fld wide', role: 'group', 'aria-labelledby': id + '-l', ...about }, h('span', { id: id + '-l' }, label),

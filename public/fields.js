@@ -405,6 +405,9 @@ export const SURVEY = [
 
 // ---- The volunteer program
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// A volunteer's free days also say morning or afternoon. A day on its own was saved before the two were asked.
+export const HALVES = ['AM', 'PM'];
+const withHalves = (day) => [...HALVES.map((h) => `${day} ${h}`), day];
 export const SLOTS = ['9:00 to 12:00', '13:00 to 17:00', '18:00 to 20:00'];
 export const STAGE_NAMES = ['1. Intake', '2. Inventory', '3. Arrangement', '4. Preservation', '5. Digitization', '6. Description', '7. Access'];
 // Reference was an eighth stage. It is now part of Access, and what was saved with it counts there.
@@ -471,7 +474,7 @@ export const VOLUNTEER = [
     { name: 'phone', label: 'Mobile number', type: 'text' },
     { name: 'other_contact', label: 'Another way to reach them', type: 'text', hint: 'For example, a second email or a messaging app.' },
     { name: 'skills', label: 'Trained in', type: 'checks', options: ['Intake', 'Inventory', 'Arrangement', 'Preservation', 'Digitization', 'Description'] },
-    { name: 'days', label: 'Usual days', type: 'checks', options: DAYS },
+    { name: 'days', label: 'Usual days and times', type: 'checks', options: DAYS.flatMap(withHalves), halves: true },
     { name: 'agreement', label: 'Confidentiality agreement', type: 'select', options: ['Pending', 'Signed'], required: true, default: 'Pending' },
     { name: 'agreement_date', label: 'Date signed', type: 'date' },
     { name: 'standing', label: 'Standing', type: 'select', options: ['Active', 'Paused', 'Left'], required: true, default: 'Active' },
@@ -482,7 +485,7 @@ export const VOLUNTEER = [
 const mine = (name, more) => ({ ...VOLUNTEER[0].fields.find((f) => f.name === name), ...more });
 export const PROFILE = [
   { title: 'How to reach you', note: 'Only admins see this.', fields: [mine('phone'), mine('other_contact', { label: 'Another way to reach you' })] },
-  { title: 'What you can do, and when', fields: [mine('skills', { label: 'Skills: what you have been trained in' }), mine('days', { label: 'Days you are available' })] },
+  { title: 'What you can do, and when', fields: [mine('skills', { label: 'Skills: what you have been trained in' }), mine('days', { label: 'Days and times you are available' })] },
 ];
 export const SITE = [
   { title: 'Location', fields: [
@@ -646,7 +649,7 @@ export const WEB_FORMS = {
   donation: { kind: 'Donation offer', becomes: 'donation', form: DONATION },
   volunteer: { kind: 'Volunteer', becomes: 'volunteer', form: [who(), { title: 'Volunteering', fields: [
     { name: 'interests', label: 'What would you like to help with?', type: 'checks', options: ['Listing boxes and folders', 'Sorting and arranging', 'Cleaning and rehousing', 'Scanning', 'Describing photographs', 'Events'] },
-    { name: 'days', label: 'Days you are usually free', type: 'checks', options: DAYS },
+    { name: 'days', label: 'Days and times you are usually free', type: 'checks', options: DAYS.flatMap(withHalves), halves: true },
     { name: 'purpose', label: 'Why would you like to volunteer?', type: 'area', required: true, hint: 'Tell us about any experience too. None is needed.' }] }, agree] },
   researcher: { kind: 'Researcher', becomes: 'researcher', form: [who(), { title: 'Your research', fields: [
     { name: 'purpose', label: 'Research topic and purpose', type: 'area', required: true, hint: 'What you are working on, and what it is for: a thesis, a publication, a union project.' }, RECORDS] }, agree] },

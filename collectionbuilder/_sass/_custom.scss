@@ -120,6 +120,7 @@ main a.plma-all:not(.btn):hover { color: #FFFFFF; text-decoration: underline; }
     .needed { color: $grey; font-weight: 400; font-size: 14px; }
     .form-control, .form-select { min-height: 44px; border-color: #8A8F94; }
     [aria-invalid] { border-color: #A02A2A; }
+    .halves .day { width: 3em; line-height: 40px; }
     .choices { display: flex; flex-wrap: wrap; gap: 4px 22px; label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; } input { width: 20px; height: 20px; flex-shrink: 0; } }
     .form-text { display: block; color: $grey; &:empty { display: none; } }
     .btn-primary { min-width: 140px; min-height: 46px; &:disabled { background: $teal; border-color: $teal; } }

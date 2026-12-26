@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '21'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '22'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -392,4 +392,12 @@ test('the reading room: an approved researcher reads what is open to researchers
   for (const call of [['listAccessions'], ['listRecords', 'manual'], ['listRecords', 'collection'], ['photos', 'res'], ['me'], ['createRecord', 'flag', '', {}]]) assert.equal(g.post({ session: me.session, calls: [call] }).error, 'role', call[0]);
   ok(admin('actRecord', 'researcher', 'R-001', 'end', { note: 'Made up' }, 1));
   assert.equal(g.post({ fn: 'research', session: me.session }).error, 'signin');
+});
+
+test('volunteer days: morning and afternoon are saved, and a day saved before without a time stays', () => {
+  const { g, admin } = ready();
+  assert.equal(g.post({ fn: 'send', form: 'volunteer', values: { ...FORM, days: 'Mon AM; Sat PM' } }).ok, true);
+  const id = ok(admin('createRecord', 'volunteer', '', { name: 'Vol Times', email: 'times@example.org', sign_in: 'No', agreement: 'Signed', standing: 'Active', days: 'Mon; Tue PM' }));
+  assert.equal(ok(admin('getRecord', 'volunteer', id)).rec.days, 'Mon; Tue PM');
+  assert.equal(admin('createRecord', 'volunteer', '', { name: 'Vol Wrong', email: 'w@example.org', sign_in: 'No', agreement: 'Signed', standing: 'Active', days: 'Mon EVE' }).ok, false);
 });

@@ -1,11 +1,12 @@
 // Draws the forms of the public pages from WEB_FORMS in public/fields.js, and puts them where a page says <div data-form="volunteer">.
 // Used by tools/build-site.mjs. site/public-form.js sends them.
-import { WEB_FORMS } from '../public/fields.js';
+import { DAYS, HALVES, WEB_FORMS } from '../public/fields.js';
 
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function field(f, form) {
   const id = `${form}-${f.name}`, about = `aria-describedby="${id}-hint ${id}-error"${f.required ? ' aria-required="true"' : ''}`, needed = f.required ? ' <span class="needed">(required)</span>' : '';
   const under = `<span class="form-text" id="${id}-hint">${esc(f.hint || '')}</span><span class="form-wrong" id="${id}-error"></span>`;
+  if (f.halves) return `<fieldset class="ask" data-name="${f.name}" aria-describedby="${id}-hint ${id}-error"><legend>${esc(f.label)}${needed}</legend>${DAYS.map((day) => `<div class="choices halves" role="group" aria-label="${day}"><span class="day">${day}</span>${HALVES.map((h) => `<label><input type="checkbox" name="${f.name}" value="${day} ${h}"> ${h}</label>`).join('')}</div>`).join('')}${under}</fieldset>`;
   if (f.type === 'checks') return `<fieldset class="ask" data-name="${f.name}" aria-describedby="${id}-hint ${id}-error"><legend>${esc(f.label)}${needed}</legend><div class="choices">${f.options.map((o) => `<label><input type="checkbox" name="${f.name}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</div>${under}</fieldset>`;
   const input = f.type === 'area' ? `<textarea class="form-control" id="${id}" name="${f.name}" rows="4" maxlength="1500" ${about}></textarea>`
     : f.type === 'select' ? `<select class="form-select" id="${id}" name="${f.name}" ${about}><option value="">Choose</option>${f.options.map((o) => `<option>${esc(o)}</option>`).join('')}</select>`
