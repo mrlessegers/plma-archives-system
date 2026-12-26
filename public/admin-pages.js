@@ -15,7 +15,7 @@ export function approvalsPage(app, nav) {
   if (shut) return shut;
   if (!st.waiting) return loading(app);
   const all = st.waiting.approval, f = st.ap || '', of = (k) => all.filter((r) => r.group === k), words = Object.fromEntries(APPROVALS);
-  const way = { desc: (r) => nav('form', { rid: r.id, under: '' }), index: (r) => nav('form', { rid: r.id, under: '' }), plan: (r) => nav('arr', { x: r.id }), report: (r) => nav('tasks', { x: r.id }), researcher: (r) => nav('access', { x: r.id }), heading: () => nav('headings', { x: '' }) };
+  const way = { desc: (r) => nav('form', { rid: r.id, under: '' }), index: (r) => nav('form', { rid: r.id, under: '' }), plan: (r) => nav('arr', { x: r.id }), report: (r) => nav('tasks', { x: r.id }), researcher: (r) => nav('researchers', { x: r.id }), permission: (r) => nav('permission', { x: r.id }), takedown: (r) => nav('takedowns', { x: r.id }), heading: () => nav('headings', { x: '' }) };
   return h('div', { class: 'stack' }, head({ title, lead: `${all.length} waiting. Open each one to approve it or send it back. The oldest are first.` }),
     tiles([{ n: all.length, label: 'All', on: !f, go: () => app.setState({ ap: '' }) }, ...APPROVALS.map(([k, label]) => ({ n: of(k).length, label, on: f === k, go: () => app.setState({ ap: k }) }))]),
     all.length ? table(['What waits', 'Kind', 'Collection', 'Sent by', 'When', ''], (f ? of(f) : all).map((r) => [h('span', null, link(r.title || r.id, way[r.group](r)), r.note && [h('br'), h('span', { class: 'note' }, r.note)]), words[r.group], r.collection_code ? collectionName(r.collection_code) : '', r.by, r.at ? when(r.at) : '', button('Open', way[r.group](r))]), 820, 'Nothing of this kind is waiting.') : note('Nothing is waiting for you.'));

@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '13'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '14'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -245,4 +245,22 @@ test('what waits for approval, and flags: staff may flag, only admins see the li
   assert.ok(on('corrections').some((r) => r.id === draft.objectid));
   ok(admin('createRecord', 'flag', '', { about: draft.objectid, flag: 'For Further Research', reason: 'Who is shown?' }));
   assert.ok(on('research').some((r) => r.id === draft.objectid && r.kind === 'catalog'));
+});
+
+test('the Access pages: numbered records, private to admins, and old stage 8 jobs count as Access', () => {
+  const { g, admin, staff } = ready(); fill(g);
+  const box = ok(admin('listBoxes'))[0], acc = ok(admin('listAccessions'))[0];
+  const made = { retrieval: { box: box.container_id, researcher: 'Sample', taken_on: '2026-12-01', taken_by: 'S', condition_out: 'Good' }, permission: { researcher: 'Sample', date_asked: '2026-12-01', records: 'x', purpose: 'x', decision: 'Waiting' },
+    copy: { researcher: 'Sample', date_asked: '2026-12-01', kind: 'Copy', records: 'x', purpose: 'x', answer: 'Waiting' }, takedown: { kind: 'Takedown request', date_received: '2026-12-01', from_name: 'Sample', about: 'x', reason: 'x', removed: 'Not yet', decision: 'Waiting' }, term: { accession_no: acc.accession_no, restriction: 'x', ends_on: '2027-01-01' } };
+  const ids = Object.entries(made).map(([kind, v]) => ok(admin('createRecord', kind, '', v)));
+  assert.deepEqual(ids, ['OUT-001', 'PM-001', 'CP-001', 'TD-001', 'TERM-001']);
+  for (const kind of ['retrieval', 'permission', 'copy', 'takedown']) { assert.equal(staff('listRecords', kind).error, 'role', kind); assert.equal(staff('createRecord', kind, '', made[kind]).error, 'role', kind); }
+  assert.equal(staff('createRecord', 'term', '', made.term).error, 'role'); assert.equal(ok(staff('listRecords', 'term')).length, 1);
+  assert.equal(admin('createRecord', 'retrieval', '', { ...made.retrieval, box: 'NOPE' }).ok, false);
+  ok(admin('updateRecord', 'policy', 'policy', { text: 'Sample policy' })); const p = ok(admin('listRecords', 'policy'))[0];
+  ok(admin('updateRecord', 'policy', 'policy', { text: 'Newer' }, p.version)); assert.equal(ok(admin('listRecords', 'policy'))[0].text, 'Newer');
+  assert.deepEqual(ok(admin('listWaiting')).approval.filter((r) => ['permission', 'takedown'].includes(r.group)).map((r) => r.id).sort(), ['PM-001', 'TD-001']);
+  const job = ok(admin('createRecord', 'job', '', { title: 'Sample', collection_code: 'KMU', stage: '7. Access', instructions: 'x', site: 'plma', focal: 'S' }));
+  const t = g.tabs.get('Job orders'), col = t.grid[1].indexOf('stage'); t.grid.find((r) => r[0] === job)[col] = '8. Reference';
+  assert.equal(ok(admin('listRecords', 'job')).find((j) => j.id === job).stage, '7. Access');
 });

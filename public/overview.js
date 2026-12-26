@@ -10,7 +10,7 @@ import { plural } from './ui.js';
 
 const working = (j) => !['Done', 'Cancelled'].includes(j.status);
 // Where a box is: its own stage if it was moved, or its accession's.
-const boxStage = (b, list) => { const a = list.find((x) => x.accession_no === b.accession_no); return a && canInventory(a) ? Number(b.box_stage) || Math.min(stageNow(a), 8) : 1; };
+const boxStage = (b, list) => { const a = list.find((x) => x.accession_no === b.accession_no); return a && canInventory(a) ? Math.min(Number(b.box_stage) || stageNow(a), STAGES.length) : 1; };
 const approvedOf = (cat) => new Map(cat.filter((r) => r.published).map((r) => { const p = JSON.parse(r.published); return [p.objectid, p]; }));
 
 class Cover extends Component {
@@ -53,8 +53,7 @@ export const STAGE_INFO = [
   ['Keep the material safe before it is handled further: record condition, treat or rehouse it, and test acetate film for vinegar syndrome.', 'IPI A-D Strips; NEDCC Preservation Leaflets; PREMIS (preservation events)', 'Preservation comes first, so the material is safe to handle and scan. Tapes and audio at risk go to Digitization as soon as they are stable.', [['Preservation', 'pres'], ['How-To: Rehousing', 'howto', 'g4'], ['How-To: Mold', 'howto', 'g8']]],
   ['Create digital copies to a known quality, with fixity checks. At-risk tapes and audio go first.', 'FADGI Still Image Guidelines; IASA TC-04 (audio); PREMIS (fixity); IPTC Photo Metadata', 'Firm rule for negatives: one reference scan of the contact sheet unlocks its description in stage 6. Full-size scans of single negatives follow later, at-risk film first. For prints, scanning first is recommended.', [['Digitization', 'digit'], ['Photo indexing', 'index'], ['How-To: Scanning', 'howto', 'g6'], ['How-To: Audio cassettes', 'howto', 'g7']]],
   ['Write the finding aid and the photo index. This is the catalog researchers search.', 'ISAD(G) 2nd ed.; ISAAR(CPF); Dublin Core; LC Thesaurus for Graphic Materials', 'When an archivist approves a description, the record joins the public pages at their next update, if it is marked Public.', [['Describe records', 'desc'], ['Photo indexing', 'index']]],
-  ['Decide who may see each record and which researchers are approved.', 'ISAD(G) 3.4.1; RightsStatements.org; Data Privacy Act of 2012 (RA 10173)', 'Not a review step. Visitors see only approved records marked Public.', [['Access', 'access'], ['Browse', 'cb', 'browse']]],
-  ['Log every research request, so you know who used what and can report on use.', 'SAA-ACRL/RBMS Standardized Statistical Measures and Metrics for Public Services (2018)', '', [['Reference', 'refs']]],
+  ['Decide who may see each record and which researchers are approved.', 'ISAD(G) 3.4.1; RightsStatements.org; Data Privacy Act of 2012 (RA 10173); SAA-ACRL/RBMS public services measures (2018)', 'Not a review step. Visitors see only approved records marked Public.', [['Access', 'access'], ['Records by access level', 'levels'], ['Researchers', 'researchers'], ['Research requests', 'refs'], ['Browse', 'cb', 'browse']]],
 ];
 const SUB = { 'Not started': 'grey', 'In progress': 'blue', Partial: 'amber', Completed: 'green', 'For reprocessing': 'red' };
 
@@ -70,7 +69,7 @@ export function stageBox(app, nav, n, folded) {
 // The top of the Overview, or of one stage's own page.
 export function overviewTop(app, nav) {
   const n = app.state.pstage || 0;
-  if (!n) return head({ title: 'Overview', lead: 'Every collection, its sub-collections and its boxes, and how far each one is. The eight stages and their pages are in the menu.' });
+  if (!n) return head({ title: 'Overview', lead: 'Every collection, its sub-collections and its boxes, and how far each one is. The seven stages and their pages are in the menu.' });
   return h('div', { class: 'stack' }, head({ over: `Processing · Stage ${n}`, title: STAGES[n - 1] }), stageBox(app, nav, n), n === 2 && inventoryLevels(nav));
 }
 export function overviewCollections(app, nav) {

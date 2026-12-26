@@ -15,7 +15,8 @@ const TABS = {
   survey: ['Box surveys', 'id'], plan: ['Processing plans', 'id'], place: ['Arrangement list', 'id'], file: ['Final files', 'id'], treat: ['Preservation', 'id'], digi: ['Digitization', 'id'],
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
-  home: ['Home page', 'id'], collection: ['Collections', 'id'], flag: ['Flags', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
+  home: ['Home page', 'id'], collection: ['Collections', 'id'], flag: ['Flags', 'id'],
+  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
 };
 const LOGS = ['log', 'history', 'event']; // these are only added to, never changed
 const PARENTS = { accession: 'accession_no', bulk: 'accession_no', box: 'accession_no', catalog: 'accession_no', log: 'accession_no', history: 'objectid' }; // all others: 'parent'
@@ -71,8 +72,8 @@ function problem(x) {
 // ---- What the forms may ask for: how many answers each call takes, and who may make it.
 // `who` is 'staff' for everyone on the list, 'admin', or a test that says whether these answers need an admin.
 
-const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection'];
-const PRIVATE_KINDS = ['researcher', 'request'];
+const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown'];
+const PRIVATE_KINDS = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown'];
 const JOB_STEPS = ['claim', 'progress', 'handover', 'final', 'attach'];
 const reading = (kind) => PRIVATE_KINDS.includes(kind);
 const rule = (count, who) => ({ count, who });
@@ -292,11 +293,12 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '13';
+const LAYOUT = '14';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
     ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
+  researcher: [['identity', 'How identity was confirmed']],
   volunteer: [['sign_in', 'May sign in'], ['phone', 'Mobile number'], ['other_contact', 'Another way to reach them']],
   plan: [['storage', 'Where the permanent boxes are']],
   av: [['wanted', 'Headings waiting for an admin']],
@@ -331,7 +333,7 @@ function upgrade() {
       if (t.tab.getMaxColumns() < at + missing.length) t.tab.insertColumnsAfter(t.tab.getMaxColumns(), at + missing.length - t.tab.getMaxColumns());
       label(t.tab, at + 1, missing);
     });
-    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].forEach(([name, columns]) => {
+    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['policy', 'term', 'retrieval', 'permission', 'copy', 'takedown'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
       const tab = book.getSheetByName(name) || book.insertSheet(name);
       if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
     });

@@ -14,17 +14,19 @@ import { INVENTORY_LEVELS } from './sidebar.js';
 import { PROGRAM, areaOf, homeOf, keep, viewOf } from './program.js';
 
 // Pages that keep their place in one short text, `x`, such as a box ID or a job number.
-export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search'];
+export const X_PAGES = ['folders', 'entry', 'arr', 'pres', 'digit', 'index', ...PROGRAM,  'access', 'refs', 'invh', 'intro', 'level', 'import', 'headings', 'staff', 'approvals', 'flagged', 'print', 'search', 'policy', 'levels', 'restrictions', 'researchers', 'retrieval', 'permission', 'copies', 'takedowns'];
 // The records each page needs besides accessions, boxes and jobs, which are always loaded.
 const LEVELS = {
   folder: { kinds: ['folder', 'sheet'], method: 'Folder list', head: 'Folders and sheets', lead: 'Level 3: folders, envelopes and sleeves.' },
   item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
-const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
+const LISTS = ITEM_KINDS, NEEDS = { search: LISTS, home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], ...Object.fromEntries(['tasks', 'open', 'mine', 'report'].map((k) => [k, ['report', 'volunteer', 'guide', 'site']])), reports: ['report', 'volunteer'], profile: ['report', 'volunteer'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown'], refs: ['request'], policy: ['policy', 'term'], restrictions: ['term'], researchers: ['researcher'], retrieval: ['retrieval'], permission: ['permission'], copies: ['copy'], takedowns: ['takedown'] };
 // A volunteer sign-in gets less: no preservation entries.
-const needs = (s) => ['job', 'collection', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || [])];
-export const isReady = (s) => needs(s).every((k) => s.recs?.[k]);
-const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form'];
+// Lists about people are read for admins only.
+const PRIVATE = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown'];
+const needs = (s, role) => ['job', 'collection', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || []).filter((k) => !role || role === 'admin' || !PRIVATE.includes(k))];
+export const isReady = (s, role) => needs(s, role).every((k) => s.recs?.[k]);
+const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'levels', 'restrictions', 'desc', 'form'];
 const PLACE = ['x', 'screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
 // The collection pages are built by CollectionBuilder and live in public/collections/.
 const PAGES = { home: 'index', browse: 'browse', photos: 'photos', bb: 'bb', kmu: 'kmu', eiler: 'eiler', mdm: 'mdm', piston: 'piston' };
@@ -55,7 +57,7 @@ export function fromHash(hash) {
   const no = m[2] ? `${m[2]}.${m[3]}` : '';
   if (['acc', 'manifest'].includes(m[1]) && !no) return { screen: 'proc', pstage: 1 };
   if (m[1] === 'flow') return { screen: 'flow', edit: no };
-  return { screen: m[1], aid: no, bid: m[6] || '', mStage: Number(m[4]) || 2, mTab: TABS.includes(m[5]) ? m[5] : 'bulk', pstage: Number(m[7]) || 0 };
+  return { screen: m[1], aid: no, bid: m[6] || '', mStage: Number(m[4]) || 2, mTab: TABS.includes(m[5]) ? m[5] : 'bulk', pstage: Math.min(Number(m[7]) || 0, STAGES.length) };
 }
 
 export class LivePages extends Component {
@@ -123,7 +125,7 @@ export class LivePages extends Component {
     if (s.rec && s.rec.acc.accession_no !== no) set({ rec: null });
     set({ problem: '' });
     try {
-      const { store } = this.props, kinds = needs(s);
+      const { store } = this.props, kinds = needs(s, this.props.role);
       const [list, boxes, rec, ...rows] = await Promise.all([store.listAccessions(), store.listBoxes(), no ? store.getAccession(no) : null, ...kinds.map((k) => store.listRecords(k))]);
       useCollections(rows[kinds.indexOf('collection')]);
       this.loadWaiting(['approvals', 'flagged'].includes(s.screen));
@@ -235,7 +237,7 @@ export class LivePages extends Component {
 
     // ---- one accession
     const ready = !!rec, can = ready && canInventory(acc);
-    const path = ready ? pathOf(acc) : {}, now = ready ? (can ? stageNow(acc) : 1) : 1, declined = acc?.status === 'Declined', finished = now > 8;
+    const path = ready ? pathOf(acc) : {}, now = ready ? (can ? stageNow(acc) : 1) : 1, declined = acc?.status === 'Declined', finished = now > STAGES.length;
     const stageLabel = declined ? 'Declined' : finished ? 'All stages finished' : `${now}. ${STAGES[now - 1]}${can ? '' : ' (held)'}`;
     const ac = { ready, wait, retry: () => this.load(), hasProblem: !!st.problem, back: nav('proc', { pstage: 1 }), canPrint: !practice, noPrint: practice, print: () => window.print(), practice };
     if (ready && st.screen === 'acc') {
@@ -281,11 +283,11 @@ export class LivePages extends Component {
         openRecord: record(acc), tabs: INVENTORY_LEVELS.map(([k, label]) => go(k, label)), tabsDisp: stg === 2 && can ? 'flex' : 'none',
         path: { nodes, curName: STAGES[now - 1] || '', actDisp: can && !st.vol ? 'flex' : 'none', openDisp: finished ? 'none' : 'inline-block',
           curLine: declined ? 'Declined or returned: no further processing' : !can ? 'Held at Intake: ' + (acc.status === 'Quarantined' ? 'in quarantine' : 'not cleared yet') : finished ? 'All stages finished' : `Now at stage ${now}: ${STAGES[now - 1]}`,
-          openCur: { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit'), 6: nav('desc'), 7: nav('access'), 8: nav('refs') }[now] || nav('manifest', { mStage: now, aid: no, mTab: lastTab(acc), mMsg: '' }),
+          openCur: { 3: nav('arr', { x: acc.collection_code }), 4: nav('pres'), 5: nav('digit'), 6: nav('desc'), 7: nav('access') }[now] || nav('manifest', { mStage: now, aid: no, mTab: lastTab(acc), mMsg: '' }),
           markCur: stage('done', `${STAGES[now - 1]} is marked done.`), skipCur: stage('skipped', `${STAGES[now - 1]} is skipped.`),
           undoDisp: now > 2 ? 'inline' : 'none', undoName: STAGES[now - 2] || '', undo: stage('', `${STAGES[now - 2]} is open again.`),
           noBoxes: !rec.boxes.length, hasBoxes: rec.boxes.length > 0,
-          boxRows: rec.boxes.map((b) => { const n = can ? Number(b.box_stage) || Math.min(now, 8) : 1, move = (k) => () => this.change(() => store.moveBox(b.container_id, k, b.version), `${b.container_id} is now at ${STAGES[k - 1]}.`);
+          boxRows: rec.boxes.map((b) => { const n = can ? Number(b.box_stage) || Math.min(now, STAGES.length) : 1, move = (k) => () => this.change(() => store.moveBox(b.container_id, k, b.version), `${b.container_id} is now at ${STAGES[k - 1]}.`);
             return { id: b.container_id, fmt: b.main_format, label: `${n}. ${STAGES[n - 1]}${can ? '' : ' (held)'}`, pct: Math.round(100 * n / 8) + '%', advDisp: can && !st.vol && n < 8 ? 'inline' : 'none', backDisp: can && !st.vol && n > 2 ? 'inline' : 'none', adv: move(n + 1), prev: move(n - 1) }; }) },
         isBulk: can && stg === 2 && tab === 'bulk', isBox: can && stg === 2 && tab === 'box', isFolder: can && stg === 2 && tab === 'folder', isList: can && stg === 2 && !!LEVELS[tab],
         notInv: can && stg !== 2, 

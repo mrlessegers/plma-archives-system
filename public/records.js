@@ -1,7 +1,7 @@
 // The rules for everything below and around the box: folder and item lists, arrangement, preservation, digitization,
 // photo indexing, job orders, volunteers, guides, locations, researchers and requests.
 // Used by the website's server and by the practice copy, like public/core.js. Every record here has an `id` and a `parent`.
-import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf, nameErrors } from './fields.js';
+import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf, nameErrors, stageName } from './fields.js';
 import { GUIDES, SITES } from './defaults.js';
 import { nameOfRecord } from './waiting.js';
 import { makeArrangement, seriesTree } from './arrangement.js';
@@ -13,9 +13,11 @@ export const KINDS = {
   survey: { label: 'Box survey' }, plan: { label: 'Processing plan' }, place: { label: 'Arrangement entry' }, file: { label: 'Final file' },
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
   researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' }, collection: { label: 'Collection' }, flag: { label: 'Flag' },
+  policy: { label: 'Access policy' }, term: { label: 'Donor term' }, retrieval: { label: 'Retrieval' }, permission: { label: 'Permission' }, copy: { label: 'Copy request' }, takedown: { label: 'Takedown' },
 };
 export const ITEM_KINDS = ['folder', 'sheet', 'print', 'av', 'object'];
 export const NUMBERED = ['sheet', 'print', 'av', 'object']; // these share one run of numbers in a box
+const NUMBERS = { term: 'TERM-', retrieval: 'OUT-', permission: 'PM-', copy: 'CP-', takedown: 'TD-' };
 const pad = (n, w) => String(n).padStart(w, '0');
 export const list = (v) => (v || '').split('; ').filter(Boolean);
 export const parse = (v, or) => { try { return v ? JSON.parse(v) : or; } catch { return or; } };
@@ -86,7 +88,9 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
   const update = (kind, r, data) => ({ op: 'update', kind, id: r.id, version: r.version, data: { ...data, ...stamp() } });
   const highest = (rows, re) => Math.max(0, ...rows.map((r) => Number(r.id.match(re)?.[1] || 0)));
   const all = async (kind) => {
-    const saved = await repo.list(kind), base = { guide: GUIDES, site: SITES }[kind];
+    let saved = await repo.list(kind);
+    if (kind === 'job') saved = saved.map((j) => ({ ...j, stage: stageName(j.stage) }));
+    const base = { guide: GUIDES, site: SITES }[kind];
     return base ? [...base.map((d) => saved.find((r) => r.id === d.id) || { parent: '', version: 0, ...d }), ...saved.filter((r) => !base.some((d) => d.id === r.id))] : saved;
   };
 
@@ -124,6 +128,10 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
     return null;
   };
   const aboutOf = async (id) => { const about = await findAbout(id); if (!about) throw wrong({ about: 'There is no such record.' }); return about; };
+  const checkAccess = async (kind, data) => {
+    if (kind === 'term' && !(await repo.get('accession', data.accession_no))) throw wrong({ accession_no: 'There is no such accession.' });
+    if (kind === 'retrieval' && !(await repo.get('box', data.box))) throw wrong({ box: 'There is no such box.' });
+  };
   const checkJob = async (data, id) => {
     const errors = {};
     if (!(await all('site')).some((s) => s.id === data.site)) errors.site = 'Pick a location from the list.';
@@ -179,17 +187,21 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         const year = data.date_asked.slice(0, 4), re = new RegExp(`^REF-${year}-(\\d+)$`);
         return insertNumbered(async () => `REF-${year}-${pad(highest(await repo.list('request'), re) + 1, 3)}`, (id) => [add('request', id, '', { ...data, status: 'Open' }), event('request', id, 'Logged')]);
       }
+      if (NUMBERS[kind]) {
+        await checkAccess(kind, data);
+        return numbered(kind, NUMBERS[kind], 3, data, {}, 'Logged');
+      }
       if (kind === 'guide') return insertNumbered(async () => 'g' + (highest(await all('guide'), /^g(\d+)$/) + 1), (id) => [add('guide', id, '', data), event('guide', id, 'Added')]);
       if (kind === 'site') return insertNumbered(async () => 'site' + (highest(await all('site'), /^site(\d+)$/) + 1), (id) => [add('site', id, '', data), event('site', id, 'Added')]);
       throw new Refused('Not found.', { status: 404 });
     },
     async updateRecord(kind, id, input, version) {
       known(kind);
-      if (kind === 'home') {
-        const data = valid('home', input), before = await repo.get('home', 'home');
+      if (kind === 'home' || kind === 'policy') {
+        const data = valid(kind, input), before = await repo.get(kind, kind);
         if (before) sameVersion(before, version);
-        await repo.commit([before ? update('home', before, data) : add('home', 'home', '', data)]);
-        return 'home';
+        await repo.commit([before ? update(kind, before, data) : add(kind, kind, '', data), event(kind, kind, before ? 'Edited' : 'Added')]);
+        return kind;
       }
       if (['plan', 'report', 'survey', 'place', 'file'].includes(kind)) throw new Refused('Not found.', { status: 404 });
       // A guide or a location that nobody has changed yet is saved for the first time.
@@ -200,6 +212,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       sameVersion(saved, version);
       if (saved.status === 'Removed') throw new Refused('Put it back on the list before changing it.');
       if (KINDS[kind].on === 'box') { await boxChild.update(kind, saved, data); return id; }
+      if (NUMBERS[kind]) await checkAccess(kind, data);
       if (kind === 'volunteer' || kind === 'researcher') await oneEmail(kind, data, id);
       if (kind === 'flag') {
         if (saved.status !== 'Open') throw new Refused('This flag is settled. Open it again first.');
@@ -375,6 +388,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

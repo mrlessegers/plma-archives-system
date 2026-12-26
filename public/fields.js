@@ -403,7 +403,9 @@ export const SURVEY = [
 // ---- The volunteer program
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const SLOTS = ['9:00 to 12:00', '13:00 to 17:00', '18:00 to 20:00'];
-export const STAGE_NAMES = ['1. Intake', '2. Inventory', '3. Arrangement', '4. Preservation', '5. Digitization', '6. Description', '7. Access', '8. Reference'];
+export const STAGE_NAMES = ['1. Intake', '2. Inventory', '3. Arrangement', '4. Preservation', '5. Digitization', '6. Description', '7. Access'];
+// Reference was an eighth stage. It is now part of Access, and what was saved with it counts there.
+export const stageName = (s) => (s === '8. Reference' ? '7. Access' : s);
 export const JOB = [
   { title: 'The work', fields: [
     { name: 'title', label: 'What needs doing', type: 'text', required: true, hint: 'For example: Inventory boxes KMU-BOX-004 to 006.' },
@@ -510,6 +512,7 @@ export const RESEARCHER = [
     { name: 'affiliation', label: 'School, union or organization', type: 'text' },
     { name: 'purpose', label: 'Research topic and purpose', type: 'area', required: true },
     { name: 'agreement', label: 'Terms of use', type: 'select', options: ['Not yet signed', 'Signed'], required: true, default: 'Not yet signed' },
+    { name: 'identity', label: 'How identity was confirmed', type: 'text', hint: 'For example: an ID seen, or a reference from a union or organization PLMA knows.' },
     { name: 'access_until', label: 'Access ends on', type: 'date', hint: 'Leave blank for no end date.' },
     { name: 'notes', label: 'Notes', type: 'area' },
   ] },
@@ -535,6 +538,81 @@ export const FLAG = [{ title: 'Flag', note: 'A flag only puts the record on the 
   { name: 'flag', label: 'Flag it as', type: 'select', options: FLAGS_FOR, required: true },
   { name: 'reason', label: 'Why', type: 'area', required: true, hint: 'What did you see, and what should happen next?' },
 ] }];
+// ---- Access: the policy, donor terms, and what is asked about the records.
+export const POLICY = [{ title: 'Access policy', fields: [
+  { name: 'text', label: 'The policy', type: 'area', required: true, hint: 'Who may use the archive, what is closed and why, and how to ask or appeal.' },
+  { name: 'approved_by', label: 'Approved by', type: 'text', hint: 'For example, the board. Leave blank while it is a draft.' },
+  { name: 'approved_on', label: 'Date approved', type: 'date' },
+] }];
+export const TERM = [{ title: 'Donor term', fields: [
+  { name: 'accession_no', label: 'Accession', type: 'select', options: null, required: true },
+  { name: 'restriction', label: 'What is restricted', type: 'area', required: true },
+  { name: 'ends_on', label: 'Ends on', type: 'date' },
+  { name: 'ending_event', label: 'Or ends when', type: 'text', hint: 'For an event, such as a death, instead of a date.' },
+  { name: 'notes', label: 'Notes', type: 'area' },
+] }];
+export const RETRIEVAL = [{ title: 'Taken out', fields: [
+  { name: 'box', label: 'Box', type: 'select', options: null, required: true },
+  { name: 'researcher', label: 'For', type: 'text', required: true, hint: 'The researcher or staff member using it.' },
+  { name: 'request', label: 'Research request', type: 'text', hint: 'For example REF-2026-001.' },
+  { name: 'taken_on', label: 'Taken out on', type: 'date', required: true },
+  { name: 'taken_by', label: 'Taken out by', type: 'person', required: true },
+  { name: 'condition_out', label: 'Condition when taken out', type: 'select', options: CONDITION, required: true },
+] }, { title: 'Returned', note: 'Fill in when it comes back.', fields: [
+  { name: 'returned_on', label: 'Returned on', type: 'date' },
+  { name: 'returned_to', label: 'Checked back in by', type: 'person' },
+  { name: 'condition_back', label: 'Condition on return', type: 'select', options: CONDITION },
+  { name: 'notes', label: 'Notes', type: 'area' },
+] }];
+export const PERMISSION = [{ title: 'The request', fields: [
+  { name: 'researcher', label: 'Who asked', type: 'text', required: true },
+  { name: 'date_asked', label: 'Asked on', type: 'date', required: true },
+  { name: 'records', label: 'Which closed records', type: 'area', required: true },
+  { name: 'purpose', label: 'Research goal, and why these files matter', type: 'area', required: true },
+] }, { title: 'Review', fields: [
+  { name: 'still_applies', label: 'Does the restriction still apply?', type: 'area' },
+  { name: 'donor_asked_on', label: 'Donor asked on', type: 'date' },
+  { name: 'donor_replied_on', label: 'Donor replied on', type: 'date' },
+  { name: 'harm', label: 'Benefit against harm to people named', type: 'area' },
+] }, { title: 'Decision', fields: [
+  { name: 'decision', label: 'Decision', type: 'select', options: ['Waiting', 'Yes', 'Yes, with conditions', 'A redacted copy', 'No'], required: true, default: 'Waiting' },
+  { name: 'conditions', label: 'Conditions', type: 'area' },
+  { name: 'reason', label: 'Reason given', type: 'area', hint: 'For a refusal, as much as can be shared, and how to appeal.' },
+  { name: 'proposed_by', label: 'Proposed by', type: 'person' },
+  { name: 'confirmed_by', label: 'Confirmed by', type: 'person' },
+  { name: 'decided_on', label: 'Decided on', type: 'date' },
+  { name: 'told_on', label: 'Researcher told on', type: 'date' },
+] }];
+export const COPY = [{ title: 'The request', fields: [
+  { name: 'researcher', label: 'Who asked', type: 'text', required: true },
+  { name: 'date_asked', label: 'Asked on', type: 'date', required: true },
+  { name: 'kind', label: 'What they ask for', type: 'select', options: ['Copy', 'Permission to publish'], required: true },
+  { name: 'records', label: 'Which items', type: 'area', required: true },
+  { name: 'purpose', label: 'What it is for', type: 'area', required: true },
+] }, { title: 'Answer', fields: [
+  { name: 'checked', label: 'Checked', type: 'checks', options: ['Access level allows it', 'Copyright', 'Physical condition', 'Copyright holder agrees'] },
+  { name: 'answer', label: 'Answer', type: 'select', options: ['Waiting', 'Copy made', 'Permission given', 'Refused'], required: true, default: 'Waiting' },
+  { name: 'reason', label: 'If refused, why', type: 'area' },
+  { name: 'credit_line', label: 'Credit line', type: 'text' },
+  { name: 'done_by', label: 'Answered by', type: 'person' },
+  { name: 'done_on', label: 'Answered on', type: 'date' },
+] }];
+export const TAKEDOWN = [{ title: 'What was asked', fields: [
+  { name: 'kind', label: 'Kind', type: 'select', options: ['Takedown request', 'Appeal'], required: true, default: 'Takedown request' },
+  { name: 'date_received', label: 'Received on', type: 'date', required: true },
+  { name: 'from_name', label: 'From', type: 'text', required: true },
+  { name: 'relation', label: 'Their connection', type: 'text', hint: 'Named or pictured, family, donor, union.' },
+  { name: 'about', label: 'Which record or decision', type: 'text', required: true, hint: 'A reference code, a web link, or the number of the refused request.' },
+  { name: 'reason', label: 'Why', type: 'area', required: true },
+] }, { title: 'Review and decision', fields: [
+  { name: 'removed', label: 'Taken off the public pages', type: 'select', options: ['Not yet', 'Yes', 'Was not public'], required: true, default: 'Not yet' },
+  { name: 'acknowledged_on', label: 'Receipt acknowledged on', type: 'date' },
+  { name: 'decision', label: 'Decision', type: 'select', options: ['Waiting', 'Stays off', 'Put back', 'Appeal granted', 'Appeal refused'], required: true, default: 'Waiting' },
+  { name: 'decided_by', label: 'Decided by', type: 'text', hint: 'For an appeal, someone who did not make the first decision.' },
+  { name: 'decided_on', label: 'Decided on', type: 'date' },
+  { name: 'told_on', label: 'Requester told on', type: 'date' },
+  { name: 'notes', label: 'Notes', type: 'area' },
+] }];
 export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Short introduction to the archive', type: 'area', required: true }] }];
 
 // Photo indexing: the few questions a volunteer answers. The rest comes from the inventory.
@@ -550,7 +628,7 @@ export const INDEX = [
 ];
 
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
-  collection: COLLECTION, flag: FLAG, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
+  collection: COLLECTION, flag: FLAG, policy: POLICY, term: TERM, retrieval: RETRIEVAL, permission: PERMISSION, copy: COPY, takedown: TAKEDOWN, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
 const optionValues = (f) => f.options.map((o) => (Array.isArray(o) ? o[0] : o));

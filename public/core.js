@@ -29,10 +29,10 @@ export function actionsFor(acc) {
   out.push({ key: 'note', label: 'Add a note', note: 'What should the next person know?' });
   return out;
 }
-// The eight processing stages. An accession keeps "2:done; 3:skipped"; stage 1 is done once it is cleared.
-export const STAGES = ['Intake', 'Inventory', 'Arrangement', 'Preservation', 'Digitization', 'Description', 'Access', 'Reference'];
+// The seven processing stages. An accession keeps "2:done; 3:skipped"; stage 1 is done once it is cleared.
+export const STAGES = ['Intake', 'Inventory', 'Arrangement', 'Preservation', 'Digitization', 'Description', 'Access'];
 export const pathOf = (acc) => Object.fromEntries((acc.stage_path || '').split('; ').filter(Boolean).map((x) => x.split(':')));
-export const stageNow = (acc) => { const p = pathOf(acc); return STAGES.findIndex((_, i) => i > 0 && !p[i + 1]) + 1 || 9; };
+export const stageNow = (acc) => { const p = pathOf(acc); return STAGES.findIndex((_, i) => i > 0 && !p[i + 1]) + 1 || STAGES.length + 1; };
 export const canInventory = (acc) => acc.status === 'Cleared' || acc.status === 'Bulk inventoried';
 
 // Descriptions: "published" holds the last approved wording, and only that reaches the collection pages.

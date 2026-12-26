@@ -12,7 +12,7 @@ import { plural } from './ui.js';
 export const INVENTORY_LEVELS = [['bulk', '1 Bulk inventory', 'Count every box of the accession. Do this first.'], ['box', '2 Box inventory', 'One form for each box.'], ['folder', '3 Folder inventory', 'The folders, envelopes and sleeves in each box.'], ['item', '4 Item level', 'Single items that need their own entry.']];
 const page = (key, label, screen = key, extra = {}, more = {}) => ({ key, label, screen, extra, ...more });
 const stage = (n, screen, extra, kids) => ({ key: 's' + n, stage: n, label: STAGES[n - 1], screen, extra, kids });
-const admin = { admin: true };
+const admin = { admin: true }, boss = { boss: true }; // `admin` pages need the website or the Sheet, `boss` pages only an admin
 const TREE = [
   page('proc', 'Overview', 'proc', { pstage: 0 }),
   page('search', 'Inventory Search', 'search', {}, { admin: true }),
@@ -21,7 +21,11 @@ const TREE = [
     stage(2, 'proc', { pstage: 2 }, [page('invh', 'Accessions'), page('folders', 'Box lists', 'folders', {}, { open: true, kids: INVENTORY_LEVELS.map(([x, label]) => page('level-' + x, label, 'level', { x }, { level: x })) }), page('import', 'Import an old inventory', 'import', {}, admin)]),
     stage(3, 'arr'), stage(4, 'pres'), stage(5, 'digit'),
     stage(6, 'proc', { pstage: 6 }, [page('desc', 'Describe records'), page('index', 'Photo indexing'), page('headings', 'Subject headings', 'headings', {}, admin)]),
-    stage(7, 'access'), stage(8, 'refs')] },
+    stage(7, 'access', {}, [page('policy', 'Policy and donor terms', 'policy', { x: '' }),
+      { key: 'review', label: 'Access review', kids: [page('levels', 'Records by access level'), page('restrictions', 'Restrictions to review')] },
+      page('researchers', 'Researchers', 'researchers', { x: '' }, boss),
+      { key: 'reference', label: 'Reference', kids: [page('refs', 'Research requests', 'refs', { x: '' }, boss), page('retrieval', 'Retrieval and return', 'retrieval', { x: '' }, boss), page('permission', 'Special permission', 'permission', { x: '' }, boss), page('copies', 'Copies and publishing', 'copies', { x: '' }, boss)] },
+      page('takedowns', 'Takedowns and appeals', 'takedowns', { x: '' }, boss)])] },
   { key: 'collections', label: 'Collections', kids: [page('home', 'Collections home'), page('cb-home', 'Public pages', 'cb', { page: 'home' }), page('cb-browse', 'Browse', 'cb', { page: 'browse' }), page('cb-photos', 'Photo index', 'cb', { page: 'photos' })] },
   { key: 'admin', label: 'Admin', kids: [
     page('approvals', 'View For Approval', 'approvals', {}, { admin: true, waits: true }),
@@ -42,7 +46,7 @@ export function placeOf(s) {
     case 'boxform': return 'level-box';
     case 'entry': return { treat: 's4', digi: 's5', folder: 'level-folder', sheet: 'level-folder' }[kind] || 'level-item';
     case 'cb': return 'cb-' + (['browse', 'photos'].includes(s.page) ? s.page : 'home');
-    default: return { arr: 's3', pres: 's4', digit: 's5', access: 's7', refs: 's8', form: 'desc', intro: 'home' }[s.screen] || s.screen;
+    default: return { arr: 's3', pres: 's4', digit: 's5', access: 's7', form: 'desc', intro: 'home' }[s.screen] || s.screen;
   }
 }
 const pathTo = (key, nodes = TREE) => { for (const n of nodes) { if (n.key === key) return [n.key]; const below = n.kids && pathTo(key, n.kids); if (below) return [n.key, ...below]; } return null; };
@@ -65,7 +69,7 @@ export function sidebar(app, nav) {
   const isOpen = (n) => st.tree?.[n.key] ?? (!!n.open || !!st.vol || above.includes(n.key));
   const turn = (n, open) => app.setState({ tree: { ...st.tree, [n.key]: open } });
   const item = (n, depth) => {
-    const go = n.screen && !(n.admin && !mayAdmin) && goTo(app, nav, n), kids = (n.kids || []).map((k) => item(k, depth + 1)).filter(Boolean);
+    const go = n.screen && !(n.admin && !mayAdmin) && !(n.boss && app.props.role !== 'admin') && goTo(app, nav, n), kids = (n.kids || []).map((k) => item(k, depth + 1)).filter(Boolean);
     const may = go && !go.closed;
     if (!may && !kids.length) return null;
     const open = isOpen(n), waiting = mayAdmin && st.waiting, waits = waiting && (n.waits || (n.key === 'admin' && !open)) ? waiting.approval.length : 0, marked = waiting && n.flags ? waiting.flagged.filter((r) => r.page === n.flags).length : 0;

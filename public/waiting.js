@@ -3,7 +3,7 @@
 import { FLAGS_FOR, collectionName, fieldsOf } from './fields.js';
 import { readWanted } from './heading-lists.js';
 
-export const APPROVALS = [['desc', 'Descriptions'], ['index', 'Photo indexing'], ['plan', 'Processing plans'], ['report', 'Final reports'], ['researcher', 'Researchers'], ['heading', 'Headings to add']];
+export const APPROVALS = [['desc', 'Descriptions'], ['index', 'Photo indexing'], ['plan', 'Processing plans'], ['report', 'Final reports'], ['researcher', 'Researchers'], ['permission', 'Special permission'], ['takedown', 'Takedowns and appeals'], ['heading', 'Headings to add']];
 export const FLAG_PAGES = [['quarantine', 'Quarantine', 'Material to keep apart until it is treated and staff confirm it is safe.'], ['research', 'For Further Research', 'Records with an open question: who, when, where, or whether it is a duplicate.'],
   ['disposal', 'For Disposal', 'Material that someone proposes not to keep. This is only a list to decide on. The system never removes anything by itself.'], ['corrections', 'For Corrections', 'Records with something wrong or missing that must be fixed.']];
 const keyOf = (label) => FLAG_PAGES[FLAGS_FOR.indexOf(label)]?.[0];
@@ -18,7 +18,7 @@ export const latestWork = (treats, box) => treats.filter((r) => r.parent === box
 const treated = (treats, box) => { const t = latestWork(treats, box); return !!t && !t.more_needed.startsWith('Yes'); };
 
 // `all` holds the rows of every kind that is named in WAITING_NEEDS.
-export const WAITING_NEEDS = ['accession', 'box', 'treat', ...LISTED, 'catalog', 'place', 'plan', 'researcher', 'job', 'flag'];
+export const WAITING_NEEDS = ['accession', 'box', 'treat', ...LISTED, 'catalog', 'place', 'plan', 'researcher', 'job', 'flag', 'permission', 'takedown'];
 export function waitingFor(all) {
   const approval = [], flagged = [], settled = [];
   const ask = (group, r, id, title, more) => approval.push({ group, id, title, collection_code: r.collection_code || '', by: r.updated_by || '', at: r.updated_at || '', note: '', ...more });
@@ -26,6 +26,8 @@ export function waitingFor(all) {
   all.plan.filter((r) => r.status === 'Submitted').forEach((r) => ask('plan', { ...r, collection_code: r.id }, r.id, collectionName(r.id)));
   all.job.filter((r) => r.status === 'Needs review').forEach((r) => ask('report', r, r.id, r.title));
   all.researcher.filter((r) => r.status === 'Waiting').forEach((r) => ask('researcher', r, r.id, r.name, { note: r.agreement === 'Signed' ? '' : 'Terms of use not signed yet' }));
+  all.permission.filter((r) => r.decision === 'Waiting').forEach((r) => ask('permission', r, r.id, r.researcher));
+  all.takedown.filter((r) => r.decision === 'Waiting').forEach((r) => ask('takedown', r, r.id, `${r.kind}: ${r.from_name}`));
   // One line for each missing heading, however many records ask for it.
   const wanted = new Map();
   HOLD_WANTED.forEach((form) => all[form].filter(OPEN).forEach((r) => readWanted(r.wanted).forEach(([field, word]) => {
