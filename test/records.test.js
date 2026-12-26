@@ -60,8 +60,8 @@ test('arrangement: nothing is assigned before an admin approves the plan', async
   const save = async (data) => call('PUT', U, { data, version: (await plan())?.version });
   const series = JSON.stringify([{ id: 'a', title: 'Minutes' }, { id: 'b', title: 'Events' }, { id: 'c', parent: 'b', title: 'Strikes' }]);
   assert.equal((await save({ level: '2', order_note: 'As received', series })).status, 200);
-  assert.equal((await act('submit')).status, 422, 'the box is not surveyed');
-  assert.equal((await call('PUT', '/admin/api/surveys/' + B, { data: { outline: 'Letters', decision: 'Keep as it is' } })).status, 200);
+  await call('PUT', '/admin/api/surveys/' + B, { data: { decision: 'Move to the library' } }); assert.equal((await act('submit')).status, 422, 'a box that is not kept needs a reason');
+  assert.equal((await call('PUT', '/admin/api/surveys/' + B, { data: { decision: 'Keep as it is' }, version: 1 })).status, 200);
   assert.equal((await save({ assign: '{}' })).status, 422);
   assert.equal((await act('submit')).status, 200);
   assert.equal((await save({ level: '3' })).status, 422, 'locked while it waits');

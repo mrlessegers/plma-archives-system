@@ -1,7 +1,7 @@
 // The rules for everything below and around the box: folder and item lists, arrangement, preservation, digitization,
 // photo indexing, job orders, volunteers, guides, locations, researchers and requests.
 // Used by the website's server and by the practice copy, like public/core.js. Every record here has an `id` and a `parent`.
-import { COLLECTIONS, DAYS, SLOTS, fieldsOf } from './fields.js';
+import { COLLECTIONS, DAYS, DECISIONS, SLOTS, fieldsOf } from './fields.js';
 import { GUIDES, SITES } from './defaults.js';
 import { makeArrangement, seriesTree } from './arrangement.js';
 
@@ -254,13 +254,10 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       if (a.note && !note) throw new Refused('Write a short note first.');
       sameVersion(p, version);
       if (key === 'submit') {
-        const { boxes, surveys } = await planParts(code), done = (b) => surveys.find((s) => s.id === b.container_id);
-        const left = boxes.filter((b) => !done(b)?.outline).length, open = boxes.filter((b) => !done(b)?.decision).length;
+        const { boxes, surveys } = await planParts(code), why = boxes.find((b) => surveys.some((s) => s.id === b.container_id && s.decision && s.decision !== DECISIONS[0] && !s.decision_reason));
         if (!boxes.length) throw new Refused('There are no boxes to arrange yet.');
-        if (left) throw new Refused(`Survey every box first. ${left} to go.`);
-        if (open) throw new Refused(`Record an appraisal decision for every box first. ${open} to go.`);
+        if (why) throw new Refused(`Say why ${why.container_id} is not simply kept.`);
         if (!p.level) throw new Refused('Pick a level of processing.');
-        if (!p.order_note) throw new Refused('Describe the current order first.');
         if (p.level !== '1' && !parse(p.series, []).length) throw new Refused('Add at least one series.');
       }
       const status = { submit: 'Submitted', approve: 'Approved', sendback: 'Draft', reopen: 'Draft' }[key];

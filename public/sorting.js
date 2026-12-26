@@ -1,4 +1,4 @@
-// Step 5 of the arrangement project: sort every group into a series, move it to a working folder, and make the final files.
+// Step 2 of the arrangement project: sort every group into a series, move it to a working folder, and make the final files.
 // The rules are in public/arrangement.js. Every change saves at once.
 import { h, Component } from './preact.js';
 import { bar, button, chips, link, note, pickOne, pill, progress, table } from './parts.js';

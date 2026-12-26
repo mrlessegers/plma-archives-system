@@ -1,4 +1,4 @@
-// Stage 3, step 5: photo groups and other material leave their old boxes, go to a series, and become final files.
+// Stage 3, step 2: photo groups and other material leave their old boxes, go to a series, and become final files.
 // The rules only; public/sorting.js draws the pages. A group is one entry of the inventory: a folder, a single item that is
 // in no folder, or a whole box where nothing is listed below it.
 
@@ -143,7 +143,7 @@ export function makeArrangement({ repo, who, day, Refused, update, add, event, p
     if (action === 'describe') {
       if (!node) stop('Pick a series from the plan.');
       const up = node.parent && tree.find((n) => n.id === node.parent), parent = [code, up?.code, node.code].filter(Boolean).join('_').toLowerCase(), top = await repo.get('catalog', code.toLowerCase());
-      if (!(await repo.get('catalog', parent))) stop(`Describe ${seriesText(node)} first. Step 6 makes its draft for you.`);
+      if (!(await repo.get('catalog', parent))) stop(`Describe ${seriesText(node)} first. Step 3 makes its draft for you.`);
       let made = 0;
       for (const f of ofNode(node.id).filter((x) => !x.objectid)) {
         const g = inFile(groups, f), was = `Former boxes and folders: ${g.map(cite).join('; ')}.`, labels = [...new Set(g.map((x) => x.label).filter(Boolean))];
