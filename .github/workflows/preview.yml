@@ -1,5 +1,6 @@
 # Builds the online preview from the made-up records in practice/ and puts it on GitHub Pages, after each change to main.
-# To add the admin pages, put the place that keeps the records after the address below (see README.md)
+# The address in the build line is the script of the Google Sheet that keeps the records. It answers only to an admin's
+# access key, so it may be public. Without it, only the public pages are built (see README.md)
 # Needs Settings > Pages > Source: GitHub Actions.
 name: Online preview
 on:
@@ -19,7 +20,7 @@ jobs:
         with: { ruby-version: '3.4' }
       - run: bundle install
         working-directory: collectionbuilder
-      - run: node tools/build-github.mjs "/${GITHUB_REPOSITORY#*/}"
+      - run: node tools/build-github.mjs "/${GITHUB_REPOSITORY#*/}" https://script.google.com/macros/s/AKfycbzFNnkoVoJ9WVgXJrC9NpjQkvrF4I46dItnqACkvNsUtnn6p1ibc5_AghCrUXeNBHbrYQ/exec
       - uses: actions/upload-pages-artifact@v5
         with: { path: preview, include-hidden-files: true }
       - id: site
