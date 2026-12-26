@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '5'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '6'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -141,6 +141,11 @@ test('typing in the tabs: history, a new version, and back to review', () => {
   g.edit('Boxes', 30, box.grid[1].indexOf('shelf_location') + 1, [['A9']]); assert.match(g.toasts.at(-1), /no ID/);
   g.edit('Boxes', 3, 1, [[box.grid[2][0]]]); assert.match(g.toasts.at(-1), /filled in by the forms/);
   g.edit('Photos', 3, 1, [['x']]); assert.match(g.toasts.at(-1), /filled in by the forms/); g.edit('Read me', 1, 1, [['x']]);
+});
+test('the people that a "... by" question offers: names only, each once', () => {
+  const { admin, staff } = ready(), add = (name, standing) => ok(admin('createRecord', 'volunteer', '', { name, email: name.replace(' ', '') + '@example.org', agreement: 'Signed', standing }));
+  add('Vol B', 'Active'); add('Vol A', 'Left'); add('Test Staff', 'Active');
+  assert.deepEqual(ok(staff('listPeople')), [{ name: 'Test Admin', group: 'Staff' }, { name: 'Test Staff', group: 'Staff' }, { name: 'Vol B', group: 'Volunteers' }, { name: 'Vol A', group: 'No longer active' }]);
 });
 test('the menu, the first admin and the setup check', () => {
   const g = fakeGoogle(); g.props.set('key_old', '{}'); g.run('onOpen()');

@@ -19,7 +19,7 @@ export const ACCESSION = [
   { title: 'Identification', fields: [
     { name: 'collection_code', label: 'Collection', type: 'select', options: COLLECTIONS, required: true },
     { name: 'date_received', label: 'Date received', type: 'date', required: true },
-    { name: 'received_by', label: 'Received by', type: 'text', required: true },
+    { name: 'received_by', label: 'Received by', type: 'person', required: true },
   ] },
   { title: 'Source', std: 'ISAD(G) 3.2.4', fields: [
     { name: 'source_name', label: 'Donor or source', type: 'text', required: true, hint: 'Name only. Keep phone numbers and addresses in the staff file.' },
@@ -71,7 +71,7 @@ export const BULK = [
     { name: 'priority', label: 'Priority', type: 'select', options: ['Inventory first', 'Normal', 'Low', 'At risk: digitize first'], required: true, default: 'Normal' },
     { name: 'formats_seen', label: 'Formats seen', type: 'checks', options: FORMATS },
     { name: 'notes', label: 'Notes from the walk-through', type: 'area' },
-    { name: 'counted_by', label: 'Counted by', type: 'text', required: true },
+    { name: 'counted_by', label: 'Counted by', type: 'person', required: true },
     { name: 'date_counted', label: 'Date counted', type: 'date', required: true },
   ] },
 ];
@@ -101,7 +101,7 @@ export const BOX = [
   ] },
   { title: 'Next level of listing', fields: [
     { name: 'listing_method', label: 'List this box by', type: 'select', options: ['Count only', 'Folder list', 'Item list'], required: true, hint: 'Photographs usually go by folder. Audio, video and objects go by item. This is the main way only: any box can also take folders and single items.' },
-    { name: 'inventoried_by', label: 'Inventoried by', type: 'text', required: true },
+    { name: 'inventoried_by', label: 'Inventoried by', type: 'person', required: true },
     { name: 'date_inventoried', label: 'Date inventoried', type: 'date', required: true },
   ] },
 ];
@@ -196,7 +196,7 @@ export const FOLDER = [
     { name: 'enclosure_label', label: 'Label on Original Enclosure', type: 'text', more: [PAPERS], hint: 'Copy it exactly. Leave blank if there is none.' },
     { name: 'restrictions', label: 'Condition or restrictions', type: 'area', only: [PAPERS, BOTH], hint: 'Damage, or personal or sensitive information. Staff only. Do not copy the private details here.' },
     { name: 'monitoring', label: 'Status', type: 'select', options: ['Not started', 'In progress', 'Partial', 'Completed', 'For reprocessing'], only: [PAPERS, BOTH] },
-    { name: 'sorted_by', label: 'Sorted By', type: 'text', hint: 'Initials.' },
+    { name: 'sorted_by', label: 'Sorted By', type: 'person' },
     { name: 'sort_date', label: 'Sort Date', type: 'date' },
     { name: 'entry_no', label: 'Entry No.', type: 'text', auto: true },
     { name: 'encoded_by', label: 'Encoded By', type: 'text', auto: true },
@@ -313,7 +313,7 @@ export const TREAT = [
     { name: 'notes', label: 'Notes: materials used, what to watch', type: 'area' },
     { name: 'more_needed', label: 'Is more work needed?', type: 'select', options: ['No, it is safe to handle and scan', 'Yes, more treatment is needed'], required: true },
     { name: 'next_check', label: 'Check it again on', type: 'date' },
-    { name: 'done_by', label: 'Done by', type: 'text', required: true },
+    { name: 'done_by', label: 'Done by', type: 'person', required: true },
     { name: 'date_done', label: 'Date', type: 'date', required: true },
   ] },
 ];
@@ -327,7 +327,7 @@ export const DIGI = [
   { title: 'The master files', note: 'Fill this in once the capture is done. Leave it blank to put the work in the queue.', fields: [
     { name: 'files', label: 'Master files and checksums', type: 'area', hint: 'One file per line: the file name, then its SHA-256 or MD5 checksum. The button below fills this in for you.' },
     { name: 'kept_at', label: 'Where the master files are kept', type: 'text', hint: 'For example: archive drive 1, KMU folder. Never on a personal device.' },
-    { name: 'digitized_by', label: 'Digitized by', type: 'text' },
+    { name: 'digitized_by', label: 'Digitized by', type: 'person' },
     { name: 'equipment', label: 'Equipment', type: 'text' },
     { name: 'date_digitized', label: 'Date digitized', type: 'date' },
   ] },
@@ -380,7 +380,7 @@ export const JOB = [
   { title: 'Where, when and who', fields: [
     { name: 'site', label: 'Location', type: 'select', options: null, required: true },
     { name: 'room', label: 'Room or table', type: 'text' },
-    { name: 'focal', label: 'Focal person', type: 'text', required: true },
+    { name: 'focal', label: 'Focal person', type: 'person', required: true },
     { name: 'contact', label: 'Focal person contact', type: 'text', hint: 'Mobile or email. Volunteers see this.' },
     { name: 'days', label: 'Days this job can be done', type: 'checks', options: DAYS, hint: 'Leave blank for any day.' },
     { name: 'slots', label: 'Time slots', type: 'checks', options: SLOTS, hint: 'Leave blank for any time.' },
@@ -475,7 +475,7 @@ export const REQUEST = [
     { name: 'reproduction', label: 'Copies', type: 'select', options: ['None', 'Scan provided', 'Photocopy', 'Publication permission'], default: 'None' },
     { name: 'outcome', label: 'Outcome and follow-up', type: 'area' },
     { name: 'minutes', label: 'Staff time in minutes', type: 'int' },
-    { name: 'handled_by', label: 'Handled by', type: 'text', required: true },
+    { name: 'handled_by', label: 'Handled by', type: 'person', required: true },
   ] },
 ];
 export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Short introduction to the archive', type: 'area', required: true }] }];

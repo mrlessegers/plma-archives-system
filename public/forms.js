@@ -3,6 +3,7 @@ import { h, Component, createRef } from './preact.js';
 import { FORMS, fieldsOf, holdsOf, isAsked, isRequired } from './fields.js';
 import { checkWith, headingFields, waiting, words, writeWanted } from './heading-lists.js';
 import { HeadingPicker } from './heading-picker.js';
+import { lastPeople, loadPeople, personOptions } from './people.js';
 import { ask, plural, shrink, toast } from './ui.js';
 
 export class Photos extends Component {
@@ -46,8 +47,15 @@ export class Form extends Component {
   usesLists = !!this.props.store.listHeadings && headingFields(this.props.kind).length > 0;
   heads = Object.fromEntries(headingFields(this.props.kind).map((f) => [f.name, { value: words(this.start[f.name]), asked: waiting(this.start, f.name), text: '' }]));
 
-  componentDidMount() { this.props.mounted(this); if (this.usesLists) this.openLists(); }
+  componentDidMount() { this.props.mounted(this); if (this.usesLists) this.openLists(); if (fieldsOf(this.props.kind).some((f) => f.type === 'person')) this.openPeople(); }
   componentWillUnmount() { this.gone = true; this.props.mounted(null, this); }
+  // While the list cannot be read, the question takes a typed name.
+  async openPeople() {
+    const before = lastPeople(), now = await loadPeople(this.props.store).catch(() => null);
+    if (this.gone || !now || before?.length) return;
+    for (const f of fieldsOf(this.props.kind)) { const el = f.type === 'person' && this.form.current?.elements[f.name]; if (el) this.start[f.name] = el.value; }
+    this.forceUpdate();
+  }
   async openLists() {
     try { lists = await this.props.store.listHeadings(); } catch (e) { if (!this.gone) toast(e.message); return; }
     if (!this.gone) this.forceUpdate();
@@ -118,7 +126,7 @@ export class Form extends Component {
         h('div', { class: 'checks' }, (this.props.choices?.[f.name] || f.options).map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('label', null, h('input', { type: 'checkbox', name: f.name, value: val, defaultChecked: on.includes(val) }), text); })), extra);
     }
     const props = { id, name: f.name, ...about }, locked = !!this.props.locked?.includes(f.name), options = this.props.choices?.[f.name] || f.options;
-    const input = f.type === 'select' ? h('select', { ...props, disabled: locked }, h('option', { value: '' }, 'Choose'), options.map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('option', { value: val, defaultSelected: val === v }, text); }))
+    const input = f.type === 'person' && lastPeople()?.length ? h('select', props, personOptions(lastPeople(), v, this.props.who)) : f.type === 'select' ? h('select', { ...props, disabled: locked }, h('option', { value: '' }, 'Choose'), options.map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('option', { value: val, defaultSelected: val === v }, text); }))
       : f.type === 'area' ? h('textarea', { ...props, rows: 3, maxLength: 4000, defaultValue: v })
         : h('input', { ...props, type: f.type === 'date' || f.type === 'email' ? f.type : 'text', inputMode: { int: 'numeric', num: 'decimal' }[f.type], maxLength: 4000, autocomplete: 'off', defaultValue: v, readOnly: locked || !!(this.props.rec && f.fixed) });
     return h('div', { class: 'fld' + (f.type === 'area' ? ' wide' : '') }, h('label', { for: id }, label), input, extra);

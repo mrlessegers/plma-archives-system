@@ -3,6 +3,7 @@
 import { h, Component } from './preact.js';
 import { bar, button, chips, link, note, pickOne, pill, progress, table } from './parts.js';
 import { byDate, cite, extentOf, fileCode, groupsOf, inFile, spanOf } from './arrangement.js';
+import { lastPeople, loadPeople, personOptions } from './people.js';
 import { parse } from './records.js';
 import { ask, plural, today } from './ui.js';
 
@@ -12,7 +13,7 @@ const sum = (list) => list.reduce((n, g) => n + g.count, 0);
 
 export class Sorting extends Component {
   state = { part: 'sort', show: 'none', pass: 'dated', box: '', theme: '', node: '', page: 0, ticks: new Set(), bulk: '', folder: '', staging: '', by: '', title: '', open: '', ...(this.props.app.sortedAt?.code === this.props.code && this.props.app.sortedAt.state) };
-  componentDidMount() { this.props.app.sortedAt = null; }
+  componentDidMount() { const { app } = this.props; app.sortedAt = null; loadPeople(app.props.store).then(() => this.forceUpdate(), () => {}); }
   run = (action, input, message = 'Saved.', then) => this.props.app.saveSoon(async () => { await this.props.app.props.store.arrange(this.props.code, action, input); if (then) this.setState(then); }, message);
   look = (x) => this.setState({ page: 0, ticks: new Set(), ...x });
   tick = (ids, on) => this.setState((s) => { const t = new Set(s.ticks); ids.forEach((i) => (on ? t.add(i) : t.delete(i))); return { ticks: t }; });
@@ -64,7 +65,7 @@ export class Sorting extends Component {
   }
 
   moveList(groups) {
-    const s = this.state, { node, pick } = this.nodePick(groups);
+    const s = this.state, me = this.props.app.data().who, { node, pick } = this.nodePick(groups);
     if (!node) return pick;
     const mine = groups.filter((g) => g.to === node.id), rows = mine.filter(this.inPass).sort(byDate), ids = rows.filter((g) => s.ticks.has(g.id)).map((g) => g.id), other = groups.filter((g) => g.place.see_also === node.id);
     const set = (g, key, label) => h('input', { class: 'inline', style: { minWidth: '120px' }, 'aria-label': `${label} for ${g.id}`, maxLength: 200, disabled: !!g.place.file, key: g.id + key + (g.place[key] || ''), defaultValue: g.place[key] || '', onChange: (e) => this.run('place', { ids: [g.id], data: { [key]: e.target.value } }) });
@@ -72,7 +73,7 @@ export class Sorting extends Component {
     return [h('ol', { class: 'flat' }, ['Check the date and the count against the backs of the photos and the label. Settle everything marked "to check".', 'Take the group out of its old box with its separator. Leave a removal slip in pencil.', 'Put it in its working folder, oldest in front, in a staging box for this series. Update the provisional slip.', 'Mark it as moved here.'].map((x) => h('li', null, x))),
       h('div', { class: 'save-bar end' }, pick), this.passes(mine),
       h('div', { class: 'hint-box stack tight' }, h('div', { class: 'save-bar end' }, this.tickAll(rows), h('label', { class: 'fld' }, 'Working folder', h('input', { value: s.folder, placeholder: `${node.ref}-A`, maxLength: 200, onInput: (e) => this.setState({ folder: e.target.value }) })), h('label', { class: 'fld' }, 'Staging box', h('input', { value: s.staging, placeholder: `Staging ${node.ref}`, maxLength: 200, onInput: (e) => this.setState({ staging: e.target.value }) })), button(`Set for the ${ids.length} ticked`, () => this.run('place', { ids, data: typed }), false, { disabled: !ids.length || !Object.keys(typed).length })),
-        h('div', { class: 'save-bar end' }, h('label', { class: 'fld' }, 'Your initials', h('input', { value: s.by, maxLength: 60, onInput: (e) => this.setState({ by: e.target.value }) })), button(`Mark ${ids.length} as moved`, () => this.run('move', { ids, by: s.by }, 'Marked as moved.', { ticks: new Set() }), true, { disabled: !ids.length }), button('Take the move back', () => this.run('move', { ids, undo: true }, 'Taken back.', { ticks: new Set() }), false, { disabled: !ids.length }),
+        h('div', { class: 'save-bar end' }, h('label', { class: 'fld' }, 'Moved by', h('select', { onChange: (e) => this.setState({ by: e.target.value }) }, personOptions(lastPeople() || [], s.by || me, me))), button(`Mark ${ids.length} as moved`, () => this.run('move', { ids, by: s.by || me }, 'Marked as moved.', { ticks: new Set() }), true, { disabled: !ids.length }), button('Take the move back', () => this.run('move', { ids, undo: true }, 'Taken back.', { ticks: new Set() }), false, { disabled: !ids.length }),
           button('Print provisional slips', () => this.print('slips', node, rows.filter((g) => g.place.working_folder)), false, { disabled: !rows.some((g) => g.place.working_folder) }))),
       this.paged(rows, (part) => (part.length ? table(['', 'Box and group', 'What it is', 'Date', 'Count', 'Working folder', 'Staging box', 'State'], part.map((g) => [this.box(g), cite(g), this.about(g), g.written, g.count || 'Not counted', set(g, 'working_folder', 'Working folder'), set(g, 'staging_box', 'Staging box'),
         g.place.file ? pill('In a final file', 'teal') : g.moved ? h('span', null, pill('Moved', 'green'), h('br'), h('span', { class: 'note' }, `${g.place.moved_by}, ${g.place.moved_on}`)) : g.place.to_check ? pill('To check first', 'amber') : pill('Not moved yet')]), 1000) : note('No groups in this pass.'))),

@@ -2,6 +2,7 @@
 // Inside a Claude page (the practice copy) it uses that page's own private storage.
 // The forms in the Google Sheet and on the website use sheet/store.js instead of this file.
 import { makeCore, toCsv } from './core.js';
+import { peopleOf } from './people.js';
 
 export const practice = 'claude' in globalThis;
 export const recordsPlace = '';
@@ -42,6 +43,7 @@ function siteStore() {
     createCatalog: async (parent, data) => (await call('POST', 'catalog', { parent, data })).id,
     updateCatalog: async (id, data, version) => (await call('PUT', 'catalog/' + e(id), { data, version })).id,
     actCatalog: (id, key, note, version) => call('POST', `catalog/${e(id)}/actions`, { key, note, version }),
+    listPeople: async () => peopleOf([(await call('GET', 'me')).who], await call('GET', 'records/volunteer')),
     listRecords: (kind) => call('GET', 'records/' + kind),
     getRecord: (kind, id) => call('GET', `records/${kind}/${e(id)}`),
     createRecord: async (kind, parent, data) => (await call('POST', 'records/' + kind, { parent, data })).id,

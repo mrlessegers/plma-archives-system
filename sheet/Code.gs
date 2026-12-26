@@ -103,6 +103,8 @@ const OWN_CALLS = {
   removeHeading: { who: 'admin', run: (me, core, id, into) => locked(() => headings(me).removeHeading(text(id), into)) },
   settleWanted: { who: 'admin', run: (me, core, kind, word, id) => locked(() => headings(me).settleWanted(text(kind), text(word), id)) },
   searchLc: { who: 'admin', run: searchLc }, matchLc: { who: 'admin', run: matchLc },
+  // Only names: staff need them for the "... by" questions, and nothing else about anyone.
+  listPeople: { who: 'staff', run: () => locked(() => { const list = staffList(); return Rules.peopleOf(Object.keys(list).map((e) => list[e].name), repo().list('volunteer')); }) },
   listStaff: { who: 'admin', run: listStaff }, saveStaff: { who: 'admin', run: (me, core, p) => saveStaff(p) }, removeStaff: { who: 'admin', run: (me, core, email) => removeStaff(email) },
 };
 const imports = (me) => Rules.makeImports({ repo: repo(), remove: removeRows, who: me.name, newId });
@@ -216,7 +218,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '5';
+const LAYOUT = '6';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],

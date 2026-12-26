@@ -142,7 +142,7 @@ export class LivePages extends Component {
   }
   makeForm(key, props) {
     const hash = toHash(this.state), draft = this.draft?.hash === hash ? this.draft.values : null;
-    return h(Form, { key, store: this.props.store, draft, ...props,
+    return h(Form, { key, store: this.props.store, who: this.data().who, draft, ...props,
       mounted: (f, old) => { if (f) { this.form = f; this.draft = null; } else if (this.form === old) this.form = null; },
       touched: (f) => window.claude?.hot?.snapshot(() => ({ hash, values: this.form === f && f.form.current ? f.read() : null })) });
   }
