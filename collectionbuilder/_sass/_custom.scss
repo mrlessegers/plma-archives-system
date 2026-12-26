@@ -56,6 +56,9 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
     p { margin: 0; }
     a { color: $teal; text-decoration: underline; }
 }
+.plma-foot .plma-take { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; font-weight: 600;
+    a { display: inline-block; padding: 8px 0; }
+}
 .plma-foot a.plma-out { color: $grey; display: inline-block; padding: 6px 0; }
 #scroll-to-top { font-size: 32px; }
 

@@ -1,6 +1,7 @@
 <footer class="plma-foot mt-auto">
     <div class="container">
-        <p>{{ site.organization-name }}. Some records are not shown here. <a href="{{ '/request.html' | relative_url }}">File a request</a> to ask about them, or to have something taken down.</p>
+        <nav class="plma-take" aria-label="Take part"><a href="{{ '/volunteer.html' | relative_url }}">Register as a volunteer</a><a href="{{ '/researcher.html' | relative_url }}">Register as a researcher</a><a href="{{ '/request.html' | relative_url }}">File a request</a></nav>
+        <p>{{ site.organization-name }}. Some records are not shown here. File a request to ask about them, or to have something taken down.</p>
         <p>Pages built {{ site.time | date: '%B %-d, %Y' }} with <a href="https://collectionbuilder.github.io/" rel="noopener">CollectionBuilder-CSV</a>.{% unless site.embedded %} <a class="plma-out" href="/admin/">Staff sign-in</a>{% endunless %}</p>
     </div>
 </footer>
