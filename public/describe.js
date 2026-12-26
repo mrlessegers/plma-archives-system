@@ -3,7 +3,7 @@ import { h } from './preact.js';
 import { COLLECTIONS, FORMS, LEVELS, RIGHTS, collectionName } from './fields.js';
 import { catalogActions } from './core.js';
 import { hiddenBecause } from './collections.js';
-import { CATALOG_CSV, practice } from './store.js';
+import { CATALOG_CSV, practice, recordsRepo } from './store.js';
 import { Photos } from './forms.js';
 import { ask, mayGoPublic, plural, toast, when } from './ui.js';
 
@@ -35,8 +35,9 @@ export function describePages(app, nav) {
         h('p', null, h('strong', null, `${plural(map.size, 'approved description')}, ${waiting} waiting for review. `),
           built ? `The public pages were last built ${when(built.at)}${newer ? `, so ${plural(newer, 'newer approval')} ${newer === 1 ? 'is' : 'are'} not there yet.` : '.'}` : 'The collection pages have not been built yet.'),
         h('div', { class: 'save-bar' }, button('Open the collection pages', nav('cb', { page: 'home' })),
-          !practice && button('Update the collection pages', async () => { try { await store.rebuild(); toast('The rebuild has started. The collection pages change when it finishes.'); } catch (e) { toast(e.message); } }),
+          !practice && !recordsRepo && button('Update the collection pages', async () => { try { await store.rebuild(); toast('The rebuild has started. The collection pages change when it finishes.'); } catch (e) { toast(e.message); } }),
           link('Descriptions (CSV)', () => store.exportCsv(...CATALOG_CSV).catch((e) => toast(e.message || 'The download did not finish.')))),
+        recordsRepo && h('p', { class: 'note' }, 'In this preview the public pages show a fixed set of made-up records, so new approvals do not appear in them yet.'),
         practice && h('p', { class: 'note' }, 'In this practice copy the collection pages are a snapshot of the made-up records, so new approvals do not appear in them. On the real site a rebuild adds them.')),
       COLLECTIONS.map(([code, label]) => {
         const rows = all.filter((r) => r.collection_code === code);

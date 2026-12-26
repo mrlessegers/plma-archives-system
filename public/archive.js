@@ -3,7 +3,7 @@ import { h } from './preact.js';
 import { LivePages, isReady } from './live.js';
 import { need } from './parts.js';
 import { screens } from './screens.js';
-import { practice } from './store.js';
+import { practice, signOut } from './store.js';
 import { homePage, introPage, overviewCollections, overviewTop } from './overview.js';
 import { boxLists, entryPage, pathPage } from './lists.js';
 import { arrangePage } from './arrange.js';
@@ -43,7 +43,7 @@ export class Archive extends LivePages {
       groups: MENU.map((g) => ({ label: g[0], open: nav(g[1][0][1]), cur: g === group ? 'true' : 'false', weight: g === group ? '600' : '400', bg: g === group ? '#2C3238' : 'transparent' })),
       subs: group[1].map((it) => ({ label: it[0], open: nav(it[1], it[2] || {}), cur: on(it) ? 'page' : 'false', line: on(it) ? '#7FC4BC' : 'transparent', fg: on(it) ? '#FFFFFF' : '#C9C5BA' })),
       pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n >= 1 && n <= 5 ? null : !isReady(st) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: { ...live.inv, job: () => this.newJob({ stage: '2. Inventory' }) }, stw: live.later } : {},
-      go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : () => { location.href = '/cdn-cgi/access/logout'; } },
+      go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : signOut },
       show: { visit: d(sc === 'visit'), login: d(sc === 'login'), app: d(!['login', 'visit'].includes(sc)), page: d(!!PAGES[sc] || sc === 'desc' || sc === 'form'), ...Object.fromEntries(['acc', 'manifest', 'flow', 'boxform', 'proc', 'cb'].map((k) => [k, d(sc === k)])) } };
   }
 }

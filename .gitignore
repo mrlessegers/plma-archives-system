@@ -6,3 +6,5 @@ collectionbuilder/_data/plma-*.csv
 collectionbuilder/.jekyll-cache/
 collectionbuilder/vendor/
 .bundle/
+preview/
+saved/

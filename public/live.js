@@ -3,7 +3,7 @@
 import { h, Component } from './preact.js';
 import { FORMS, collectionName } from './fields.js';
 import { STAGES, actionsFor, canInventory, isHazard, pathOf, stageNow } from './core.js';
-import { PUBLIC_PAGES, practice, CSV_FILES } from './store.js';
+import { PUBLIC_PAGES, practice, recordsRepo, CSV_FILES } from './store.js';
 import { Form, Photos } from './forms.js';
 import { describePages } from './describe.js';
 import { ask, plural, toast, today, when } from './ui.js';
@@ -270,7 +270,7 @@ stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: '
     return { dsc, cbFrame: ['cb', 'visit'].includes(st.screen) && practice ? h('iframe', { class: 'cb-frame', title: 'Collection pages', src: pageUrl(st.page), key: st.screen + st.page }) : null, ac, mf, intake, bx, accessions, manifests, later, inv,
       left: list.reduce((n, a) => n + (canInventory(a) ? Math.max(0, a.boxes_counted - a.boxes_done) : 0), 0),
       problem: st.problem, who: practice ? 'Practice user' : this.props.who,
-      banner: st.screen === 'cb' ? 'Practice copy. This is what the public sees: only made-up records that are approved and marked Public.' : live ? (practice ? 'Practice copy. This page saves what you enter, so use made-up records only.' : '')
+      banner: st.screen === 'cb' ? 'Practice copy. This is what the public sees: only made-up records that are approved and marked Public.' : live ? (practice ? 'Practice copy. This page saves what you enter, so use made-up records only.' : recordsRepo ? 'Online preview. This page saves what you enter, so use made-up records only.' : '')
         : '' };
   }
 }

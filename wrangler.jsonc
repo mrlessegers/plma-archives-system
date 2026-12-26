@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   // Every request passes through src/worker.js first. It opens /collections/ to everyone and /admin/ only after login.
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
-  // From Cloudflare Access (see "Put it online" in README.md). While these are empty, nobody can open /admin/ online.
+  // From Cloudflare Access (see "Put it online with Cloudflare" in README.md). While these are empty, nobody can open /admin/ online.
   "vars": { "ACCESS_TEAM": "", "ACCESS_AUD": "" },
   "d1_databases": [
     { "binding": "DB", "database_name": "plma-records", "migrations_dir": "migrations" },

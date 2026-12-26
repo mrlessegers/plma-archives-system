@@ -28,7 +28,7 @@ export function sitesPage(app, nav) {
   const rec = sites.find((s) => s.id === st.x);
   if (st.x === 'new' || rec) return h('div', { class: 'stack narrow' }, head({ back: ['Locations', back], title: rec ? `Edit ${rec.name}` : 'Add a location', lead: rec ? 'Boxes keep the name they were saved with, so avoid renaming a location that already holds boxes.' : '' }), simple(app, 'site', rec || null, {}, back));
   return h('div', { class: 'stack' }, head({ over: 'Volunteer program', title: 'Locations', lead: 'Where the collections are kept and where volunteers report. Each job order names one of these places plus a room or table.', side: button('+ Add a location', nav('sites', { x: 'new' })) }),
-    h('div', { class: 'cards wide' }, sites.map((s) => h('article', { class: 'card' }, h('strong', { class: 'big' }, s.name), h('span', null, s.address), h('a', { href: mapUrl(s.address), target: '_blank', rel: 'noopener noreferrer' }, 'Open pin in Google Maps'),
+    h('div', { class: 'cards wide' }, sites.map((s) => h('article', { class: 'card' }, h('strong', { class: 'big' }, s.name), h('span', null, s.address || 'No address yet. Use Edit to add it.'), s.address && h('a', { href: mapUrl(s.address), target: '_blank', rel: 'noopener noreferrer' }, 'Open pin in Google Maps'),
       h('span', null, `Collections kept here: ${s.kept_here || 'not filled in yet'}`), h('span', null, `Hours: ${s.open_hours || 'not filled in yet'}`), h('span', null, `Contact: ${s.contact || 'not filled in yet'}`), s.notes && h('p', { class: 'pre' }, s.notes), h('div', null, button('Edit', nav('sites', { x: s.id })))))), bar(csvLink(store, 'site', 'Locations (CSV)')));
 }
 

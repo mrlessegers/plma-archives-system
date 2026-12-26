@@ -30,3 +30,35 @@ export function memoryDb() {
   const coll = (c, w) => ({ where: (f, _, v) => coll(c, [f, v]), limit: () => coll(c, w), get: async () => ({ docs: [...docs.keys()].filter((k) => k.startsWith(c + '/') && (!w || docs.get(k)[w[0]] === w[1])).map(snap) }) });
   return { collection: (c) => coll(c), doc: (k) => ({ get: async () => snap(k), set: async (d) => void docs.set(k, d) }) };
 }
+// A stand-in for the parts of GitHub's API that github.js uses.
+export function fakeGithub({ records = {}, isPrivate = true, token = 'github_pat_ok' } = {}) {
+  let n = 0; const blobs = new Map(), trees = new Map(), commits = new Map(), id = (m, v) => { const k = 'sha' + ++n; m.set(k, v); return k; };
+  const gh = { log: [], beforePatch: null, blobs };
+  const first = new Map(Object.entries(records).map(([k, v]) => [k, id(blobs, Buffer.from(v))]));
+  let head = id(commits, { tree: id(trees, first), parents: [] });
+  gh.files = () => trees.get(commits.get(head).tree);
+  gh.read = (path) => blobs.get(gh.files().get(path))?.toString();
+  gh.handle = async (method, path, headers, body) => {
+    gh.log.push(`${method} ${path}`);
+    const auth = headers.Authorization || headers.authorization;
+    if (auth !== 'Bearer ' + token) return [401, {}];
+    if (path === '/user') return [200, { login: 'sample-admin' }];
+    if (!path.startsWith('/repos/o/r')) return [404, {}];
+    const p = path.slice(10);
+    if (!p) return [200, { private: isPrivate, default_branch: 'main' }];
+    if (p === '/git/ref/heads/main') return [200, { object: { sha: head } }];
+    if (method === 'GET' && p.startsWith('/git/trees/')) return [200, { truncated: false, tree: [...trees.get(commits.get(p.slice(11).split('?')[0]).tree)].map(([path, sha]) => ({ path, sha, type: 'blob' })) }];
+    if (method === 'GET' && p.startsWith('/git/blobs/')) return [200, blobs.get(p.slice(11))];
+    if (p === '/git/blobs') return [201, { sha: id(blobs, Buffer.from(body.content, 'base64')) }];
+    if (p === '/git/trees') { const t = new Map(trees.get(commits.get(body.base_tree).tree)); for (const f of body.tree) if (f.sha === null) t.delete(f.path); else t.set(f.path, f.sha || id(blobs, Buffer.from(f.content))); return [201, { sha: id(trees, t) }]; }
+    if (p === '/git/commits') return [201, { sha: id(commits, { tree: body.tree, parents: body.parents, message: body.message }) }];
+    if (method === 'PATCH' && p === '/git/refs/heads/main') {
+      if (gh.beforePatch) { const f = gh.beforePatch; gh.beforePatch = null; await f(); }
+      if (commits.get(body.sha).parents[0] !== head) return [422, {}];
+      head = body.sha; return [200, {}];
+    }
+    return [404, {}];
+  };
+  gh.get = async (url, { method, headers, body }) => { const [status, out] = await gh.handle(method, url.slice(22), headers, body && JSON.parse(body)); return new Response(Buffer.isBuffer(out) ? out : JSON.stringify(out), { status }); };
+  return gh;
+}
