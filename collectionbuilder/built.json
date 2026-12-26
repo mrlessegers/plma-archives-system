@@ -1,0 +1,3 @@
+---
+---
+{"at": {{ site.time | date: "%Y-%m-%dT%H:%M:%S.000Z" | jsonify }}, "records": {{ site.data[site.metadata] | size }}}

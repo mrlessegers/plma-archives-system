@@ -1,0 +1,15 @@
+{% comment %}
+
+    PLMA: the same header as the rest of the archive, in place of CollectionBuilder's title banner.
+    Left out when these pages are shown inside the practice copy.
+
+{%- endcomment -%}
+{% unless site.embedded %}<header class="plma-top">
+    <a class="plma-name" href="/">PLMA Archive</a>
+    <nav aria-label="Archive">
+        <a href="{{ '/' | relative_url }}" aria-current="true">Collections</a>
+        <a href="/#proc">Processing</a>
+        <a href="/#tasks">Volunteer program</a>
+    </nav>
+    <a class="plma-out" href="/cdn-cgi/access/logout">Sign out</a>
+</header>{% endunless %}

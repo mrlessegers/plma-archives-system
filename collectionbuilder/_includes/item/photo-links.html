@@ -1,0 +1,8 @@
+{% comment %} PLMA: links between prints and the contact sheet they were made from. {% endcomment %}
+{%- assign all = site.data[site.metadata] -%}
+{% if page.kind == 'Contact sheet' %}{% assign made = all | where: 'sheet_id', page.objectid %}
+<section class="photo-links"><h2 class="h5">Prints made from this contact sheet</h2>{% if made.size > 0 %}{% include record-list.html items=made frames=true %}{% else %}<p>None found yet.</p>{% endif %}</section>
+{% elsif page.sheet_id %}{% assign sheet = all | where: 'objectid', page.sheet_id %}{% assign same = all | where: 'sheet_id', page.sheet_id | where_exp: 'i', 'i.objectid != page.objectid' %}
+<section class="photo-links"><h2 class="h5">Printed from this contact sheet{% if page.frame_no %}, frame {{ page.frame_no }}{% endif %}</h2>{% include record-list.html items=sheet %}
+{% if same.size > 0 %}<h2 class="h5">Other prints from the same sheet</h2>{% include record-list.html items=same frames=true %}{% endif %}</section>
+{% endif %}

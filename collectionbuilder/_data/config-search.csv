@@ -1,0 +1,11 @@
+field,index,display
+title,true,true
+identifier,true,true
+date,true,true
+kind,true,true
+collection,true,false
+creator,true,false
+description,true,true
+subject,true,true
+location,true,false
+legacy_id,true,false

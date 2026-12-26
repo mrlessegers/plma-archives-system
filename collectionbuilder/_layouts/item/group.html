@@ -1,0 +1,7 @@
+---
+# PLMA: a series, sub-series or file, with the records directly under it
+layout: item/item-page-base
+---
+{%- assign under = site.data[site.metadata] | where: 'part_of', page.objectid -%}
+{% if under.size > 0 %}<h2 class="h5">In this {{ page.level | downcase }}</h2>
+{% include record-list.html items=under %}{% else %}<p class="plma-lead">Nothing under this {{ page.level | downcase }} is described yet.</p>{% endif %}

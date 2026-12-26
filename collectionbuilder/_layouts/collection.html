@@ -1,0 +1,26 @@
+---
+# PLMA: one collection (fonds) with its finding aid
+layout: page
+---
+{%- assign c = site.data.plma-collections | where: 'code', page.code | first -%}
+{%- assign mine = site.data[site.metadata] | where: 'collection_code', page.code -%}
+<p class="plma-crumbs"><a href="{{ '/' | relative_url }}">Collections</a></p>
+<h1 class="h2">{{ c.name }}</h1>
+<p class="plma-meta">Fonds · {{ c.identifier }}{% if c.date %} · {{ c.date }}{% endif %}{% if c.bulk_dates %} (mostly {{ c.bulk_dates }}){% endif %}</p>
+{% if c.described %}
+{% if c.abstract %}<p class="plma-lead">{{ c.abstract }}</p>{% endif %}
+{% if mine.size > 0 %}<p><a class="btn btn-primary" href="{{ '/browse.html#collection:' | relative_url }}{{ c.name | url_param_escape }}">Browse its {{ mine | size }} {% if mine.size == 1 %}record{% else %}records{% endif %}</a></p>
+<h2 class="h4 mt-4">Finding aid</h2>
+{% include finding-aid.html code=page.code %}{% endif %}
+<h2 class="h4 mt-4">About this collection</h2>
+<div id="item-metadata"><dl>
+    {% if c.extent %}<dt class="field">Extent and medium:</dt><dd class="field-value">{{ c.extent }}</dd>{% endif %}
+    {% if c.creator %}<dt class="field">Creator:</dt><dd class="field-value">{{ c.creator }}</dd>{% endif %}
+    {% if c.bio_history %}<dt class="field">Biographical or historical note:</dt><dd class="field-value">{{ c.bio_history }}</dd>{% endif %}
+    {% if c.archival_history %}<dt class="field">Archival history:</dt><dd class="field-value">{{ c.archival_history }}</dd>{% endif %}
+    {% if c.description %}<dt class="field">Scope and content:</dt><dd class="field-value">{{ c.description }}</dd>{% endif %}
+    {% if c.arrangement %}<dt class="field">Arrangement:</dt><dd class="field-value">{{ c.arrangement }}</dd>{% endif %}
+    {% if c.language %}<dt class="field">Language and script:</dt><dd class="field-value">{{ c.language }}</dd>{% endif %}
+    {% if c.rights_name or c.rights %}<dt class="field">Rights:</dt><dd class="field-value">{{ c.rights_name }}{% if c.rights_name and c.rights %}. {% endif %}{{ c.rights }}</dd>{% endif %}
+</dl></div>
+{% else %}<p class="plma-lead">This collection is not described here yet. It appears when an archivist approves its description.</p>{% endif %}

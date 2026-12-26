@@ -1,0 +1,20 @@
+{
+  "name": "plma-archive",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup:local": "wrangler d1 migrations apply DB --local && wrangler d1 migrations apply PHOTOS --local",
+    "setup:online": "wrangler d1 migrations apply DB --remote && wrangler d1 migrations apply PHOTOS --remote",
+    "build": "node tools/build-screens.mjs",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "collections:local": "node tools/build-collections.mjs --local",
+    "collections:online": "node tools/build-collections.mjs --remote",
+    "publish": "npm run collections:online && wrangler deploy",
+    "collections:practice": "node tools/build-collections.mjs --file practice/approved.json --practice"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

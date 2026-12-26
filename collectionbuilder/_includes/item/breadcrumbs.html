@@ -1,0 +1,11 @@
+{% comment %} PLMA: the levels above this record, from the collection down. {% endcomment %}
+{%- assign all = site.data[site.metadata] -%}{%- assign up = page.part_of -%}{%- assign trail = '' -%}
+{%- for n in (1..4) -%}{%- assign level = all | where: 'objectid', up | first -%}{%- if level -%}
+{%- capture crumb -%}<li class="breadcrumb-item"><a href="{{ '/items/' | append: level.objectid | append: '.html' | relative_url }}">{{ level.title }}</a></li>{%- endcapture -%}
+{%- assign trail = crumb | append: trail -%}{%- assign up = level.part_of -%}{%- endif -%}{%- endfor -%}
+<nav aria-label="Levels above this record"><ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ '/' | relative_url }}">Collections</a></li>
+    <li class="breadcrumb-item"><a href="{{ '/' | append: page.collection_code | downcase | append: '.html' | relative_url }}">{{ page.collection }}</a></li>
+    {{ trail }}
+    <li class="breadcrumb-item active" aria-current="page">{{ page.title | truncatewords: 10 }}</li>
+</ol></nav>

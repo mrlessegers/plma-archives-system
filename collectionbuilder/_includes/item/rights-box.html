@@ -1,0 +1,4 @@
+<div class="card">
+    <div class="card-header">Rights</div>
+    <div class="card-body"><p class="mb-0">{% if page.rightsstatement %}<a href="{{ page.rightsstatement }}" rel="noopener">{{ page.rights_name | default: page.rightsstatement }}</a>{% if page.rights %}. {% endif %}{% endif %}{{ page.rights }}</p></div>
+</div>

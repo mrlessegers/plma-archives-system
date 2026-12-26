@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PLMA Archive</title>
+<meta name="claude:search" content="Archive management system for a small labor movement archive, with collections, an eight-stage processing overview, accession records, box inventory forms, archival descriptions with review, collection pages built with CollectionBuilder, job orders, volunteers and how-to guides. Staff log what arrived, quarantine or clear it, count the boxes and describe each one. Looks like a calm records office site in teal, ink and warm paper grey. Also called a collections management system or accession register.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"><p class="boot">Opening the archive…</p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask" aria-labelledby="ask-title"><form method="dialog">
+  <h2 id="ask-title"></h2>
+  <label id="ask-label" for="ask-note"></label>
+  <textarea id="ask-note" rows="4" maxlength="4000"></textarea>
+  <p id="ask-error" class="err" role="alert"></p>
+  <div class="save-bar"><button id="ask-ok" class="btn main" value="ok"></button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+</form></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "plma-archive",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  // Every page passes through the sign-in check in src/worker.js first.
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "plma-records", "migrations_dir": "migrations" },
+    { "binding": "PHOTOS", "database_name": "plma-photos", "migrations_dir": "migrations-photos" }
+  ],
+  // Pretend sign-in for testing on your own computer. The live site uses Cloudflare Access.
+  "build": { "command": "npm run build" },
+  "access": { "dev": { "aud": "local-test", "identity": { "email": "tester@example.org" } } }
+}

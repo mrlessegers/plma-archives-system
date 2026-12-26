@@ -1,0 +1,9 @@
+field,display_name,btn,hidden,sort_name,facet_name
+kind,Kind,,,Kind,Kind of record
+collection,Collection,,,Collection,Collection
+date,Date,,,Date,Date
+location,Place,,,,Place
+subject,,true,,,Subject
+creator,,,true,,Creator
+description,,,true,,Scope and content
+identifier,,,true,Reference code,Reference code
