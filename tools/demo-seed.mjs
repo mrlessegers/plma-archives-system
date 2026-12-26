@@ -73,6 +73,16 @@ export function seed() {
   live('program', { title: 'Sample photo exhibit', type: 'Exhibit', date_start: day(30), date_end: day(44), venue: 'PLMA Office', details: '<h3>What is shown</h3><ul><li>Prints</li><li>Contact sheets</li></ul>' });
   publish('post', { type: 'News', date: day(0), title: 'Sample draft, not yet published', body: '<p>Made-up draft.</p>' }, []);
 
+  // The staff manual as far as it may be open to anyone: the chapters for admins only are stand-ins.
+  for (const c of JSON.parse(read('practice/demo-manual.json')).chapters) {
+    const values = { title: c.title, position: String(c.position), audience: c.audience }, plain = c.body.replace(/<img [^>]*>/g, '');
+    const id = add('manual', { ...values, body: plain });
+    if (!c.pictures.length) continue;
+    let body = c.body;
+    for (const p of c.pictures) body = body.replace(`data-photo="${p.token}"`, `data-photo="${ask('addPhoto', id, p.file, picture(p.file)).id}"`);
+    ask('updateRecord', 'manual', id, { ...values, body }, 1);
+  }
+
   // A picture for a few of the public records.
   g.ask({ what: 'public' }).approved.filter((r) => r.level !== 'Fonds').slice(0, 5).forEach((r, i) => ask('addPhoto', r.objectid, 'sample', picture(['p1', 'p2', 'p3', 'p4', 'p5'][i])));
   return g;
