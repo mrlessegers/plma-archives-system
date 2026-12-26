@@ -204,3 +204,39 @@ svg.timeline-thumb { height: 40px; width: 40px; opacity: .35; }
 @media (max-width: 640px) {
     .plma-period li { grid-template-columns: 72px minmax(0, 1fr); gap: 4px 12px; .when { grid-column: 1 / -1; } }
 }
+
+/* public programs and bulletin */
+.plma-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; margin: 16px 0; }
+.plma-sorter { background: #FFFFFF; border: 1px solid $line; border-radius: 4px; padding: 14px;
+    fieldset { margin: 0 0 14px; display: flex; flex-direction: column; gap: 2px; }
+    fieldset:last-child { margin: 0; }
+    legend { font-size: 13px; font-weight: 700; color: $grey; margin: 0 0 4px; }
+    button { border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 4px; font-size: 15px; color: $ink; }
+    button:hover, button[aria-pressed=true] { background: #E6ECF6; color: $teal; font-weight: 600; }
+}
+.plma-facts dt { font-size: 13px; color: $grey; }
+.plma-facts dd { margin: 0 0 10px; }
+.plma-entries { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px;
+    li { display: flex; gap: 16px; background: #FFFFFF; border: 1px solid $line; border-radius: 4px; padding: 16px; }
+    li[hidden] { display: none; }
+    h2 { font-size: 20px; margin: 0 0 6px; }
+    p { margin: 0 0 6px; }
+    .thumb { flex: 0 0 160px; }
+    .thumb img { width: 160px; height: 110px; object-fit: cover; border-radius: 4px; }
+}
+.plma-text { overflow-wrap: break-word;
+    img { max-width: 100%; height: auto; }
+    figure { margin: 16px 0; }
+    figcaption { font-size: 14px; color: $grey; margin-top: 4px; }
+    blockquote { border-left: 3px solid $line; padding-left: 12px; color: $grey; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    td, th { border: 1px solid $line; padding: 6px 8px; }
+}
+.plma-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 16px 0;
+    img { width: 100%; height: 180px; object-fit: cover; border-radius: 4px; }
+}
+@media (max-width: 720px) {
+    .plma-split { grid-template-columns: minmax(0, 1fr); }
+    .plma-entries li { flex-direction: column; .thumb { flex: none; } .thumb img { width: 100%; height: 160px; } }
+    .plma-sorter fieldset { flex-direction: row; flex-wrap: wrap; legend { width: 100%; float: left; } }
+}

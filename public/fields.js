@@ -1,3 +1,4 @@
+import { cleanHtml } from './richtext.js';
 import { administrationFor } from './administrations.js';
 import { SITES } from './defaults.js';
 
@@ -665,8 +666,32 @@ export const INDEX = [
   { title: 'Notes', fields: pick('notes') },
 ];
 
+// News, announcements and public programs. Their long answers are formatted text (public/richtext.js).
+const MAX_TEXT = 30000;
+export const POST_TYPES = ['News', 'Announcement'];
+export const PROGRAM_TYPES = ['Exhibit', 'Forum or talk', 'Workshop', 'Book or film launch', 'Screening', 'Commemoration', 'Other'];
+const POST = [{ title: 'The post', fields: [
+  { name: 'type', label: 'Kind', type: 'select', options: POST_TYPES, required: true },
+  { name: 'date', label: 'Date', type: 'date', required: true, hint: 'The date shown with it.' },
+  { name: 'title', label: 'Title', required: true },
+  { name: 'summary', label: 'Short summary (optional)', type: 'area', hint: 'One or two sentences for the list. Left blank, the start of the text is used.' },
+  { name: 'body', label: 'Text', type: 'rich', required: true },
+] }];
+const PROGRAM = [{ title: 'Event details', fields: [
+  { name: 'title', label: 'Name of the program', required: true },
+  { name: 'type', label: 'Kind', type: 'select', options: PROGRAM_TYPES, required: true },
+  { name: 'date_start', label: 'First day', type: 'date', required: true },
+  { name: 'date_end', label: 'Last day (optional)', type: 'date' },
+  { name: 'time', label: 'Time (optional)', hint: 'For example: 2 PM to 5 PM' },
+  { name: 'venue', label: 'Venue (optional)' },
+  { name: 'organizers', label: 'Organizers and partners (optional)' },
+  { name: 'details', label: 'About the program', type: 'rich', required: true },
+] }, { title: 'Documentation', note: 'Fill this in after the program: what happened, photos, and links to recordings or files.', fields: [
+  { name: 'documentation', label: 'Documentation', type: 'rich' },
+] }];
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
   collection: COLLECTION, flag: FLAG, policy: POLICY, term: TERM, retrieval: RETRIEVAL, permission: PERMISSION, copy: COPY, takedown: TAKEDOWN, volunteer: VOLUNTEER, profile: PROFILE, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, ...Object.fromEntries(Object.entries(WEB_FORMS).map(([k, w]) => ['web_' + k, w.form])),
+  post: POST, program: PROGRAM,
   sent: [{ title: 'What was sent', fields: Object.values(WEB_FORMS).flatMap((w) => w.form).flatMap((s) => s.fields).filter((f, i, all) => all.findIndex((x) => x.name === f.name) === i) }], index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
@@ -688,7 +713,11 @@ export function check(form, input) {
     const v = String(input?.[f.name] ?? '').trim();
     data[f.name] = v;
     if (!v) { if (isRequired(f, input) && !(f.type === 'heading' && new RegExp(`^${f.name}: *\\S`, 'm').test(input?.wanted || ''))) errors[f.name] = 'Fill this in.'; continue; }
-    if (v.length > 4000) errors[f.name] = 'Keep this under 4,000 characters.';
+    if (f.type === 'rich') {
+      data[f.name] = cleanHtml(v);
+      if (data[f.name].length > MAX_TEXT) errors[f.name] = 'This is too long. Make two entries of it.';
+      else if (!data[f.name] && f.required) errors[f.name] = 'Fill this in.';
+    } else if (v.length > 4000) errors[f.name] = 'Keep this under 4,000 characters.';
     else if (f.type === 'select' && f.options && !optionValues(f).includes(v)) errors[f.name] = 'Pick one from the list.';
     else if (f.type === 'checks') {
       const parts = v.split('; ');
@@ -712,6 +741,7 @@ export function check(form, input) {
     if (data.record_type === 'Contact sheet' && data.level !== 'File') errors.level = 'A contact sheet is described as a File.';
     if (data.record_type === 'Contact sheet' && !data.digitization_status.startsWith('Scanned')) errors.digitization_status = 'Scan the contact sheet first, then describe it.';
   }
+  if (form === 'program' && data.date_start && data.date_end && data.date_end < data.date_start) errors.date_end = 'This is before the first day.';
   if (form === 'final' && data.closing && data.closing.split('; ').length < CLOSING.length) errors.closing = 'Do all of these before you close the job.';
   if (['progress', 'handover', 'final'].includes(form) && data.hours && !errors.hours && !(Number(data.hours) > 0 && Number(data.hours) <= 24)) errors.hours = 'Use the hours for one session, up to 24.';
   if (form === 'digi') {

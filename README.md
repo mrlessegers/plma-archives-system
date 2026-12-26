@@ -79,6 +79,10 @@ After a change, put the new files in the Sheet's script and deploy a new version
 
 Everyone can read it and its run logs. Keep out: records, photographs from the collection, the Sheet's own address, staff email addresses and passwords. The address of the script (`/exec`) and the Google client ID may be public.
 
+## Public programs and the Bulletin
+
+Admins write them in the archive (Public Programs, and Bulletin for news and announcements), save a draft, add photos, then publish. The website picks up published entries within an hour. Every photo added to a published entry is public. Only the formatting listed in `public/richtext.js` is kept.
+
 ## Put it online with Cloudflare
 
 On hold. This is another way to run the same pages, with a Cloudflare database in place of the Google Sheet.

@@ -16,7 +16,7 @@ const TABS = {
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
   home: ['Home page', 'id'], collection: ['Collections', 'id'], flag: ['Flags', 'id'],
-  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], sent: ['From the website', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
+  policy: ['Access policy', 'id'], term: ['Donor terms', 'id'], retrieval: ['Retrievals', 'id'], permission: ['Permissions', 'id'], copy: ['Copy requests', 'id'], takedown: ['Takedowns', 'id'], sent: ['From the website', 'id'], post: ['Bulletin', 'id'], program: ['Public programs', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
 };
 const LOGS = ['log', 'history', 'event']; // these are only added to, never changed
 const PARENTS = { accession: 'accession_no', bulk: 'accession_no', box: 'accession_no', catalog: 'accession_no', log: 'accession_no', history: 'objectid' }; // all others: 'parent'
@@ -83,7 +83,7 @@ function problem(x) {
 // ---- What the forms may ask for: how many answers each call takes, and who may make it.
 // `who` is 'staff' for everyone on the list, 'admin', or a test that says whether these answers need an admin.
 
-const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
+const ADMIN_KINDS = ['volunteer', 'researcher', 'request', 'site', 'guide', 'home', 'job', 'collection', 'policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent', 'post', 'program'];
 const PRIVATE_KINDS = ['researcher', 'request', 'retrieval', 'permission', 'copy', 'takedown', 'sent'];
 const JOB_STEPS = ['claim', 'progress', 'handover', 'final', 'attach'];
 const reading = (kind) => PRIVATE_KINDS.includes(kind);
@@ -305,7 +305,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '15';
+const LAYOUT = '16';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
@@ -324,7 +324,7 @@ const FIRST_SUB_THEMES = ['Protest', 'Event documentation', 'Meeting or conferen
 
 // The columns of a tab that this script makes, worded like its form.
 const OWN_WORDS = { id: 'ID', parent: 'Belongs to', collection_code: 'Collection', accession_no: 'Accession', status: 'Status', objectid: 'Description ID', wanted: 'Headings waiting for an admin', removed_why: 'Why it was removed', updated_by: 'Changed by', updated_at: 'Changed at', version: 'Version',
-  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', about_kind: 'Kind of record', about_title: 'What it is', flagged_by: 'Flagged by', flagged_on: 'Flagged on', settled_by: 'Settled by', settled_on: 'Settled on', settled_note: 'How it was settled', kind: 'Kind', received_at: 'Received', became: 'What it became', decided_by: 'Decided by', decided_on: 'Decided on', series: 'Series (ID)', number: 'File number' };
+  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', about_kind: 'Kind of record', about_title: 'What it is', flagged_by: 'Flagged by', flagged_on: 'Flagged on', settled_by: 'Settled by', settled_on: 'Settled on', settled_note: 'How it was settled', kind: 'Kind', received_at: 'Received', became: 'What it became', published_on: 'Published on', decided_by: 'Decided by', decided_on: 'Decided on', series: 'Series (ID)', number: 'File number' };
 function columnsOf(kind) {
   const asked = {};
   if (kind !== 'place') Rules.fieldsOf(kind).forEach((f) => { asked[f.name] = f.label; });
@@ -341,7 +341,7 @@ function upgrade() {
       try { book.getSheetByName('Boxes').getRange(1, 1, HEAD, 1).copyTo(tab.getRange(1, column, HEAD, count), { formatOnly: true }); } catch (x) { console.warn(x.message); }
     };
     const label = (tab, column, columns) => { looks(tab, column, columns.length); write(tab, 1, [columns.map((c) => c[1]), columns.map((c) => c[0])], column); };
-    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
+    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')], [TABS.collection[0], columnsOf('collection')], [TABS.flag[0], columnsOf('flag')]].concat(['policy', 'term', 'retrieval', 'permission', 'copy', 'takedown', 'sent', 'post', 'program'].map((k) => [TABS[k][0], columnsOf(k)])).forEach(([name, columns]) => {
       const tab = book.getSheetByName(name) || book.insertSheet(name);
       if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
     });
@@ -533,12 +533,23 @@ function publicRecords() {
   });
   const headings = Rules.publicHeadings(list, approved, (id) => shown.get(id));
   open('photo').rows().sort((a, b) => (a.added_at < b.added_at ? -1 : 1)).forEach((p) => { if (shown.has(p.parent) && !has(pictures, p.parent)) pictures[p.parent] = p.id; });
-  return { approved, headings, pictures };
+  return Object.assign({ approved, headings, pictures }, entries());
+}
+
+// The published news, announcements and public programs. Their tabs are there once the forms have been used.
+function entries() {
+  const out = {};
+  if (setting('layout') !== LAYOUT) return out;
+  const photos = open('photo').rows(), add = (name, kind, columns) => { const list = Rules.publicEntries(open(kind).rows(), columns, photos); if (list.length) out[name] = list; };
+  add('posts', 'post', Rules.POST_COLUMNS);
+  add('programs', 'program', Rules.PROGRAM_COLUMNS);
+  return out;
 }
 
 function publicPicture(id) {
   const photo = open('photo').find(id);
-  if (!photo || !shownRecords().has(photo.parent)) throw photoGone();
+  const { posts = [], programs = [] } = entries(), posted = posts.concat(programs).some((e) => e.photos.includes(id));
+  if (!photo || !(posted || shownRecords().has(photo.parent))) throw photoGone();
   return { data: photoData(photo) };
 }
 

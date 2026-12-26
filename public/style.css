@@ -313,3 +313,14 @@ details.panel[open]>.stack{margin-top:14px}
 .desk .facts{grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
 .desk .code{font-family:"Source Code Pro",monospace;font-size:13px}
 .t tbody tr.picked th,.t tbody tr.picked td{background:#E6ECF6}
+.editor { display: flex; flex-direction: column; gap: 6px; }
+.editor-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.editor-tools .btn { min-height: 34px; padding: 4px 10px; font-size: 14px; }
+.editor-box { font-weight: 400; border: 1px solid #C9D0DA; border-radius: 4px; background: #FFFFFF; min-height: 220px; max-height: 60vh; overflow: auto; padding: 10px 14px; }
+.editor-box h2 { font-size: 22px; }
+.editor-box h3 { font-size: 18px; }
+.editor-box img { max-width: 100%; height: auto; display: block; }
+.editor-box figure { margin: 10px 0; }
+.editor-box figcaption { color: #4D5560; font-size: 14px; }
+.editor-box blockquote { border-left: 3px solid #C9D0DA; margin: 10px 0; padding-left: 12px; }
+.editor textarea { font-family: 'Source Code Pro', monospace; font-size: 13px; }

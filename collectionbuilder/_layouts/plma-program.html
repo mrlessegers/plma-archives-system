@@ -1,0 +1,27 @@
+---
+# PLMA: one public program, its details in a sidebar beside what it is about and its documentation
+layout: page
+---
+{% assign e = site.data.plma-programs | where: 'id', page.entry | first %}
+<p><a href="{{ '/programs.html' | relative_url }}">← Public programs</a></p>
+<h1>{{ e.title | escape }}</h1>
+<div class="plma-split">
+    <aside class="plma-sorter plma-facts" aria-label="Event details">
+        <dl>
+            <dt>Kind</dt><dd>{{ e.type | escape }}</dd>
+            <dt>Date</dt><dd>{{ e.when }}</dd>
+            {% if e.time != '' %}<dt>Time</dt><dd>{{ e.time | escape }}</dd>{% endif %}
+            {% if e.venue != '' %}<dt>Venue</dt><dd>{{ e.venue | escape }}</dd>{% endif %}
+            {% if e.organizers != '' %}<dt>Organizers and partners</dt><dd>{{ e.organizers | escape }}</dd>{% endif %}
+        </dl>
+        <p><a href="#about">About the program</a></p>
+        {% if e.documentation != '' or e.gallery.size > 0 %}<p><a href="#documentation">Documentation</a></p>{% endif %}
+    </aside>
+    <div>
+        <h2 id="about">About the program</h2>
+        <div class="plma-text">{{ e.details }}</div>
+        {% if e.documentation != '' or e.gallery.size > 0 %}<h2 id="documentation">Documentation</h2>
+        <div class="plma-text">{{ e.documentation }}</div>
+        {% if e.gallery.size > 0 %}<div class="plma-gallery">{% for p in e.gallery %}<img src="{{ p | relative_url }}" alt="" loading="lazy">{% endfor %}</div>{% endif %}{% endif %}
+    </div>
+</div>

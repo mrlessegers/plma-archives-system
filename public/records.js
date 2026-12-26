@@ -14,6 +14,7 @@ export const KINDS = {
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
   researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' }, collection: { label: 'Collection' }, flag: { label: 'Flag' },
   policy: { label: 'Access policy' }, term: { label: 'Donor term' }, retrieval: { label: 'Retrieval' }, permission: { label: 'Permission' }, copy: { label: 'Copy request' }, takedown: { label: 'Takedown' }, sent: { label: 'Entry from the website' },
+  post: { label: 'Post' }, program: { label: 'Public program' },
 };
 export const ITEM_KINDS = ['folder', 'sheet', 'print', 'av', 'object'];
 export const NUMBERED = ['sheet', 'print', 'av', 'object']; // these share one run of numbers in a box
@@ -32,6 +33,8 @@ export function kindOf(id) {
   if (/^JO-\d+-R\d+$/.test(id)) return ['report'];
   if (/^JO-\d+$/.test(id)) return ['job'];
   if (/^g\d+$/.test(id)) return ['guide'];
+  if (/^NW-\d+$/.test(id)) return ['post'];
+  if (/^PP-\d+$/.test(id)) return ['program'];
   return [];
 }
 
@@ -65,8 +68,12 @@ export function recordActions(kind, r) {
   if (kind === 'flag') return r.status === 'Open' ? [{ key: 'settle', label: 'Settle this flag', main: true, note: 'What was decided or done?' }] : [{ key: 'reopen', label: 'Open it again', note: 'Why is it open again?' }];
   if (kind === 'request') return r.status === 'Open' ? [{ key: 'close', label: 'Mark as answered', main: true }] : [{ key: 'open', label: 'Open it again' }];
   if (kind === 'job') return { Open: [{ key: 'cancel', label: 'Cancel this job', note: 'Why is it cancelled?' }], 'In progress': [{ key: 'release', label: 'Put it back to open', note: 'Why? The next volunteer sees this note.' }], 'Needs review': [{ key: 'approve', label: 'Accept final report and close job', main: true }, { key: 'sendback', label: 'Send back with a note', note: 'What still needs doing?' }], Done: [], Cancelled: [] }[r.status];
+  if (PUBLISHED.includes(kind)) {
+    return { Draft: [{ key: 'publish', label: 'Publish on the website', main: true }, { key: 'remove', label: 'Delete' }], Published: [{ key: 'unpublish', label: 'Take it off the website' }], Removed: [{ key: 'restore', label: 'Put it back as a draft' }] }[r.status];
+  }
   return [];
 }
+export const PUBLISHED = ['post', 'program']; // written as drafts, and public once published
 export const canWork = (v) => v?.standing === 'Active' && v.agreement === 'Signed';
 export const isClear = (job, jobs) => !job.after || !jobs.some((j) => j.id === job.after && !['Done', 'Cancelled'].includes(j.status));
 // A report is missing when the promised session has passed and nothing was sent for it.
@@ -221,6 +228,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         await checkAccess(kind, data);
         return numbered(kind, NUMBERS[kind], 3, data, {}, 'Logged');
       }
+      if (PUBLISHED.includes(kind)) return numbered(kind, kind === 'post' ? 'NW-' : 'PP-', 3, data, { status: 'Draft', published_on: '' });
       if (kind === 'guide') return insertNumbered(async () => 'g' + (highest(await all('guide'), /^g(\d+)$/) + 1), (id) => [add('guide', id, '', data), event('guide', id, 'Added')]);
       if (kind === 'site') return insertNumbered(async () => 'site' + (highest(await all('site'), /^site(\d+)$/) + 1), (id) => [add('site', id, '', data), event('site', id, 'Added')]);
       throw new Refused('Not found.', { status: 404 });
@@ -289,6 +297,10 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         }
         await repo.commit([update(kind, r, { status: { accept: 'Accepted', decline: 'Declined', reopen: 'Waiting' }[key], became, note, decided_by: key === 'reopen' ? '' : who, decided_on: key === 'reopen' ? '' : day() }), event(kind, id, a.label, became || note)]);
         return became;
+      }
+      if (PUBLISHED.includes(kind)) {
+        const status = { publish: 'Published', unpublish: 'Draft', remove: 'Removed', restore: 'Draft' }[key];
+        return void await repo.commit([update(kind, r, { status, published_on: status === 'Published' ? day() : '' }), event(kind, id, a.label)]);
       }
       if (kind === 'researcher' && key === 'approve') {
         if (r.agreement !== 'Signed') throw new Refused('The terms of use must be signed before approval.');
@@ -427,6 +439,6 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 // CSV columns for each kind of record.
 export function recordCols(kind) {
   const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], sent: ['kind', 'status', 'received_at', 'became', 'note', 'decided_by', 'decided_on'], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], collection: [], survey: [], policy: [], term: [], retrieval: [], permission: [], copy: [], takedown: [], sent: ['kind', 'status', 'received_at', 'became', 'note', 'decided_by', 'decided_on'], post: ['status', 'published_on'], program: ['status', 'published_on'], flag: ['status', 'about_kind', 'about_title', 'collection_code', 'flagged_by', 'flagged_on', 'settled_by', 'settled_on', 'settled_note'] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

@@ -27,6 +27,8 @@ const TREE = [
       page('takedowns', 'Takedowns and appeals', 'takedowns', { x: '' }, boss)])] },
   { key: 'reference', label: 'Reference', kids: [page('refs', 'Research requests', 'refs', { x: '' }, boss), page('retrieval', 'Retrieval and return', 'retrieval', { x: '' }, boss), page('permission', 'Special permission', 'permission', { x: '' }, boss), page('copies', 'Copies and publishing', 'copies', { x: '' }, boss)] },
   { key: 'collections', label: 'Collections', kids: [page('home', 'Collections home'), page('cb-home', 'Public pages', 'cb', { page: 'home' }), page('cb-browse', 'Browse', 'cb', { page: 'browse' }), page('cb-photos', 'Photo index', 'cb', { page: 'photos' })] },
+  { key: 'programs', label: 'Public Programs', kids: [page('program-add', 'Add public program', 'programs', { x: 'new' }, boss), page('program-list', 'Manage public programs', 'programs', { x: '' }, boss)] },
+  { key: 'bulletin', label: 'Bulletin', kids: [page('news-add', 'Add news', 'bulletin', { x: 'news' }, boss), page('ann-add', 'Add announcement', 'bulletin', { x: 'announcement' }, boss), page('bulletin-list', 'Manage bulletin', 'bulletin', { x: '' }, boss)] },
   { key: 'admin', label: 'Admin', kids: [
     page('approvals', 'View For Approval', 'approvals', {}, { admin: true, waits: true }),
     page('sent', 'From the website', 'sent', { x: '' }, boss),
@@ -40,6 +42,8 @@ export function placeOf(s) {
   const kind = (s.x || '').split('-')[0];
   switch (s.screen) {
     case 'proc': return s.pstage ? 's' + s.pstage : 'proc';
+    case 'programs': return s.x === 'new' ? 'program-add' : 'program-list';
+    case 'bulletin': return { news: 'news-add', announcement: 'ann-add' }[s.x] || 'bulletin-list';
     case 'acc': return 's1';
     case 'manifest': return Number(s.mStage || 2) === 2 ? 'level-' + (s.mTab || 'bulk') : 's' + s.mStage;
     case 'flagged': return s.x ? 'flag-' + s.x : 'flagged';

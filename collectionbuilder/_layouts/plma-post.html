@@ -1,0 +1,10 @@
+---
+# PLMA: one news item or announcement
+layout: page-narrow
+---
+{% assign e = site.data.plma-posts | where: 'id', page.entry | first %}
+<p><a href="{{ '/bulletin.html' | relative_url }}">← Bulletin</a></p>
+<p class="plma-meta">{{ e.type | escape }} · {{ e.when }}</p>
+<h1>{{ e.title | escape }}</h1>
+<div class="plma-text">{{ e.body }}</div>
+{% if e.gallery.size > 0 %}<div class="plma-gallery">{% for p in e.gallery %}<img src="{{ p | relative_url }}" alt="" loading="lazy">{% endfor %}</div>{% endif %}

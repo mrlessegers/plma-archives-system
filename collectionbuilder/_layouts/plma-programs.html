@@ -1,0 +1,27 @@
+---
+# PLMA: the public programs, with a sidebar that sorts them
+layout: page
+---
+<h1>Public programs</h1>
+<p class="plma-meta">Exhibits, forums, workshops and other programs of the archive, with their documentation.</p>
+{% assign list = site.data.plma-programs %}
+{% if list.size == 0 %}<p>No public programs are posted yet.</p>{% else %}
+<div class="plma-split">
+    {% include plma-sorter.html list=list when=true %}
+    <div>
+        <ul class="plma-entries">
+            {% for e in list %}<li data-type="{{ e.type | escape }}" data-year="{{ e.year }}" data-end="{{ e.end }}">
+                {% if e.cover != '' %}<a class="thumb" href="{{ '/' | append: e.slug | append: '.html' | relative_url }}" tabindex="-1" aria-hidden="true"><img src="{{ e.cover | relative_url }}" alt="" loading="lazy"></a>{% endif %}
+                <div>
+                    <p class="plma-meta">{{ e.type | escape }} · {{ e.when }}{% if e.time != '' %}, {{ e.time | escape }}{% endif %}{% if e.venue != '' %} · {{ e.venue | escape }}{% endif %}</p>
+                    <h2><a href="{{ '/' | append: e.slug | append: '.html' | relative_url }}">{{ e.title | escape }}</a></h2>
+                    <p>{{ e.summary | escape }}</p>
+                    {% if e.documentation != '' or e.gallery.size > 0 %}<p><a href="{{ '/' | append: e.slug | append: '.html#documentation' | relative_url }}">Documentation</a></p>{% endif %}
+                </div>
+            </li>{% endfor %}
+        </ul>
+        <p class="plma-none" hidden>Nothing matches. Choose All in the sidebar.</p>
+    </div>
+</div>
+<script src="{{ '/assets/js/plma-list.js' | relative_url }}"></script>
+{% endif %}

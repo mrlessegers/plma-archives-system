@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hiddenBecause } from '../public/collections.js';
+import { POST_COLUMNS, PROGRAM_COLUMNS, RICH } from '../public/posts.js';
+import { cleanHtml } from '../public/richtext.js';
 import { LEVELS } from '../public/fields.js';
 import { HEADING_FIELDS, terms } from '../public/headings.js';
 
@@ -38,7 +40,22 @@ export function checkPublic(answer, liveCount = 0, allowRemoval = false) {
   const headings = checkHeadings(answer.headings ?? [], rows);
   const items = rows.filter((r) => r.level !== 'Fonds').length;
   if (liveCount >= 10 && items < liveCount / 2 && !allowRemoval) stop(`This update would take the site from ${liveCount} records to ${items}. If that is right, run it by hand and tick "Allow a large removal".`);
-  return { approved: rows, pictures, headings, items };
+  const posts = checkEntries(answer.posts ?? [], POST_COLUMNS, /^NW-\d+$/, 'Post'), programs = checkEntries(answer.programs ?? [], PROGRAM_COLUMNS, /^PP-\d+$/, 'Program');
+  return { approved: rows, pictures, headings, items, posts, programs };
+}
+
+// News, announcements and programs. Their formatted text is cleaned again here, so the build never trusts the answer.
+function checkEntries(list, columns, pattern, word) {
+  if (!Array.isArray(list)) stop('The news and programs did not come as a list.');
+  const seen = new Set();
+  return list.map((e, i) => {
+    const at = `${word} ${i + 1} of ${list.length}`;
+    if (!e || typeof e !== 'object' || !pattern.test(e.id || '') || seen.has(e.id) || !e.title) stop(`${at} has no usable ID or title.`);
+    seen.add(e.id);
+    if (Object.keys(e).some((k) => k !== 'photos' && !columns.includes(k)) || columns.some((k) => typeof (e[k] ?? '') !== 'string')) stop(`${at} came with something that is not for the public.`);
+    if (!Array.isArray(e.photos) || e.photos.some((p) => typeof p !== 'string' || !/^[\w-]{1,100}$/.test(p))) stop(`${at} has a photo that cannot be used.`);
+    return { ...Object.fromEntries(columns.map((k) => [k, RICH.includes(k) ? cleanHtml(e[k]) : e[k] ?? ''])), photos: e.photos };
+  });
 }
 
 // A name may be public only because a public record uses it. So every heading must be on one of these records, and every
@@ -75,20 +92,20 @@ export async function fetchPublic(address, folder, { live = '', allowRemoval = f
   if (live) { try { const r = await get(live, { cache: 'no-store' }); if (r.ok) { now = await r.json(); samples = !now.source || now.source === 'practice'; } } catch { /* the first build has no live site to compare with */ } }
   const answer = await ask('?what=public');
   // Until the Sheet has its first public record, the site keeps showing the made-up ones. It never goes back to them.
-  if (samples && !allowRemoval && answer?.ok === true && Array.isArray(answer.approved) && !answer.approved.length) {
+  if (samples && !allowRemoval && answer?.ok === true && Array.isArray(answer.approved) && !answer.approved.length && !answer.posts?.length && !answer.programs?.length) {
     fs.cpSync(fileURLToPath(new URL('../practice', import.meta.url)), folder, { recursive: true });
     return { items: 0, same: now.source === 'practice' };
   }
-  const { approved, pictures, headings, items } = checkPublic(answer, samples ? 0 : now.records, allowRemoval);
-  const source = createHash('sha256').update(JSON.stringify([approved, pictures, headings])).digest('hex');
+  const { approved, pictures, headings, items, posts, programs } = checkPublic(answer, samples ? 0 : now.records, allowRemoval), entries = posts.concat(programs);
+  const source = createHash('sha256').update(JSON.stringify([approved, pictures, headings, ...(entries.length ? [posts, programs] : [])])).digest('hex');
   fs.mkdirSync(path.join(folder, 'media'), { recursive: true });
   const same = now.source === source;
-  if (!same || !onlyIfNew) for (const id of new Set(Object.values(pictures))) {
+  if (!same || !onlyIfNew) for (const id of new Set([...Object.values(pictures), ...entries.flatMap((e) => e.photos)])) {
     const { ok, data } = await ask(`?what=picture&id=${encodeURIComponent(id)}`);
     if (ok !== true || !/^\/9j\/[A-Za-z0-9+/]+=*$/.test(data || '')) stop('A picture could not be fetched.');
     fs.writeFileSync(path.join(folder, `media/${id}.jpg`), Buffer.from(data, 'base64'));
   }
-  fs.writeFileSync(path.join(folder, 'approved.json'), JSON.stringify({ source, approved, headings, pictures: Object.fromEntries(Object.entries(pictures).map(([r, id]) => [r, `/media/${id}.jpg`])) }));
+  fs.writeFileSync(path.join(folder, 'approved.json'), JSON.stringify({ source, approved, headings, posts, programs, pictures: Object.fromEntries(Object.entries(pictures).map(([r, id]) => [r, `/media/${id}.jpg`])) }));
   return { items, same };
 }
 

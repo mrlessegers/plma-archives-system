@@ -1,0 +1,26 @@
+---
+# PLMA: news and announcements, with a sidebar that sorts them
+layout: page
+---
+<h1>Bulletin</h1>
+<p class="plma-meta">News and announcements from the archive.</p>
+{% assign list = site.data.plma-posts %}
+{% if list.size == 0 %}<p>Nothing is posted yet.</p>{% else %}
+<div class="plma-split">
+    {% include plma-sorter.html list=list %}
+    <div>
+        <ul class="plma-entries">
+            {% for e in list %}<li data-type="{{ e.type | escape }}" data-year="{{ e.year }}">
+                {% if e.cover != '' %}<a class="thumb" href="{{ '/' | append: e.slug | append: '.html' | relative_url }}" tabindex="-1" aria-hidden="true"><img src="{{ e.cover | relative_url }}" alt="" loading="lazy"></a>{% endif %}
+                <div>
+                    <p class="plma-meta">{{ e.type | escape }} · {{ e.when }}</p>
+                    <h2><a href="{{ '/' | append: e.slug | append: '.html' | relative_url }}">{{ e.title | escape }}</a></h2>
+                    <p>{{ e.summary | escape }}</p>
+                </div>
+            </li>{% endfor %}
+        </ul>
+        <p class="plma-none" hidden>Nothing matches. Choose All in the sidebar.</p>
+    </div>
+</div>
+<script src="{{ '/assets/js/plma-list.js' | relative_url }}"></script>
+{% endif %}

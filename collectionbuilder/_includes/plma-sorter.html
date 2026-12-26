@@ -1,0 +1,8 @@
+{% comment %} PLMA: the sidebar of the Public programs and Bulletin lists. include.list is the data, include.when adds Upcoming and Past. {% endcomment %}
+{% assign kinds = include.list | map: 'type' | uniq | sort %}{% assign years = include.list | map: 'year' | uniq %}
+<aside class="plma-sorter" aria-label="Sort and narrow the list">
+    {% if include.when %}<fieldset data-group="when"><legend>When</legend><button type="button" data-value="" aria-pressed="true">All</button><button type="button" data-value="upcoming" aria-pressed="false">Upcoming</button><button type="button" data-value="past" aria-pressed="false">Past</button></fieldset>{% endif %}
+    <fieldset data-group="type"><legend>Kind</legend><button type="button" data-value="" aria-pressed="true">All</button>{% for k in kinds %}<button type="button" data-value="{{ k | escape }}" aria-pressed="false">{{ k | escape }}</button>{% endfor %}</fieldset>
+    <fieldset data-group="year"><legend>Year</legend><button type="button" data-value="" aria-pressed="true">All</button>{% for y in years %}<button type="button" data-value="{{ y }}" aria-pressed="false">{{ y }}</button>{% endfor %}</fieldset>
+    <fieldset data-group="order"><legend>Order</legend><button type="button" data-value="" aria-pressed="true">Newest first</button><button type="button" data-value="old" aria-pressed="false">Oldest first</button></fieldset>
+</aside>

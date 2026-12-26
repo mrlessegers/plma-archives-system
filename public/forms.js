@@ -4,6 +4,7 @@ import { administrationChoices, administrationFor } from './administrations.js';
 import { COLLECTIONS, FORMS, NEW_COLLECTION, SPAN, checkCollection, fieldsOf, holdsOf, isAsked, isRequired, suggestCode } from './fields.js';
 import { checkWith, finder, headingFields, kindsOf, rehome, waiting, words, writeWanted } from './heading-lists.js';
 import { HeadingPicker } from './heading-picker.js';
+import { Editor } from './editor.js';
 import { lastPeople, loadPeople, personOptions } from './people.js';
 import { ask, plural, shrink, toast } from './ui.js';
 
@@ -149,6 +150,7 @@ export class Form extends Component {
       return h('div', { class: 'fld' }, h('label', { for: id }, label), h('select', { key: date, id, name: f.name, ...about }, (!date || !options.length) && h('option', { value: '' }, options.length ? 'Choose, or fill in the date' : 'No president for this date'), v && !options.some(([x]) => x === v) && h('option', { value: v, defaultSelected: true }, v), options.map(([x, text]) => h('option', { value: x, defaultSelected: x === v }, text))),
         h('span', { id: id + '-h', class: 'hint' }, options.length > 1 && date ? 'The date fits more than one. Pick one if you know.' : f.hint));
     }
+    if (f.type === 'rich') return h('div', { class: 'fld wide', key: f.name }, h('label', { for: id }, label), h(Editor, { id, name: f.name, label: f.label, value: v, parent: this.props.parent, store: this.props.store, added: this.props.added }), extra);
     const props = { id, name: f.name, ...about }, locked = !!this.props.locked?.includes(f.name), starts = f.name === 'collection_code' && !!this.props.newCollection, options = [...(this.props.choices?.[f.name] || f.options || []), ...(starts ? [NEW_COLLECTION] : [])];
     const input = f.type === 'person' && lastPeople()?.length ? h('select', props, personOptions(lastPeople(), v, this.props.who)) : f.type === 'select' ? h('select', { ...props, disabled: locked }, h('option', { value: '' }, 'Choose'), options.map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('option', { value: val, defaultSelected: val === v }, text); }))
       : f.type === 'area' ? h('textarea', { ...props, rows: 3, maxLength: 4000, defaultValue: v })

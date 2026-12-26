@@ -12,6 +12,7 @@ import { PhotoIndex } from './indexing.js';
 import { minePage, openPage, profilePage, reportPage, reportsPage, tasksPage, volunteersPage } from './jobs.js';
 import { homeOf, kept, programButton, workingOn, areaOf } from './program.js';
 import { approvalsPage, flagBar, flaggedPage, sentPage } from './admin-pages.js';
+import { bulletinPage, programsPage } from './posts-pages.js';
 import { PrintPage } from './print.js';
 import { searchPage } from './search.js';
 import { howtoPage, referencePage, sitesPage } from './guides.js';
@@ -20,7 +21,7 @@ import { accessPage, copiesPage, levelsPage, permissionPage, policyPage, researc
 import { branchesOf, levelPage, menuButton, placeOf, sidebar } from './sidebar.js';
 import { mayOpen, volunteerInventory } from './volunteer.js';
 
-const PAGES = { home: homePage, intro: introPage, invh: accessionsPage, level: levelPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, reports: reportsPage, open: openPage, mine: minePage, report: reportPage, profile: profilePage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage, policy: policyPage, levels: levelsPage, restrictions: restrictionsPage, researchers: researchersPage, retrieval: retrievalPage, permission: permissionPage, copies: copiesPage, takedowns: takedownsPage, search: searchPage, approvals: approvalsPage, flagged: flaggedPage, sent: sentPage, print: (app, nav) => h(PrintPage, { app, nav }) };
+const PAGES = { home: homePage, intro: introPage, invh: accessionsPage, level: levelPage, folders: boxLists, entry: entryPage, arr: arrangePage, pres: preservationPage, digit: digitizationPage, index: (app, nav) => h(PhotoIndex, { app, nav }), tasks: tasksPage, reports: reportsPage, open: openPage, mine: minePage, report: reportPage, profile: profilePage, vols: volunteersPage, howto: howtoPage, sites: sitesPage, access: accessPage, refs: referencePage, policy: policyPage, levels: levelsPage, restrictions: restrictionsPage, researchers: researchersPage, retrieval: retrievalPage, permission: permissionPage, copies: copiesPage, takedowns: takedownsPage, search: searchPage, approvals: approvalsPage, flagged: flaggedPage, sent: sentPage, bulletin: bulletinPage, programs: programsPage, print: (app, nav) => h(PrintPage, { app, nav }) };
 // The stage that a working page belongs to. Its job orders and tools are at the top of that page.
 const STAGE_OF = { invh: 2, folders: 2, arr: 3, pres: 4, digit: 5, desc: 6, index: 6, access: 7 };
 const FOLDED = 'plma-menu-folded', remembered = () => { try { return localStorage.getItem(FOLDED) === 'yes'; } catch { return false; } };

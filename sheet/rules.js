@@ -8,3 +8,4 @@ export { findFor, finder, headingFields, plain, words } from '../public/heading-
 export { fromLc, makeHeadings, publicHeadings } from './heading-rules.js';
 export { FIRST_PLACES } from './first-places.js';
 export { makeImports } from './import-rules.js';
+export { publicEntries, POST_COLUMNS, PROGRAM_COLUMNS } from '../public/posts.js';

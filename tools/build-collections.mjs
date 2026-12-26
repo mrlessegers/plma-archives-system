@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TERMS } from '../public/administrations.js';
 import { collectionFiles } from '../public/collections.js';
+import { writeEntries } from './entry-pages.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), cb = path.join(root, 'collectionbuilder'), out = path.join(root, 'public/collections');
 const [from, file] = process.argv.slice(2);
@@ -19,10 +20,10 @@ const query = (db, sql) => {
   const text = execFileSync('npx', ['wrangler', 'd1', 'execute', db, from, '--json', '--command', sql], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32' });
   return JSON.parse(text.slice(text.indexOf('[')))[0].results;
 };
-let approved, pictures, headings = [];
+let approved, pictures, headings = [], posts = [], programs = [];
 if (from === '--file') {
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  approved = saved.approved; headings = saved.headings || []; pictures = new Map(Object.entries(saved.pictures));
+  approved = saved.approved; headings = saved.headings || []; posts = saved.posts || []; programs = saved.programs || []; pictures = new Map(Object.entries(saved.pictures));
 } else {
   approved = query('DB', "SELECT published FROM catalog WHERE published <> ''").map((r) => JSON.parse(r.published));
   pictures = new Map();
@@ -34,6 +35,8 @@ fs.writeFileSync(path.join(cb, '_data/plma-collections.csv'), files.fonds);
 fs.writeFileSync(path.join(cb, '_data/plma-headings.json'), JSON.stringify(files.headings));
 // The Timeline groups records by the presidents' terms.
 fs.writeFileSync(path.join(cb, '_data/plma-terms.json'), JSON.stringify(TERMS));
+
+writeEntries(cb, posts, programs);
 
 const practice = process.argv.includes('--practice');
 execFileSync('bundle', ['exec', 'jekyll', 'build', '-d', out, '--config', practice ? '_config.yml,_config-practice.yml' : '_config.yml'], { cwd: cb, stdio: 'inherit', shell: process.platform === 'win32', env: { TZ: 'UTC', ...process.env, JEKYLL_ENV: 'production' } });
