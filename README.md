@@ -36,10 +36,12 @@ Then open http://localhost:8787/admin/ (the public pages are at http://localhost
 
 https://mrlessegers.github.io/plma-archives-system/ shows the public finding aids with the made-up records in `practice/`. `.github/workflows/preview.yml` builds it after each change to `main`. `npm run preview` builds the same files into `preview/`.
 
-- **The admin pages are not on the preview yet.** They are built and tested, and need a private repository to save records in. To turn them on, make a private `plma-records` with a README, then add `mrlessegers/plma-records` to the build line in `preview.yml`. They will be at `admin/`. An admin logs in with a GitHub token that can open only one repository, `plma-records`, and has an expiry date. The token stays in the browser tab.
-- Records are saved in `plma-records`, which must be **private**. The admin pages refuse to open if it is public. Never save records in this repository: everyone can read it.
-- `public/github.js` does the saving and `public/login.js` is the login page. The rules in `core.js` and `records.js` are the ones the Cloudflare version uses, so the two can be swapped.
-- Limits: anyone can read the code and blank forms of the admin pages, but not the records. GitHub's limited tokens work only for the owner of a personal repository, so for now one person can log in. New approvals do not reach the public pages by themselves yet.
+- **The admin pages are not on the preview yet.** They are built and tested, but not yet inside Google. To turn them on, add the place that keeps the records to the build line in `preview.yml`. They will be at `admin/`.
+- **The Google Sheet (chosen):** the place is the web app address of the script attached to the sheet, `https://script.google.com/macros/s/.../exec`. An admin logs in with an access key made from the sheet's PLMA menu. The address may be public. A key, or the sheet's own address, must never be written in this repository. `public/sheet.js` does the saving.
+- **A private GitHub repository (kept as another way):** the place is `owner/repository#branch`. An admin logs in with a GitHub token that can open only that repository. The pages refuse to open if it is public. For now this works only for the owner of a personal repository. `public/github.js` does the saving.
+- `public/login.js` is the login page of both, and `public/browser-store.js` is what they share. The key stays in the browser tab. The rules in `core.js` and `records.js` are the ones the Cloudflare version uses, so the place can be changed later.
+- Never save records in this repository: everyone can read it. Anyone can also read the code and blank forms of the admin pages, but not the records.
+- New approvals do not reach the public pages by themselves yet.
 
 ## Put it online with Cloudflare
 

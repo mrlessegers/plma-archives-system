@@ -1,6 +1,8 @@
 // Builds the online preview for GitHub Pages into preview/ : the public finding aids, and the admin pages with the token login.
-//   node tools/build-github.mjs /site-name [owner/repository#branch] [folder]
-// The first value is the site's address after the domain, the second the PRIVATE repository and branch that keep the records.
+//   node tools/build-github.mjs /site-name [place] [folder]
+// The first value is the site's address after the domain, the second where the records are kept:
+// the web app address of the Google Sheet's script (https://script.google.com/macros/s/.../exec), or a PRIVATE GitHub
+// repository and branch, owner/repository#branch.
 // Without the second value the site is the public finding aids only: no admin pages and no login link.
 // The public pages are built from the approved records in the folder, a copy of that branch, or without one from the made-up
 // records in practice/. Everything in preview/ can be seen by anyone once it is online.
@@ -10,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [base, records, folder] = process.argv.slice(2);
-if (!/^\/[\w.-]+$/.test(base || '') || (records && !/^[\w.-]+\/[\w.-]+(#[\w.-]+)?$/.test(records))) throw new Error('Use: node tools/build-github.mjs /site-name [owner/repository#branch]');
+const inSheet = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(records || '');
+if (!/^\/[\w.-]+$/.test(base || '') || (records && !inSheet && !/^[\w.-]+\/[\w.-]+(#[\w.-]+)?$/.test(records))) throw new Error('Use: node tools/build-github.mjs /site-name [script address or owner/repository#branch]');
 const root = fileURLToPath(new URL('..', import.meta.url)), out = path.join(root, 'preview'), from = (p) => path.join(root, p), to = (p) => path.join(out, p);
 const run = (...args) => execFileSync('node', args, { cwd: root, stdio: 'inherit' });
 run('tools/build-screens.mjs');
@@ -41,7 +44,7 @@ if (records) {
   fs.mkdirSync(to('admin'));
   for (const f of fs.readdirSync(from('public')).filter((f) => /\.(js|css)$/.test(f))) fs.copyFileSync(from('public/' + f), to('admin/' + f));
   fs.writeFileSync(to('admin/style.css'), fs.readFileSync(to('admin/style.css'), 'utf8').replaceAll('url(fonts/', 'url(../fonts/'));
-  const adminRules = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";
+  const adminRules = `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' ${inSheet ? 'https://script.google.com https://script.googleusercontent.com' : 'https://api.github.com'}; base-uri 'none'; form-action 'none'`;
   fs.writeFileSync(to('admin/index.html'), rules(fs.readFileSync(from('public/index.html'), 'utf8').replace(/<meta name="claude:search".*\n/, ''), adminRules).replace('</head>', `<meta name="plma-records" content="${records}">\n</head>`));
 }
 

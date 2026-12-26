@@ -62,3 +62,30 @@ export function fakeGithub({ records = {}, isPrivate = true, token = 'github_pat
   gh.get = async (url, { method, headers, body }) => { const [status, out] = await gh.handle(method, url.slice(22), headers, body && JSON.parse(body)); return new Response(Buffer.isBuffer(out) ? out : JSON.stringify(out), { status }); };
   return gh;
 }
+// A stand-in for the script of the Google Sheet. Like a sheet, it keeps every answer as text.
+export function fakeSheet({ rows = {}, key = 'sample-key' } = {}) {
+  const KEY = { accession: 'accession_no', bulk: 'accession_no', box: 'container_id', catalog: 'objectid' };
+  const tabs = new Map(Object.entries(rows).map(([k, list]) => [k, new Map(list.map((r) => [r[KEY[k] || 'id'], r]))])), pictures = new Map();
+  const tab = (kind) => { if (!tabs.has(kind)) tabs.set(kind, new Map()); return tabs.get(kind); };
+  const text = (data) => Object.fromEntries(Object.entries(data).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, ['updated_by', 'created_by', 'by', 'added_by'].includes(k) ? 'Sample Admin' : String(v)]));
+  const sh = { log: [], before: null, tab, pictures };
+  sh.answer = async (body) => {
+    const q = JSON.parse(body), no = (error) => ({ ok: false, error, message: '' });
+    sh.log.push(q.action === 'read' ? 'read ' + q.kinds : q.action);
+    if (q.key !== key) return no('key');
+    if (q.action === 'hello') return { ok: true, who: 'Sample Admin', ends: '2027-01-31' };
+    if (q.action === 'read') return { ok: true, kinds: Object.fromEntries(q.kinds.map((k) => [k, [...tab(k).values()].map(({ drive_file_id, ...r }) => r)])) };
+    if (sh.before) { const f = sh.before; sh.before = null; await f(); }
+    if (q.action === 'commit') {
+      for (const o of q.ops) { const now = tab(o.kind).get(o.id); if (o.op === 'insert' ? now : now?.version !== o.version) return no(o.op === 'insert' ? 'taken' : 'changed'); }
+      for (const o of q.ops) tab(o.kind).set(o.id, o.op === 'insert' ? { ...text(o.data), [KEY[o.kind] || 'id']: o.id, version: 1 } : { ...tab(o.kind).get(o.id), ...Object.fromEntries(Object.keys(o.data).map((k) => [k, ''])), ...text(o.data), version: o.version + 1 });
+      return { ok: true };
+    }
+    if (q.action === 'photo_add') { tab('photo').set(q.id, { id: q.id, parent: q.parent, name: q.name, drive_file_id: 'd', added_by: 'Sample Admin', added_at: 'now', version: 1 }); pictures.set(q.id, q.data); return { ok: true }; }
+    if (q.action === 'photo_get') return { ok: true, data: pictures.get(q.id) };
+    if (q.action === 'photo_remove') { tab('photo').delete(q.id); pictures.delete(q.id); return { ok: true }; }
+    return no('invalid');
+  };
+  sh.get = async (url, { body }) => Response.json(await sh.answer(body));
+  return sh;
+}

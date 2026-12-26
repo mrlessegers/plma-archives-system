@@ -4,12 +4,9 @@
 // The place is a setting, written owner/repository#branch, and it must be private.
 //   records/<kind>.json   every record of one kind, one per line
 //   photos/<id>.jpg       the photos; records/photo.json says what each one belongs to
-import { makeCore, toCsv } from './core.js';
+import { CHANGED, browserRepo, browserStore, keyOf, said } from './browser-store.js';
 
-const KEYS = { accession: 'accession_no', bulk: 'accession_no', box: 'container_id', catalog: 'objectid', log: 'id', history: 'id' };
-const parentOf = (kind) => (!KEYS[kind] ? 'parent' : kind === 'history' ? 'objectid' : 'accession_no');
 const has = (rows, id) => !!rows && Object.hasOwn(rows, id);
-const said = (message, more) => Object.assign(new Error(message), more);
 const pathOf = (kind) => `records/${kind}.json`;
 export const asFile = (rows) => `{\n${Object.entries(rows).map(([id, row]) => `${JSON.stringify(id)}: ${JSON.stringify(row)}`).join(',\n')}\n}\n`;
 
@@ -85,59 +82,32 @@ export function repository(place, token, { get = fetch, api = 'https://api.githu
   };
 }
 
-// The same few actions the database versions offer to core.js.
-export function githubRepo(gh) {
-  const rowsOf = async (kind) => (await gh.state()).kinds[kind] || {};
-  const list = async (kind, no) => structuredClone(Object.values(await rowsOf(kind)).filter((r) => !no || r[parentOf(kind)] === no));
-  return {
-    list,
-    get: async (kind, id) => { const rows = await rowsOf(kind); return has(rows, id) ? structuredClone(rows[id]) : null; },
-    photoCount: async (id) => (await list('photo', id)).length,
-    boxNumbers: async (code) => (await list('box')).filter((b) => b.collection_code === code).map((b) => Number(b.box_no)),
-    commit: (ops) => gh.save((now) => {
-      const kinds = {};
-      for (const { op, kind, id, data, version } of ops) {
-        const rows = (kinds[kind] ||= { ...now[kind] });
-        if (op === 'insert') {
-          if (has(rows, id)) throw said('taken', { taken: true, status: 409 });
-          rows[id] = { [KEYS[kind] || 'id']: id, ...data, version: 1 };
-        } else {
-          if (!has(rows, id) || rows[id].version !== version) throw said('Someone else saved this record at the same moment. Reload and try again.', { status: 409 });
-          rows[id] = { ...rows[id], ...data, version: version + 1 };
-        }
-      }
-      return { kinds, message: `Save ${[...new Set(ops.filter((o) => !['log', 'history', 'event'].includes(o.kind)).map((o) => `${o.kind} ${o.id}`))].slice(0, 5).join(', ') || 'a log entry'}` };
-    }),
-  };
-}
-
 export function githubStore(gh, who) {
-  const repo = githubRepo(gh), core = makeCore(repo, who);
-  return {
-    ...core,
-    me: async () => who,
-    photos: (parent) => repo.list('photo', parent),
-    async photoUrl(p) {
-      const sha = (await gh.state()).files.get(`photos/${p.id}.jpg`);
+  const repo = browserRepo(async (kind) => Object.values((await gh.state()).kinds[kind] || {}), (ops) => gh.save((now) => {
+    const kinds = {};
+    for (const { op, kind, id, data, version } of ops) {
+      const rows = (kinds[kind] ||= { ...now[kind] });
+      if (op === 'insert') {
+        if (has(rows, id)) throw said('taken', { taken: true, status: 409 });
+        rows[id] = { [keyOf(kind)]: id, ...data, version: 1 };
+      } else {
+        if (!has(rows, id) || rows[id].version !== version) throw said(CHANGED, { status: 409 });
+        rows[id] = { ...rows[id], ...data, version: version + 1 };
+      }
+    }
+    return { kinds, message: `Save ${[...new Set(ops.filter((o) => !['log', 'history', 'event'].includes(o.kind)).map((o) => `${o.kind} ${o.id}`))].slice(0, 5).join(', ') || 'a log entry'}` };
+  }));
+  const path = (p) => `photos/${p.id}.jpg`;
+  return browserStore(repo, {
+    async get(p) {
+      const sha = (await gh.state()).files.get(path(p));
       if (!sha) throw said('That photo is gone.');
-      return URL.createObjectURL(new Blob([await gh.file(sha)], { type: 'image/jpeg' }));
+      return new Blob([await gh.file(sha)], { type: 'image/jpeg' });
     },
-    async addPhoto(parent, name, blob) {
-      const owner = await core.photoParent(parent), id = crypto.randomUUID();
-      const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
-      const sha = await gh.addFile(url.slice(url.indexOf(',') + 1)), data = { id, parent, name: name.slice(0, 120), added_by: who, added_at: new Date().toISOString(), version: 1 };
-      await gh.save((now) => ({ kinds: { photo: { ...now.photo, [id]: data } }, files: [{ path: `photos/${id}.jpg`, sha }], message: `Add a photo to ${parent}` }));
-      await core.logPhoto(owner, 'Photo added', `${parent}: ${name}`);
-      return { id, name };
+    async add(p, base64) {
+      const sha = await gh.addFile(base64), row = { ...p, added_by: who, added_at: new Date().toISOString(), version: 1 };
+      await gh.save((now) => ({ kinds: { photo: { ...now.photo, [p.id]: row } }, files: [{ path: path(p), sha }], message: `Add a photo to ${p.parent}` }));
     },
-    async removePhoto(p) {
-      const owner = await core.photoParent(p.parent);
-      await gh.save((now) => { if (!has(now.photo, p.id)) throw said('That photo is gone.'); const { [p.id]: _, ...photo } = now.photo; return { kinds: { photo }, files: [{ path: `photos/${p.id}.jpg`, sha: null }], message: `Remove a photo from ${p.parent}` }; });
-      await core.logPhoto(owner, 'Photo removed', `${p.parent}: ${p.name}`);
-    },
-    async exportCsv(kind, file) {
-      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([toCsv(await core.exportRows(kind))], { type: 'text/csv' }));
-      a.href = url; a.download = 'plma-' + file; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    },
-  };
+    remove: (p) => gh.save((now) => { if (!has(now.photo, p.id)) throw said('That photo is gone.'); const { [p.id]: _, ...photo } = now.photo; return { kinds: { photo }, files: [{ path: path(p), sha: null }], message: `Remove a photo from ${p.parent}` }; }),
+  }, who);
 }

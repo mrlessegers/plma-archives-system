@@ -1,5 +1,5 @@
 # Builds the online preview from the made-up records in practice/ and puts it on GitHub Pages, after each change to main.
-# To add the admin pages, put the private records repository after the address below: owner/plma-records
+# To add the admin pages, put the place that keeps the records after the address below (see README.md)
 # Needs Settings > Pages > Source: GitHub Actions.
 name: Online preview
 on:
