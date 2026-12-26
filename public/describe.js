@@ -8,7 +8,7 @@ import { CATALOG_CSV, practice, recordsPlace } from './store.js';
 import { Photos } from './forms.js';
 import { ask, mayGoPublic, plural, toast, when } from './ui.js';
 
-const TONE = { Draft: ['#EDEAE1', '#33383D'], 'Submitted for review': ['#F3E3C3', '#4A3A12'], Approved: ['#DDEFE2', '#1D4A2A'], 'Sent back': ['#F6DADA', '#5A1818'] };
+const TONE = { Draft: ['#EEF1F6', '#33383D'], 'Submitted for review': ['#F3E3C3', '#4A3A12'], Approved: ['#DDEFE2', '#1D4A2A'], 'Sent back': ['#F6DADA', '#5A1818'] };
 const LEVEL = { Fonds: 'l-fonds', Series: 'l-series', 'Sub-series': 'l-series', File: 'l-file', Item: 'l-item' };
 const pill = (text, [bg, fg]) => h('span', { class: 'pill', style: { background: bg, color: fg } }, text);
 const button = (label, onClick, main) => h('button', { type: 'button', class: main ? 'btn main' : 'btn', onClick }, label);

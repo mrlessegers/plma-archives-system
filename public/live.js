@@ -199,7 +199,7 @@ export class LivePages extends Component {
     const open = (n, tab, extra) => nav('manifest', { mStage: 2, aid: n, mTab: tab, mMsg: '', ...extra });
     const record = (a) => nav('acc', { aid: a.accession_no });
     const lastTab = (a) => (a.status === 'Bulk inventoried' ? 'box' : 'bulk');
-    const chip = (label, on, pick) => ({ label, pick, bg: on ? '#1F5F5B' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1F5F5B' });
+    const chip = (label, on, pick) => ({ label, pick, bg: on ? '#1B3A6B' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1B3A6B' });
     const row = (a) => ({ no: a.accession_no, coll: collectionName(a.collection_code), donor: st.vol ? 'Known to staff' : a.source_name, date: a.date_received, extent: a.extent_received, status: a.status, bg: COLOR[a.status][0], fg: COLOR[a.status][1],
       boxLine: a.boxes_counted ? `${a.boxes_done} of ${plural(a.boxes_counted, 'box')} listed` : a.boxes_done ? `${plural(a.boxes_done, 'box')} listed` : 'Not counted yet' });
     const heldRow = (a) => ({ op: canInventory(a) ? '1' : '0.65', cta: canInventory(a) ? 'Open manifest' : 'Open record' });
@@ -220,7 +220,7 @@ export class LivePages extends Component {
       prog: !canInventory(a) ? 'Held: not cleared for inventory' : { done: 'Done for this accession', skipped: 'Skipped' }[pathOf(a)[st.pstage]] || 'Not done yet',
       open: canInventory(a) ? open(a.accession_no, 'bulk', { mStage: st.pstage }) : record(a) })) };
     const IF = st.ivf || '', cleared = list.filter((a) => a.status === 'Cleared');
-    const on = (yes) => [yes ? '#1F5F5B' : '#FFFFFF', yes ? '#FFFFFF' : '#1F5F5B'];
+    const on = (yes) => [yes ? '#1B3A6B' : '#FFFFFF', yes ? '#FFFFFF' : '#1B3A6B'];
     const recs = st.recs || {}, listed = (k, id) => (recs[k] || []).some((r) => r.parent === id && r.status !== 'Removed');
     const lists = (id) => nav('folders', { x: id }), job = (b, stage, title) => () => this.newJob({ title, stage, scope: b.container_id, collection_code: b.collection_code });
     const inv = {
@@ -265,7 +265,7 @@ export class LivePages extends Component {
       const nodes = STAGES.map((name, i) => {
         const n = i + 1, state = declined ? 'Declined' : n === 1 ? (can ? 'Done' : acc.status === 'Quarantined' ? 'Quarantined' : 'Checking') : path[n] === 'done' ? 'Done' : path[n] === 'skipped' ? 'Skipped' : n === now ? 'Current' : 'Upcoming';
         const [bg, fg, border, stFg, sym] = NODE[state], passed = (k) => (k === 1 ? can : !!path[k]);
-        return { name, state: { Current: 'You are here', Checking: 'Check condition' }[state] || state, sym: sym || String(n), bg, fg, border, stFg, lineDisp: n === 1 ? 'none' : 'block', lineBg: n > 1 && passed(n - 1) ? '#1F5F5B' : '#C9C3B4' };
+        return { name, state: { Current: 'You are here', Checking: 'Check condition' }[state] || state, sym: sym || String(n), bg, fg, border, stFg, lineDisp: n === 1 ? 'none' : 'block', lineBg: n > 1 && passed(n - 1) ? '#1B3A6B' : '#B9C2D0' };
       });
       const listBy = (b) => ({ id: b.container_id, fmt: b.main_format, listing: b.listing_method, where: `${b.site}, ${b.shelf_location}`, condition: [b.condition, b.hazards].filter(Boolean).join('. '), what: b.contents_summary, open: nav('boxform', { aid: no, bid: b.container_id }), go: lists(b.container_id), n: LISTS.reduce((n, k) => n + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0) });
       // Levels 3 and 4 show every box, the ones meant for that level first: a box can hold folders and single items together.
@@ -335,10 +335,10 @@ stageBtn: [btn({ 3: 'Open the arrangement project', 4: 'Open Preservation', 5: '
   }
 }
 
-const COLOR = { Received: ['#EDEAE1', '#33383D'], Quarantined: ['#F6DADA', '#5A1818'], Cleared: ['#DDEFE2', '#1D4A2A'], 'Bulk inventoried': ['#DCEBF7', '#123A5C'], Declined: ['#EDEAE1', '#5A6066'] };
-const NODE = { Done: ['#1F5F5B', '#FFFFFF', '2px solid #1F5F5B', '#123E3B', '✓'], Skipped: ['#FFFFFF', '#5A6066', '2px dashed #8A8F95', '#5A6066', '↷'], Current: ['#FFFFFF', '#1F5F5B', '4px solid #1F5F5B', '#1F5F5B', ''], Checking: ['#FFFFFF', '#1F5F5B', '4px solid #1F5F5B', '#1F5F5B', ''], Quarantined: ['#F6DADA', '#5A1818', '3px solid #8A2A2A', '#8A2A2A', '!'], Upcoming: ['#F3F1EC', '#5A6066', '2px solid #C9C3B4', '#5A6066', ''], Declined: ['#F3F1EC', '#5A6066', '2px solid #D9D4C7', '#5A6066', '–'] };
-const btn = (label, go, kind = '') => ({ label, go, bc: kind === 'warn' ? '#8A2A2A' : '#1F5F5B', bg: kind === 'main' ? '#1F5F5B' : '#FFFFFF', fg: kind === 'main' ? '#FFFFFF' : kind === 'warn' ? '#8A2A2A' : '#1F5F5B' });
-const nextStep = (a) => ({ Received: !a.condition_on_arrival ? 'Check condition' : isHazard(a) ? 'Quarantine' : 'Clear for inventory', Quarantined: 'Treat, then release', Cleared: 'Start bulk inventory', 'Bulk inventoried': a.boxes_done < a.boxes_counted ? 'Box inventory' : 'Boxes listed', Declined: 'None' })[a.status];
+const COLOR = { Received: ['#EEF1F6', '#33383D'], Quarantined: ['#F6DADA', '#5A1818'], Cleared: ['#DDEFE2', '#1D4A2A'], 'Bulk inventoried': ['#DCEBF7', '#123A5C'], Declined: ['#EEF1F6', '#4D5560'] };
+const NODE = { Done: ['#1B3A6B', '#FFFFFF', '2px solid #1B3A6B', '#102544', '✓'], Skipped: ['#FFFFFF', '#4D5560', '2px dashed #8A8F95', '#4D5560', '↷'], Current: ['#FFFFFF', '#1B3A6B', '4px solid #1B3A6B', '#1B3A6B', ''], Checking: ['#FFFFFF', '#1B3A6B', '4px solid #1B3A6B', '#1B3A6B', ''], Quarantined: ['#F6DADA', '#5A1818', '3px solid #8A2A2A', '#8A2A2A', '!'], Upcoming: ['#EEF1F6', '#4D5560', '2px solid #B9C2D0', '#4D5560', ''], Declined: ['#EEF1F6', '#4D5560', '2px solid #C9D0DA', '#4D5560', '–'] };
+const btn = (label, go, kind = '') => ({ label, go, bc: kind === 'warn' ? '#8A2A2A' : '#1B3A6B', bg: kind === 'main' ? '#1B3A6B' : '#FFFFFF', fg: kind === 'main' ? '#FFFFFF' : kind === 'warn' ? '#8A2A2A' : '#1B3A6B' });
+export const nextStep = (a) => ({ Received: !a.condition_on_arrival ? 'Check condition' : isHazard(a) ? 'Quarantine' : 'Clear for inventory', Quarantined: 'Treat, then release', Cleared: 'Start bulk inventory', 'Bulk inventoried': a.boxes_done < a.boxes_counted ? 'Box inventory' : 'Boxes listed', Declined: 'None' })[a.status];
 const helpFor = ({ acc, bulk, boxes }) => ({
   Received: isHazard(acc) ? 'Mold or pests were recorded. Quarantine the affected material before anything else.' : acc.condition_on_arrival ? 'The condition check is recorded. Clear it so the boxes can be counted.' : 'Check the boxes before anything is opened or sorted. Look for mold, pests and water damage, then record what you found.',
   Quarantined: 'Keep it apart from other material. Wear gloves and a mask. Release it only when staff confirm it is safe.',

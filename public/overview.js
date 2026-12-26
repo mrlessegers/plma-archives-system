@@ -1,11 +1,12 @@
 // The home page, the Overview and the stage pages, with figures counted from the saved records.
 import { h, Component } from './preact.js';
-import { COLLECTIONS, STAGE_NAMES, isAdded } from './fields.js';
+import { COLLECTIONS, STAGE_NAMES, collectionName, isAdded } from './fields.js';
 import { STAGES, canInventory, stageNow } from './core.js';
 import { hiddenBecause } from './collections.js';
 import { inBox, inventoryLevels } from './lists.js';
 import { careState, digiState } from './care.js';
-import { bar, button, head, jobLink, link, need, note, pill, progress, table, tiles } from './parts.js';
+import { bar, button, chips, head, jobLink, link, need, note, pill, progress, table, tiles } from './parts.js';
+import { nextStep } from './live.js';
 import { plural } from './ui.js';
 
 const working = (j) => !['Done', 'Cancelled'].includes(j.status);
@@ -72,6 +73,29 @@ export function overviewTop(app, nav) {
   if (!n) return head({ title: 'Overview', lead: 'Every collection, its sub-collections and its boxes, and how far each one is. The seven stages and their pages are in the menu.' });
   return h('div', { class: 'stack' }, head({ over: `Processing · Stage ${n}`, title: STAGES[n - 1] }), stageBox(app, nav, n), n === 2 && inventoryLevels(nav));
 }
+// Accessions on the Overview: all of them, those with a next step, or those flagged. One is picked and shown beside the table.
+function accessionDesk(app, nav) {
+  const { recs, boxes, list, st } = app.data();
+  const open = (recs.flag || []).filter((f) => f.status === 'Open');
+  const needs = (a) => a.status !== 'Declined' && !(a.status === 'Bulk inventoried' && a.boxes_done >= a.boxes_counted);
+  const flagged = (a) => {
+    const mine = boxes.filter((b) => b.accession_no === a.accession_no);
+    return a.status === 'Quarantined' || open.some((f) => f.parent === a.accession_no || mine.some((b) => b.container_id === f.parent)) || mine.some((b) => b.staff_flag && b.staff_flag !== 'None');
+  };
+  const TABS = [['all', 'All accessions', () => true], ['needs', 'Needs you', needs], ['flagged', 'Flagged', flagged]];
+  const tab = st.dtab || 'all', rows = list.filter(TABS.find((t) => t[0] === tab)[2]), pick = rows.find((a) => a.accession_no === st.dpick) || rows[0];
+  const stage = (a) => (a.status === 'Declined' ? 'Declined' : canInventory(a) ? STAGES[Math.min(stageNow(a), STAGES.length) - 1] : STAGES[0]);
+  return h('div', { class: 'stack' }, h('h3', { class: 'serif flat' }, 'Accessions'),
+    chips(TABS.map(([k, label, test]) => ({ label: `${label} (${list.filter(test).length})`, on: tab === k, go: () => app.setState({ dtab: k }) }))),
+    !rows.length ? note(!list.length ? 'No accessions yet. Log the first one when material arrives.' : 'No accession is in this list. Choose another tab.') : h('div', { class: 'desk' },
+      h('div', { class: 'scroll' }, h('table', { class: 't', style: { minWidth: '480px' } }, h('thead', null, h('tr', null, ['Code', 'Source', 'Collection', 'Stage'].map((x) => h('th', { scope: 'col' }, x)))),
+        h('tbody', null, rows.map((a) => h('tr', { key: a.accession_no, class: a === pick ? 'picked' : '' },
+          h('th', { scope: 'row' }, h('button', { type: 'button', class: 'lnk code', 'aria-pressed': a === pick ? 'true' : 'false', onClick: () => app.setState({ dpick: a.accession_no }) }, a.accession_no)),
+          h('td', null, a.source_name), h('td', null, collectionName(a.collection_code)), h('td', null, stage(a))))))),
+      h('aside', { class: 'card', 'aria-label': 'Picked accession' }, h('span', { class: 'note' }, pick.accession_no), h('h3', { class: 'serif flat' }, pick.source_name),
+        h('dl', { class: 'facts' }, [['Collection', collectionName(pick.collection_code)], ['Stage', stage(pick)], ['Status', pick.status], ['Received', pick.date_received], ['Extent', pick.extent_received], ['Next', nextStep(pick)]].map(([k, v]) => [h('dt', null, k), h('dd', null, v || 'Not recorded')])),
+        button('Open accession', nav('acc', { aid: pick.accession_no }), true))));
+}
 export function overviewCollections(app, nav) {
   const { recs, boxes, list, cat, st } = app.data();
   if (!boxes || !recs.plan || !recs.treat || !recs.digi || !recs.folder) return need(app);
@@ -79,7 +103,7 @@ export function overviewCollections(app, nav) {
   const status = (bs) => { const ks = bs.map(kind); return ks.includes('For reprocessing') ? 'For reprocessing' : ks.every((k) => k === 'Completed') ? 'Completed' : ks.every((k) => k === 'Not started') ? 'Not started' : ks.includes('Completed') ? 'Partial' : 'In progress'; };
   const subs = COLLECTIONS.flatMap(([code]) => { const g = {}; boxes.filter((b) => b.collection_code === code).forEach((b) => (g[b.sub_collection || 'No sub-collection yet'] ||= []).push(b)); return Object.entries(g).map(([name, bs]) => ({ code, name, bs, status: status(bs) })); });
   const f = st.pfilter || '', uniq = (xs) => [...new Set(xs.filter(Boolean))].join(', '), open = st.popen || {};
-  return h('div', { class: 'stack' }, tiles([['', 'All sub-collections'], ...Object.keys(SUB).map((k) => [k, k])].map(([k, label]) => ({ n: subs.filter((s) => !k || s.status === k).length, label, on: f === k, go: () => app.setState({ pfilter: k }) }))),
+  return h('div', { class: 'stack' }, accessionDesk(app, nav), h('h3', { class: 'serif flat' }, 'Collections'), tiles([['', 'All sub-collections'], ...Object.keys(SUB).map((k) => [k, k])].map(([k, label]) => ({ n: subs.filter((s) => !k || s.status === k).length, label, on: f === k, go: () => app.setState({ pfilter: k }) }))),
     COLLECTIONS.map(([code, name], i) => {
       const all = subs.filter((s) => s.code === code), rows = all.filter((s) => !f || s.status === f), mine = boxes.filter((b) => b.collection_code === code), on = open[code] ?? (f ? rows.length > 0 : i === COLLECTIONS.findIndex((c) => boxes.some((b) => b.collection_code === c[0]))), plan = recs.plan.find((p) => p.id === code);
       const pct = mine.length ? Math.round(100 * mine.reduce((n, b) => n + boxStage(b, list) - 1, 0) / (mine.length * 7)) : 0;

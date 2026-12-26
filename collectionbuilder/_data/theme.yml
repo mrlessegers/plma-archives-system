@@ -83,7 +83,7 @@ search-child-objects: true # true / false - if true, child objects will appear o
 #
 # navbar text color scheme
 # Choose from "light" for use with light background colors, or "dark" for dark background colors
-navbar-color: dark
+navbar-color: light
 # navbar background color, https://getbootstrap.com/docs/5.3/utilities/background/
 # Choose from bg-primary, bg-secondary, bg-success, bg-danger, bg-warning, bg-info, bg-light, bg-dark, bg-white
 navbar-background: plma-nav
@@ -97,7 +97,7 @@ bootswatch: # leave blank or comment out for plain bootstrap
 base-font-size: 1rem
 text-color: "#1D2125"
 link-color: "#1F5F5B"
-base-font-family: '"IBM Plex Sans", system-ui, sans-serif'
+base-font-family: '"Source Sans 3", system-ui, sans-serif'
 font-cdn: # add font stylesheet, e.g. <link href="https://fonts.googleapis.com/css?family=Roboto&display=swap" rel="stylesheet">
 
 # THEME ICONS [optional!]
