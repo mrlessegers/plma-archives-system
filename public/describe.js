@@ -37,7 +37,7 @@ export function describePages(app, nav) {
         h('div', { class: 'save-bar' }, button('Open the collection pages', nav('cb', { page: 'home' })),
           !practice && !recordsPlace && button('Update the collection pages', async () => { try { await store.rebuild(); toast('The rebuild has started. The collection pages change when it finishes.'); } catch (e) { toast(e.message); } }),
           link('Descriptions (CSV)', () => store.exportCsv(...CATALOG_CSV).catch((e) => toast(e.message || 'The download did not finish.')))),
-        recordsPlace && h('p', { class: 'note' }, 'In this preview the public pages show a fixed set of made-up records, so new approvals do not appear in them yet.'),
+        recordsPlace && h('p', { class: 'note' }, 'Approved descriptions marked Public join the public pages at their next update.'),
         practice && h('p', { class: 'note' }, 'In this practice copy the collection pages are a snapshot of the made-up records, so new approvals do not appear in them. On the real site a rebuild adds them.')),
       COLLECTIONS.map(([code, label]) => {
         const rows = all.filter((r) => r.collection_code === code);

@@ -1,0 +1,38 @@
+// The staff sign-in page. Google confirms who the person is; the Sheet's script checks them against its Staff tab.
+const card = document.getElementById('card'), wanted = new URLSearchParams(location.search).get('next') || '';
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+// Only a page of the admin side, never another site's address.
+const next = PLMA.base + 'admin/' + (/^#[\w-]*$/.test(wanted) ? wanted : '');
+const show = (title, ...kids) => card.replaceChildren(el('p', { className: 'over', textContent: 'PLMA Archive' }), el('h1', { textContent: title }), ...kids);
+const back = () => el('a', { href: PLMA.base + 'collections/', textContent: 'Back to the public pages' });
+const problem = el('p', { className: 'err' });
+problem.setAttribute('role', 'alert');
+
+async function begin() {
+  if (location.hash === '#out') {
+    const me = PLMA.who();
+    PLMA.forget();
+    show('Signed out', el('p', { textContent: 'You are signed out on this browser.' }), el('a', { className: 'btn main', href: 'sign-in.html', textContent: 'Sign in again' }), back());
+    if (me) PLMA.ask({ fn: 'signOut', session: me.session }).catch(() => {});
+    return;
+  }
+  const me = PLMA.who();
+  if (me) return show('Signed in', el('p', { textContent: `You are signed in as ${me.name}.` }), el('a', { className: 'btn main', href: next, textContent: 'Open the admin pages' }), el('a', { href: '#out', textContent: 'Sign out' }), back());
+  const place = el('div', { className: 'google' }, 'Loading…');
+  show('Staff sign in', el('p', { textContent: 'The finding aids are open to everyone. Everything else, including the volunteer program, is for staff. Use the Google account an admin added to the staff list.' }), place, problem,
+    el('p', { className: 'note', textContent: 'Only your name and email address are used, to check the staff list.' }), back());
+  try {
+    const { clientId } = await PLMA.ask();
+    if (!clientId) { place.textContent = 'Google sign-in is not set up yet. An admin turns it on in the Google Sheet, from the PLMA menu.'; return; }
+    await new Promise((ok, no) => document.head.append(el('script', { src: 'https://accounts.google.com/gsi/client', onload: ok, onerror: () => no(new Error('Google sign-in could not be loaded. Check the internet, or a blocker that stops accounts.google.com.')) })));
+    place.textContent = '';
+    google.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', context: 'signin', callback: async ({ credential }) => {
+      problem.textContent = ''; place.inert = true;
+      try { PLMA.keep(await PLMA.ask({ fn: 'signIn', idToken: credential })); location.replace(next); } catch (e) { problem.textContent = e.message; }
+      place.inert = false;
+    } });
+    google.accounts.id.renderButton(place, { theme: 'outline', size: 'large', text: 'signin_with', width: 300 });
+  } catch (e) { place.textContent = ''; problem.textContent = e.message; }
+}
+addEventListener('hashchange', begin);
+begin();

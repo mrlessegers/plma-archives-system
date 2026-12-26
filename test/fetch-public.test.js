@@ -1,0 +1,40 @@
+// The sync: only approved Public records may reach the public site, and any doubt leaves the site as it was.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PUBLIC_COLUMNS, checkPublic, fetchPublic } from '../tools/fetch-public.mjs';
+
+const rec = (id, more = {}) => ({ objectid: id, part_of: id === 'kmu' ? '' : 'kmu', collection_code: 'KMU', identifier: 'PH PLMA/' + id, level: id === 'kmu' ? 'Fonds' : 'Series', title: 'Sample ' + id, access_level: 'Public', ...more });
+const good = (n = 2, more) => ({ ok: true, approved: [rec('kmu'), ...Array.from({ length: n }, (_, i) => rec('kmu_' + i, more))], pictures: { kmu_0: 'abc' } });
+
+test('a good list passes, with every column filled', () => {
+  const { approved, items } = checkPublic(good());
+  assert.equal(items, 2);
+  assert.deepEqual(Object.keys(approved[0]), PUBLIC_COLUMNS);
+});
+
+test('anything doubtful stops the update without printing the record', () => {
+  const bad = { 'an error': { ok: false }, 'an empty list': { ok: true, approved: [], pictures: {} }, 'a staff-only record': good(2, { access_level: 'Staff only' }), 'a private column': good(2, { restriction_reason: 'private words' }),
+    'a missing parent': good(2, { part_of: 'gone' }), 'no title': good(2, { title: '' }), 'a number': good(2, { date: 5 }), 'a strange ID': { ...good(), approved: [rec('../x')] }, 'a twin': { ...good(), approved: [rec('kmu'), rec('kmu')] }, 'a stray picture': { ...good(), pictures: { other: 'x' } } };
+  for (const [why, answer] of Object.entries(bad)) assert.throws(() => checkPublic(answer), (e) => /^Nothing was changed/.test(e.message) && !/private words|Sample/.test(e.message), why);
+});
+
+test('losing most of the site needs a person to say yes', () => {
+  assert.throws(() => checkPublic(good(4), 10), /from 10 records to 4/);
+  assert.equal(checkPublic(good(4), 10, true).items, 4);
+});
+
+test('pictures are fetched, and an unchanged list says so', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'plma-')), asked = [];
+  let live = {};
+  const get = async (url) => { asked.push(url); return Response.json(url === 'live' ? live : url.includes('picture') ? { ok: true, data: '/9j/AAAA' } : good()); };
+  assert.equal((await fetchPublic('s', folder, { live: 'live', get })).same, false);
+  const saved = JSON.parse(fs.readFileSync(path.join(folder, 'approved.json')));
+  assert.equal(saved.pictures.kmu_0, '/media/abc.jpg');
+  assert.ok(fs.existsSync(path.join(folder, 'media/abc.jpg')));
+  live = { source: saved.source, records: 2 }; asked.length = 0;
+  assert.equal((await fetchPublic('s', folder, { live: 'live', onlyIfNew: true, get })).same, true);
+  assert.equal(asked.length, 2, 'no pictures the second time');
+});

@@ -1,0 +1,40 @@
+# Builds the website and puts it on GitHub Pages: after each change to main, about once an hour, and when someone presses
+# "Run workflow". It asks the Google Sheet's script for the approved records marked Public. If anything is wrong with them,
+# the run stops with a red cross and the live site stays as it was. Needs Settings > Pages > Source: GitHub Actions.
+name: Update the site from the Google Sheet
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '23 * * * *' }]
+  workflow_dispatch:
+    inputs:
+      large: { description: 'Allow a large removal', type: boolean, default: false }
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: site, cancel-in-progress: false }
+env:
+  # The address of the script. It answers staff only after they sign in, so it may be public.
+  SCRIPT: https://script.google.com/macros/s/AKfycbzFNnkoVoJ9WVgXJrC9NpjQkvrF4I46dItnqACkvNsUtnn6p1ibc5_AghCrUXeNBHbrYQ/exec
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - id: sheet
+        run: node tools/fetch-public.mjs "$SCRIPT" saved "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/collections/built.json" ${{ inputs.large && '--allow-large-removal' || '' }} ${{ github.event_name == 'schedule' && '--only-if-new' || '' }}
+      # An hourly run with nothing new ends here.
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.4' }
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        run: bundle install
+        working-directory: collectionbuilder
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        run: node tools/build-site.mjs "/${GITHUB_REPOSITORY#*/}" "$SCRIPT" saved
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        uses: actions/upload-pages-artifact@v5
+        with: { path: preview, include-hidden-files: true }
+      - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
+        id: pages
+        uses: actions/deploy-pages@v5
