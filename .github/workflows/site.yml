@@ -33,11 +33,11 @@ jobs:
         working-directory: collectionbuilder
       - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
         run: node tools/build-site.mjs "/${GITHUB_REPOSITORY#*/}" "$SCRIPT" saved
-      # A demo with made-up records, at /demo/, for showing how everything works. It is built from the branch that is
-      # waiting for the next version of the script, and never asks the Sheet. If it fails, the site goes up without it.
+      # A demo with made-up records, at /demo/, for showing how everything works. It is built in a copy of its own and
+      # never asks the Sheet. If it fails, the site goes up without it.
       - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
         uses: actions/checkout@v7
-        with: { ref: public-programs, path: demo-src }
+        with: { path: demo-src }
         continue-on-error: true
       - if: github.event_name != 'schedule' || steps.sheet.outputs.same != 'true'
         run: |
