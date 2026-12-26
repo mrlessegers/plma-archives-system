@@ -16,7 +16,7 @@ function field(f, form) {
 export function formHtml(name) {
   const w = WEB_FORMS[name];
   if (!w) throw new Error(`There is no public form named ${name}.`);
-  return `<form class="public-form" data-form="${name}" novalidate>${w.form.map((s) => `<section><h3 class="h5">${esc(s.title)}</h3>${s.note ? `<p>${esc(s.note)}</p>` : ''}${s.fields.map((f) => field(f, name)).join('')}</section>`).join('')}
+  return `<form class="public-form" data-form="${name}" novalidate>${w.form.map((s) => `<section><h3 class="h5">${esc(s.title)}</h3>${s.note ? `<p>${esc(s.note)}${s.title === 'Your privacy' ? ' <a href="privacy.html">Read our privacy page</a>.' : ''}</p>` : ''}${s.fields.map((f) => field(f, name)).join('')}</section>`).join('')}
 <div class="trap" aria-hidden="true"><label>Leave this empty <input type="text" name="trap" tabindex="-1" autocomplete="off"></label></div>
 <p class="form-wrong form-message" role="alert"></p><button class="btn btn-primary" type="submit" disabled>Send</button><noscript><p>This form needs JavaScript.</p></noscript></form>`;
 }
