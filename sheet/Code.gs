@@ -279,7 +279,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '9';
+const LAYOUT = '10';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
@@ -287,7 +287,7 @@ const MORE_COLUMNS = {
   volunteer: [['sign_in', 'May sign in']],
   plan: [['storage', 'Where the permanent boxes are']],
   av: [['wanted', 'Headings waiting for an admin']],
-  catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']],
+  catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['organizations', 'Organizations'], ['administration', 'Presidential Administration'], ['notes', 'Notes']],
 };
 const HEADING_TAB = [['id', 'Heading ID'], ['kind', 'Kind'], ['heading', 'Heading'], ['source', 'Source'], ['uri', 'Library of Congress address'], ['use_for', 'Other spellings'], ['broader', 'Theme above it'], ['related', 'Related headings'], ['note', 'Note'], ['shown', 'Show to researchers'],
   ['updated_by', 'Changed by'], ['updated_at', 'Changed at'], ['version', 'Version']];
@@ -324,24 +324,26 @@ function upgrade() {
     });
     opened = null;
     if (!open('heading').rows().length) Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: 'The first list', newId }).addHeadings({ kind: 'sub_theme', items: FIRST_SUB_THEMES.map((heading) => ({ heading })) });
+    if (!open('heading').rows().some((h) => h.kind === 'location')) Rules.makeHeadings({ repo: repo(), remove: removeRows, rewrite: rewriteRows, who: 'The first list', newId }).addHeadings({ kind: 'location', items: Rules.FIRST_PLACES });
     set('layout', LAYOUT);
   });
 }
 
 // ---- The Library of Congress. Only the words that an admin types are sent there, and nothing about a record.
 
-const LC_FROM = { lcsh: 'subjects', people: 'names' };
-const lcAddress = (kind, words, way, count) => ({ url: 'https://id.loc.gov/authorities/' + LC_FROM[kind] + '/suggest2?q=' + encodeURIComponent(words) + '&searchtype=' + way + '&count=' + count, muteHttpExceptions: true });
+// Places are in both files: cities and provinces under names, streets and rivers under subjects.
+const LC_FROM = { lcsh: ['subjects'], people: ['names'], organizations: ['names'], location: ['names', 'subjects'] };
+const lcAddress = (file, words, way, count) => ({ url: 'https://id.loc.gov/authorities/' + file + '/suggest2?q=' + encodeURIComponent(words) + '&searchtype=' + way + '&count=' + count, muteHttpExceptions: true });
 function askLc(kind, requests) {
   let answers;
   try { answers = UrlFetchApp.fetchAll(requests).map((res) => { if (res.getResponseCode() !== 200) throw new Error('code ' + res.getResponseCode()); return JSON.parse(res.getContentText()); }); }
   catch (x) { console.warn(x.message); throw refuse('invalid', 'The Library of Congress did not answer. Try again in a moment.'); }
   return answers.map((a) => Rules.fromLc(kind, a));
 }
-const lcKind = (kind) => { if (typeof kind !== 'string' || !has(LC_FROM, kind)) throw refuse('invalid', 'Only LC Subject Headings and names come from the Library of Congress.'); return kind; };
+const lcKind = (kind) => { if (typeof kind !== 'string' || !has(LC_FROM, kind)) throw refuse('invalid', 'Only LC Subject Headings, names and places come from the Library of Congress.'); return kind; };
 
 function searchLc(me, core, kind, words) {
-  const q = text(words).trim(), found = askLc(lcKind(kind), [lcAddress(kind, q, 'leftanchored', 15), lcAddress(kind, q, 'keyword', 15)]), out = new Map();
+  const q = text(words).trim(), found = askLc(lcKind(kind), LC_FROM[kind].flatMap((file) => [lcAddress(file, q, 'leftanchored', 15), lcAddress(file, q, 'keyword', 15)])), out = new Map();
   found.forEach((list) => list.forEach((h) => { if (!out.has(h.uri)) out.set(h.uri, h); }));
   return [...out.values()].slice(0, 25);
 }
@@ -350,8 +352,9 @@ function searchLc(me, core, kind, words) {
 function matchLc(me, core, kind, list) {
   if (!Array.isArray(list) || !list.length || list.length > 40) throw refuse('invalid', 'The request could not be read.');
   const names = list.map((w) => text(w).trim()), is = Rules.plain;
-  return askLc(lcKind(kind), names.map((w) => lcAddress(kind, w, 'leftanchored', 10))).map((hits, i) => {
-    const q = is(names[i]);
+  const files = LC_FROM[lcKind(kind)], found = askLc(kind, names.flatMap((w) => files.map((file) => lcAddress(file, w, 'leftanchored', 10))));
+  return names.map((name, i) => {
+    const q = is(name), hits = found.slice(i * files.length, (i + 1) * files.length).flat();
     return hits.find((h) => is(h.heading) === q) || hits.find((h) => is(h.found) === q || Rules.words(h.use_for).some((w) => is(w) === q)) || null;
   });
 }
@@ -472,7 +475,7 @@ function removePhoto(me, core, id) {
 // ---- What the public pages may show. The website asks for this, so the Sheet itself stays private.
 
 const PUBLIC_COLUMNS = ['objectid', 'part_of', 'collection_code', 'identifier', 'level', 'record_type', 'title', 'date', 'date_estimated', 'bulk_dates', 'extent', 'creator', 'archival_history', 'bio_history',
-  'abstract', 'description', 'arrangement', 'subject', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
+  'abstract', 'description', 'arrangement', 'administration', 'subject', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
 
 // The approved wording of each record that is Public, with every level above it. One unreadable record stops the whole
 // answer, because the website would take a missing record off its pages.
@@ -716,7 +719,7 @@ function onEdit(e) {
       const asks = ['folder', 'av', 'catalog'].includes(kind) ? Rules.headingFields(kind).filter((f) => touched.includes(f.name)) : [];
       if (asks.length && setting('layout') === LAYOUT) {
         const find = Rules.finder(open('heading').rows()), off = [];
-        for (let line = first; line <= last; line++) { const r = t.at(line - 1); if (r) asks.forEach((f) => Rules.words(r[f.name]).forEach((w) => { if (!find(f.heads, w)) off.push(w); })); }
+        for (let line = first; line <= last; line++) { const r = t.at(line - 1); if (r) asks.forEach((f) => Rules.words(r[f.name]).forEach((w) => { if (!Rules.findFor(find, f, w)) off.push(w); })); }
         if (off.length) tell('Not on the list of subject headings: ' + off.slice(0, 5).join('; ') + '. Researchers will not see it.');
       }
       if (ops.length) save(ops);

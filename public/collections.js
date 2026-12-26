@@ -33,7 +33,7 @@ export function collectionFiles(approved, pictures = new Map(), headings = []) {
     return clean({
       objectid: r.objectid, title: r.title, kind: r.record_type || r.level, collection: name[r.collection_code], collection_code: r.collection_code, level: r.level,
       part_of: r.part_of, identifier: r.identifier, legacy_id: r.legacy_id, date: r.date, date_note: r.date_estimated === 'Yes' ? 'Estimated date' : '', extent: r.extent, creator: r.creator,
-      description: r.description, arrangement: r.arrangement, archival_history: r.archival_history, subject: r.subject.split(';').map((x) => x.trim()).filter(Boolean).join(';'), ...named(r), location: r.location, language: r.language,
+      description: r.description, arrangement: r.arrangement, archival_history: r.archival_history, subject: r.subject.split(';').map((x) => x.trim()).filter(Boolean).join(';'), ...named(r), location: terms(r.location).join('; '), administration: r.administration || '', language: r.language,
       type: DCMI[r.record_type] || 'Collection', format: pic ? 'image/jpeg' : '', rights: r.rights, rightsstatement: r.rightsstatement, rights_name: rights[r.rightsstatement], access_level: r.access_level,
       sheet_id: visible.has(r.sheet_id) ? r.sheet_id : '', frame_no: visible.has(r.sheet_id) ? r.frame_no : '',
       display_template: pic && r.record_type ? 'image' : r.level !== 'Item' ? 'group' : 'item', object_location: pic, image_small: pic, image_thumb: pic, image_alt_text: pic ? r.title : '',
@@ -42,12 +42,12 @@ export function collectionFiles(approved, pictures = new Map(), headings = []) {
   const collections = COLLECTIONS.map(([code, label]) => {
     const f = byId.get(code.toLowerCase()), on = f && visible.has(f.objectid) ? f : {};
     return clean({ code, slug: code.toLowerCase(), name: label, identifier: 'PH PLMA/' + code, described: on.title ? 'yes' : '', title: on.title, date: on.date, bulk_dates: on.bulk_dates, extent: on.extent, creator: on.creator, abstract: on.abstract,
-      description: on.description, bio_history: on.bio_history, archival_history: on.archival_history, arrangement: on.arrangement, language: on.language, subject: terms(on.subject).join(';'), ...named(on), rights: on.rights, rights_name: rights[on.rightsstatement], access_level: on.access_level,
+      description: on.description, bio_history: on.bio_history, archival_history: on.archival_history, arrangement: on.arrangement, language: on.language, subject: terms(on.subject).join(';'), ...named(on), location: terms(on.location).join(';'), administration: on.administration || '', rights: on.rights, rights_name: rights[on.rightsstatement], access_level: on.access_level,
       cover: items.find((i) => i.collection_code === code && i.image_small)?.image_small });
   });
   const page = headingsPage([...collections.filter((c) => c.described).map((c) => ({ ...c, title: c.title, kind: 'Fonds', url: `/${c.slug}.html` })), ...items.map((i) => ({ ...i, url: `/items/${i.objectid}.html` }))], list);
   const cell = (v) => (/[",\r\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v);
-  const COLS = ['objectid', 'title', 'kind', 'collection', 'collection_code', 'level', 'part_of', 'identifier', 'legacy_id', 'date', 'date_note', 'extent', 'creator', 'description', 'arrangement', 'archival_history', 'subject', 'theme', 'sub_theme', 'lcsh', 'people', 'location', 'language', 'type', 'format', 'rights', 'rightsstatement', 'rights_name', 'access_level', 'sheet_id', 'frame_no', 'display_template', 'object_location', 'image_small', 'image_thumb', 'image_alt_text'];
+  const COLS = ['objectid', 'title', 'kind', 'collection', 'collection_code', 'level', 'part_of', 'identifier', 'legacy_id', 'date', 'date_note', 'extent', 'creator', 'description', 'arrangement', 'archival_history', 'subject', 'theme', 'sub_theme', 'lcsh', 'people', 'organizations', 'administration', 'location', 'language', 'type', 'format', 'rights', 'rightsstatement', 'rights_name', 'access_level', 'sheet_id', 'frame_no', 'display_template', 'object_location', 'image_small', 'image_thumb', 'image_alt_text'];
   const csv = (cols, rows) => [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((r) => r.map(cell).join(',')).join('\n') + '\n';
   return { items, collections, headings: page, metadata: csv(COLS, items), fonds: csv(Object.keys(collections[0]), collections) };
 }

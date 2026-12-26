@@ -13,3 +13,5 @@ theme,true,false
 sub_theme,true,false
 lcsh,true,false
 people,true,false
+organizations,true,false
+administration,true,false

@@ -111,13 +111,13 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '9'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '10'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
   assert.ok(feed.approved.length > 3 && feed.approved.length < samples.catalog.length);
   assert.deepEqual(collectionFiles(feed.approved), collectionFiles(all));
-  for (const r of feed.approved) { assert.equal(r.access_level, 'Public'); assert.equal(Object.keys(r).length, 30); assert.ok(Object.values(r).every((v) => typeof v === 'string')); }
+  for (const r of feed.approved) { assert.equal(r.access_level, 'Public'); assert.equal(Object.keys(r).length, 32); assert.ok(Object.values(r).every((v) => typeof v === 'string')); }
   for (const secret of ['restriction', 'current_location', 'updated_by', 'wanted', 'status']) assert.ok(!JSON.stringify(feed).includes(`"${secret}`), secret);
   // A picture is sent only while its record is shown.
   const shown = feed.approved.at(-1).objectid, hidden = samples.catalog.find((r) => !feed.approved.some((a) => a.objectid === r.objectid)).objectid;

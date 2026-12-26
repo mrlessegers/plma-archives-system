@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeGoogle } from './fake-google.js';
+import { administrationFor } from '../public/administrations.js';
 import { ACC, BOX } from './helpers.js';
 import { checkPublic } from '../tools/fetch-public.mjs';
 import { readLines } from '../sheet/headings.js';
@@ -21,11 +22,11 @@ test('the tab and the new columns are made once, with the sub-themes the form ha
   const g = fakeGoogle(); g.tabs.delete('Subject headings'); for (const t of ['Folders', 'Tapes and discs', 'Descriptions']) { const grid = g.tabs.get(t).grid, keep = grid[1].map((c, i) => (['lcsh', 'wanted'].includes(c) || (t === 'Descriptions' && /theme/.test(c)) ? -1 : i)).filter((i) => i >= 0); g.tabs.get(t).grid.forEach((r, i) => { grid[i] = keep.map((k) => r[k]); }); }
   assert.deepEqual(g.ask({ what: 'public' }).error, 'empty');
   g.answers.push('Test Admin', ''); g.run('setupSignIn()'); const before = g.tabs.get('Folders').grid[1].length;
-  const all = ok(g.form(['listHeadings'])[0]); assert.deepEqual([all.length, all[0].kind, all[0].id], [6, 'sub_theme', 'H-0001']); assert.equal(g.tabs.get('Folders').grid[1].length, before + 2); assert.equal(g.tabs.get('Descriptions').grid[1].at(-1), 'wanted');
-  ok(g.form(['listHeadings'])[0]); g.run('checkSetup()'); assert.equal(g.tabs.get('Folders').grid[1].length, before + 2); assert.equal(ok(g.form(['listHeadings'])[0]).length, 6);
+  const all = ok(g.form(['listHeadings'])[0]); assert.deepEqual([all.length, all[0].kind, all[0].id, all.filter((x) => x.kind === 'location').length], [106, 'sub_theme', 'H-0001', 100]); assert.equal(g.tabs.get('Folders').grid[1].length, before + 2); assert.equal(g.tabs.get('Descriptions').grid[1].at(-1), 'wanted');
+  ok(g.form(['listHeadings'])[0]); g.run('checkSetup()'); assert.equal(g.tabs.get('Folders').grid[1].length, before + 2); assert.equal(ok(g.form(['listHeadings'])[0]).length, 106);
 });
 test('only admins change the lists, and staff can read them', () => {
-  const { g, call } = ready(); g.user = 's@example.org'; assert.equal(ok(call('listHeadings')).length, 6);
+  const { g, call } = ready(); g.user = 's@example.org'; assert.equal(ok(call('listHeadings')).length, 106);
   for (const c of [['addHeadings', {}], ['saveHeading', 'H-0001', {}, 1], ['removeHeading', 'H-0001'], ['settleWanted', 'theme', 'x'], ['listHeadingUse'], ['searchLc', 'lcsh', 'x'], ['matchLc', 'lcsh', ['x']]]) assert.equal(call(...c).error, 'role', c[0]);
 });
 test('adding many: repeats, clashes and wrong ones are told apart', () => {
@@ -77,5 +78,24 @@ test('the Library of Congress: only the typed words are sent, and only real head
   g.lc = (u) => ({ hits: u.pathname.includes('subjects') ? [hit('Labor unions', 'subjects/sh2002006173', { collections: ['http://id.loc.gov/authorities/subjects/collection_Subdivisions'] }), hit('Labor unions', 'subjects/sh85136516', { variantLabels: ['Trade-unions', 'Organized labor'], broaders: ['Labor movement'] })]
     : [hit('Kilusang Mayo Uno (Organization)', 'names/n90654420', { rdftypes: ['CorporateName', 'Authority'], variantLabels: ['KMU'] }), hit('Some title', 'names/n1', { rdftypes: ['Title'] })] });
   const found = ok(call('searchLc', 'lcsh', 'labor & unions')); assert.deepEqual(found.map((x) => [x.heading, x.uri, x.use_for]), [['Labor unions', LC.uri, 'Trade-unions; Organized labor']]); assert.ok(g.asked.every((u) => u.startsWith('https://id.loc.gov/authorities/subjects/suggest2?q=labor%20%26%20unions&')));
-  assert.deepEqual(ok(call('searchLc', 'people', 'KMU')).length, 1); assert.deepEqual(ok(call('matchLc', 'lcsh', ['organized labor', 'nothing'])).map((x) => x?.heading ?? null), ['Labor unions', null]); assert.equal(call('searchLc', 'theme', 'x').ok, false);
+  assert.deepEqual([ok(call('searchLc', 'people', 'KMU')).length, ok(call('searchLc', 'organizations', 'KMU')).length], [0, 1]); assert.deepEqual(ok(call('matchLc', 'lcsh', ['organized labor', 'nothing'])).map((x) => x?.heading ?? null), ['Labor unions', null]); assert.equal(call('searchLc', 'theme', 'x').ok, false);
+});
+test('a photo: people, organizations and places each from their own list, and folder notes sort themselves out', () => {
+  const { g, call, folder, add, rec, one } = ready(), cat = (id) => ok(call('getCatalog', id)).rec;
+  add('people', ['Sample, Ana', 'Sample Union']); add('theme', ['Theme A']); add('organizations', ['Sample Alliance']); assert.equal(add('organizations', ['Sample Union']).wrong.length, 1, 'one name, one list');
+  const f = ok(folder({ theme: 'Theme A', people: 'Sample, Ana; Sample Union; sample alliance' })); assert.equal(rec(f).people, 'Sample, Ana; Sample Union; Sample Alliance');
+  const id = ok(call('createCatalog', 'KMU', { title: 'S', access_level: 'Public', date: '1984', people: 'Sample, Ana; Sample Union; Sample Alliance', location: 'manila, metro manila', wanted: 'people: New Group\nlocation: Sample Street', notes: 'Pencil note' }));
+  assert.deepEqual([cat(id).people, cat(id).organizations, cat(id).location, cat(id).administration, cat(id).notes], ['Sample, Ana; Sample Union', 'Sample Alliance', 'Manila, Metro Manila', 'Ferdinand E. Marcos', 'Pencil note']);
+  assert.ok(call('createCatalog', 'EILER', { title: 'S', access_level: 'Public', location: 'Nowhere' }).errors.location);
+  const u = one('people', 'Sample Union'); ok(call('saveHeading', u.id, { kind: 'organizations', heading: 'Sample Union (KMU)' }, u.version));
+  assert.deepEqual([cat(id).people, cat(id).organizations, rec(f).people], ['Sample, Ana', 'Sample Alliance; Sample Union (KMU)', 'Sample, Ana; Sample Union (KMU); Sample Alliance']);
+  add('organizations', ['New Group']); add('location', ['Sample Street']); assert.deepEqual([cat(id).organizations, cat(id).location, cat(id).wanted], ['Sample Alliance; Sample Union (KMU); New Group', 'Manila, Metro Manila; Sample Street', '']);
+  ok(call('actCatalog', id, 'submit', '', cat(id).version)); ok(call('actCatalog', id, 'approve', '', cat(id).version));
+  const t = g.tabs.get('Descriptions'), at = t.grid[1].indexOf('published'), line = t.grid.slice(2).find((r) => r[at]); line[at] = line[at].replace('Sample Street', 'Typed Before');
+  const out = g.ask({ what: 'public' }); checkPublic(out); assert.deepEqual([out.approved[0].organizations, out.approved[0].location, out.approved[0].administration, 'notes' in out.approved[0]], ['Sample Alliance; Sample Union (KMU); New Group', 'Manila, Metro Manila; Typed Before', 'Ferdinand E. Marcos', false]); assert.ok(!JSON.stringify(out).includes('Pencil'));
+});
+test('the presidential administration follows the date', () => {
+  const is = (date, said = '') => administrationFor(date, said);
+  for (const [date, who] of [['1970-01-26', 'Ferdinand E. Marcos'], ['1986', 'Ferdinand E. Marcos; Corazon C. Aquino'], ['1986-05-01', 'Corazon C. Aquino'], ['1965', 'Diosdado Macapagal'], ['1965-12', 'Diosdado Macapagal; Ferdinand E. Marcos'], ['197X', 'Ferdinand E. Marcos'], ['1986/1992', 'Ferdinand E. Marcos; Corazon C. Aquino; Fidel V. Ramos'], ['2024', 'Ferdinand R. Marcos Jr.'], ['1925', ''], ['', '']]) assert.equal(is(date), who, date);
+  assert.equal(is('1986', 'Corazon C. Aquino'), 'Corazon C. Aquino'); assert.equal(is('1990', 'Ferdinand E. Marcos'), 'Corazon C. Aquino'); assert.equal(is('', 'Fidel V. Ramos'), 'Fidel V. Ramos'); assert.equal(is('', 'Someone'), ''); assert.equal(is('1965', 'Ferdinand E. Marcos'), 'Ferdinand E. Marcos');
 });

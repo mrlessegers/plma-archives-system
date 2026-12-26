@@ -13,8 +13,10 @@ archival_history,Archival history,,,,
 theme,Theme,true,,DCTERMS.subject,about
 sub_theme,Sub-theme,true,,DCTERMS.subject,
 lcsh,LC Subject Headings,true,,DCTERMS.subject,
-people,Personalities and organizations,true,,DCTERMS.subject,mentions
+people,Personalities,true,,DCTERMS.subject,mentions
+organizations,Organizations,true,,DCTERMS.subject,mentions
 subject,Other subjects,true,,DCTERMS.subject,keywords
 location,Place,true,,DCTERMS.coverage,contentLocation
+administration,Presidential administration,true,,DCTERMS.temporal,
 language,Language and script,,,DCTERMS.language,
 legacy_id,Old ID,,,,

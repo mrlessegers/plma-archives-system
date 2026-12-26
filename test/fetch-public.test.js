@@ -66,7 +66,7 @@ test('the headings page lists records, sub-themes and other spellings, and nothi
   const { headings: page, metadata } = collectionFiles(approved, new Map(), [...headings, { kind: 'people', heading: 'Only For Staff, Sample', use_for: 'Hidden Alias', note: '', broader: '', related: '' }]);
   assert.ok(!/Only For Staff|Hidden Alias/.test(JSON.stringify(page) + metadata));
   const rows = page.groups.flatMap((g) => g.letters.flatMap((l) => l.rows)), find = (n) => rows.find((r) => r.name === n);
-  assert.deepEqual(find('SWF').see, { name: "Sample Workers' Federation", id: 'people-sample-workers-federation' });
+  assert.deepEqual(find('SWF').see, { name: "Sample Workers' Federation", id: 'organizations-sample-workers-federation' });
   assert.equal(find('Protest').broader[0].name, 'Labor organizing'); assert.equal(find('Labor organizing').narrower[0].name, 'Protest');
   assert.deepEqual(find('Protest').related.map((r) => r.name), ['Demonstrations--Philippines']); assert.deepEqual([find('Protest').source, find('Demonstrations--Philippines').source], ['PLMA', 'LC']);
   assert.deepEqual(find('Halimbawa, Ana').records.map((r) => r.url), ['/items/kmu_ng_0118.html', '/items/kmu_ph_1_00043.html']);

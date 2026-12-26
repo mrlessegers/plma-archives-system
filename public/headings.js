@@ -1,7 +1,7 @@
 // The Subject headings page of the public finding aids: which headings it lists, and the records under each.
 // It is given only the records that anyone may see, and works from those. A heading that none of them uses is left out.
-export const HEADING_FIELDS = ['theme', 'sub_theme', 'lcsh', 'people'];
-const GROUPS = [['themes', 'Themes and sub-themes', ['theme', 'sub_theme']], ['lc', 'Library of Congress Subject Headings', ['lcsh']], ['people', 'Personalities and organizations', ['people']], ['topics', 'Other subjects', ['subject']]];
+export const HEADING_FIELDS = ['theme', 'sub_theme', 'lcsh', 'people', 'organizations', 'location'];
+const GROUPS = [['themes', 'Themes and sub-themes', ['theme', 'sub_theme']], ['lc', 'Library of Congress Subject Headings', ['lcsh']], ['people', 'Personalities', ['people']], ['organizations', 'Organizations', ['organizations']], ['places', 'Places', ['location']], ['topics', 'Other subjects', ['subject']]];
 
 export const terms = (v) => [...new Set(String(v ?? '').split(';').map((x) => x.trim()).filter(Boolean))];
 const plain = (v) => v.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

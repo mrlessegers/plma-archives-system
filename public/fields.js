@@ -1,3 +1,5 @@
+import { administrationFor } from './administrations.js';
+
 // Every form, table, printed record and CSV column is made from the lists in this file.
 // Adding a field also needs a new column: add a migration, then run the tests.
 
@@ -138,11 +140,13 @@ export const CATALOG = [
     { name: 'arrangement', label: 'Arrangement and processing information', type: 'area' },
     { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme', many: true },
     { name: 'sub_theme', label: 'Sub-Theme', type: 'heading', heads: 'sub_theme', many: true },
-    { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, hint: 'From the Library of Congress.' },
-    { name: 'people', label: 'People and organizations', type: 'heading', heads: 'people', many: true, hint: 'Everyone sees these names once the record is approved and Public. Never guess who someone is.' },
+    { name: 'lcsh', label: 'Subject Headings (Library of Congress)', type: 'heading', heads: 'lcsh', many: true, hint: 'Each one is linked to its page at the Library of Congress.' },
+    { name: 'people', label: 'Personalities', type: 'heading', heads: 'people', many: true, hint: 'Named persons, linked to the Library of Congress when it has them. Everyone sees these names once the record is approved and Public. Never guess who someone is.' },
+    { name: 'organizations', label: 'Organizations', type: 'heading', heads: 'organizations', many: true, hint: 'Unions, alliances and other groups, linked to the Library of Congress when it has them.' },
     WANTED,
     { name: 'subject', label: 'Other subjects (TGM)', type: 'text', hint: 'Separate them with a semicolon: Demonstrations; Labor unions.' },
-    { name: 'location', label: 'Place', type: 'text', hint: 'City, province.' },
+    { name: 'location', label: 'Place / Location', type: 'heading', heads: 'location', many: true, hint: 'Where the photograph was taken, or the place the material is about. Pick from the list.' },
+    { name: 'administration', label: 'Presidential Administration', type: 'administration', hint: 'Filled in from the date.' },
   ] },
   { title: 'Conditions of access and use', std: 'ISAD(G) 3.4', fields: [
     { name: 'access_level', label: 'Who may see it', type: 'select', options: ['Staff only', 'Approved researchers', 'Public'], required: true, hint: 'Public: anyone can see it once it is approved, if every level above it is Public too. The other two stay behind the admin login.' },
@@ -159,6 +163,9 @@ export const CATALOG = [
     { name: 'legacy_id', label: 'Old ID', type: 'text' },
     { name: 'current_location', label: 'Box and shelf', type: 'text', hint: 'Staff only see this.' },
     { name: 'digitization_status', label: 'Digitization', type: 'select', options: ['Not digitized', 'Scanned', 'Scanned and checked'], hint: 'A contact sheet must be scanned before it is described.' },
+  ] },
+  { title: 'Notes', std: 'ISAD(G) 3.6', fields: [
+    { name: 'notes', label: 'Notes', type: 'area', hint: 'Anything that fits nowhere else, such as writing on the back, doubts, or where a fact comes from. Staff only see this.' },
   ] },
 ];
 
@@ -187,7 +194,7 @@ export const FOLDER = [
     { name: 'sub_theme', label: 'Particulars 1 (Sub-Theme)', type: 'heading', heads: 'sub_theme', more: [PAPERS] },
     { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, more: [PAPERS], hint: 'From the Library of Congress.' },
     { name: 'event_detail', label: 'Particulars 2 (Event Detail)', type: 'text', only: [PHOTOS, BOTH], hint: 'What event, as specific as you can.' },
-    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true, more: [PAPERS] },
+    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', also: ['organizations'], many: true, more: [PAPERS] },
     WANTED,
     { name: 'photo_count', label: 'No. of Photographs', type: 'int', only: [PHOTOS, BOTH] },
     { name: 'year', label: 'Year', type: 'text', more: [PAPERS], hint: '1986, 198X, 1990-1994, or ud for undated.' },
@@ -226,7 +233,7 @@ export const AV = [
     { name: 'language', label: 'Language / dialect spoken', type: 'text', hint: 'Filipino; English; Cebuano.' },
   ] },
   { title: 'People and organizations', fields: [
-    { name: 'organizations', label: 'Organizations / unions / alliances', type: 'heading', heads: 'people', many: true },
+    { name: 'organizations', label: 'Organizations / unions / alliances', type: 'heading', heads: 'organizations', also: ['people'], many: true },
     { name: 'people', label: 'Key figures / speakers / interviewees', type: 'heading', heads: 'people', many: true },
     WANTED,
     { name: 'maker', label: 'Director / producer / videographer', type: 'text' },
@@ -260,7 +267,7 @@ export const PRINT = [
     { name: 'theme', label: 'General Theme', type: 'heading', heads: 'theme' },
     { name: 'sub_theme', label: 'Sub-Theme', type: 'heading', heads: 'sub_theme' },
     { name: 'lcsh', label: 'LC Subject Headings', type: 'heading', heads: 'lcsh', many: true, hint: 'From the Library of Congress.' },
-    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true },
+    { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', also: ['organizations'], many: true },
     WANTED,
     { name: 'event_detail', label: 'Event', type: 'text' },
     { name: 'date', label: 'Date', type: 'year', hint: DATE_HINT },
@@ -485,10 +492,12 @@ export const HOME = [{ title: 'Home page', fields: [{ name: 'intro', label: 'Sho
 const pick = (...names) => names.map((n) => CATALOG.flatMap((s) => s.fields).find((f) => f.name === n));
 export const INDEX = [
   { title: 'Where it belongs', fields: pick('record_code') },
-  { title: 'Describe what you see', fields: pick('title', 'description', 'creator', 'date', 'location', 'extent') },
-  { title: 'Search terms', fields: pick('theme', 'sub_theme', 'lcsh', 'people', 'wanted', 'subject', 'language') },
+  { title: 'Describe what you see', fields: pick('title', 'description', 'creator', 'date', 'administration', 'extent') },
+  { title: 'Subjects, names and place', note: 'Type a few letters and pick from the lists. If a heading is missing, ask an admin to add it, and save anyway.', fields: pick('lcsh', 'people', 'organizations', 'location', 'wanted') },
+  { title: 'PLMA themes and other search terms', fields: pick('theme', 'sub_theme', 'subject', 'language') },
   { title: 'Link to its negative', fields: pick('sheet_id', 'frame_no') },
   { title: 'Rights and access', fields: pick('rightsstatement', 'access_level', 'restriction_reason') },
+  { title: 'Notes', fields: pick('notes') },
 ];
 
 export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
@@ -502,7 +511,7 @@ const isDate = (v) => {
   return !isNaN(d) && d.toISOString().slice(0, 10) === v;
 };
 
-const SPAN = /^(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?)(\/(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?))?$/;
+export const SPAN = /^(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?)(\/(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?))?$/;
 // The answers a document folder still needs, because it came from an import or from before they were asked.
 export const unanswered = (form, r) => fieldsOf(form).filter((f) => f.later && isRequired(f, r) && !r[f.name]);
 
@@ -532,6 +541,7 @@ export function check(form, input) {
   if (form === 'catalog') {
     if (data.record_code && !/^[A-Za-z0-9]{1,12}$/.test(data.record_code)) errors.record_code = 'Use up to 12 letters and numbers, with no spaces or marks.';
     if (data.date && !SPAN.test(data.date)) errors.date = 'Use 1986, 198X, 1986-05-01 or a span such as 1986/1992.';
+    if (!errors.date) data.administration = administrationFor(data.date, data.administration);
     if (data.level === 'Item' && !data.record_type) errors.record_type = 'Say what the item is.';
     if (data.record_type === 'Contact sheet' && data.level !== 'File') errors.level = 'A contact sheet is described as a File.';
     if (data.record_type === 'Contact sheet' && !data.digitization_status.startsWith('Scanned')) errors.digitization_status = 'Scan the contact sheet first, then describe it.';

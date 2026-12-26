@@ -11,7 +11,7 @@ function d1(...files) {
   return { db, prepare, batch: async (ss) => { db.exec('BEGIN'); try { ss.forEach((s) => s.go()); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
 export function site() {
-  const env = { DB: d1('migrations/0001_records.sql', 'migrations/0002_catalog.sql', 'migrations/0003_records.sql', 'migrations/0004_headings.sql'), PHOTOS: d1('migrations-photos/0001_photos.sql'), ASSETS: { fetch: async () => new Response('page') } };
+  const env = { DB: d1('migrations/0001_records.sql', 'migrations/0002_catalog.sql', 'migrations/0003_records.sql', 'migrations/0004_headings.sql', 'migrations/0005_index_fields.sql'), PHOTOS: d1('migrations-photos/0001_photos.sql'), ASSETS: { fetch: async () => new Response('page') } };
   const ctx = { access: { getIdentity: async () => ({ email: 'tester@example.org' }) } };
   const call = async (method, path, body, { origin = 'https://x.test', c = ctx, header = '1' } = {}) => {
     const r = await worker.fetch(new Request('https://x.test' + path, { method, headers: method === 'GET' ? {} : { Origin: origin, 'X-PLMA': header }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env, c);

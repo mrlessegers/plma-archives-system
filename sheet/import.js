@@ -2,7 +2,7 @@
 // The file is read here, in the browser. Only the rows that someone chooses to save go to the Google Sheet.
 import { h, Component } from '../public/preact.js';
 import { boxId, canInventory } from '../public/core.js';
-import { finder, words } from '../public/heading-lists.js';
+import { finder, kindsOf, words } from '../public/heading-lists.js';
 import { HeadingPicker } from '../public/heading-picker.js';
 import { HOLDS, collectionName, unanswered } from '../public/fields.js';
 import { button, head, note, panel, pill, table } from '../public/parts.js';
@@ -104,7 +104,7 @@ export class ImportPage extends Component {
 
   // ---- The page
   input(f, value, set) {
-    if (f.type === 'heading') return h(HeadingPicker, { id: 'imp-' + ++this.pickers, label: f.label, options: this.state.headings.filter((x) => x.kind === f.heads), value: words(value), many: f.many, onChange: (x) => set(x.value.join('; ')) });
+    if (f.type === 'heading') return h(HeadingPicker, { id: 'imp-' + ++this.pickers, label: f.label, options: this.state.headings.filter((x) => kindsOf(f).includes(x.kind)), value: words(value), many: f.many, onChange: (x) => set(x.value.join('; ')) });
     const options = f.name === 'site' ? this.state.sites.map((x) => x.name) : f.options, on = (e) => set(e.currentTarget.value);
     return options && f.type !== 'checks' ? h('select', { 'aria-label': f.label, value, onChange: on }, h('option', { value: '' }, 'Choose'), options.map((o) => (Array.isArray(o) ? o : [o, o])).map(([v, l]) => h('option', { value: v, selected: v === value }, l)))
       : h('input', { 'aria-label': f.label, type: f.type === 'date' ? 'date' : 'text', value, maxLength: 4000, onInput: on });

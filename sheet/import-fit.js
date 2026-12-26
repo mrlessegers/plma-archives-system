@@ -1,7 +1,7 @@
 // Fits the rows of an old inventory to the questions of the forms: which column answers which question, how a cell has to be
 // written, and what cannot be used. Nothing is dropped silently: what does not fit goes to the notes, or marks the row.
 import { fieldsOf, holdsOf, isAsked, isRequired } from '../public/fields.js';
-import { checkWith, plain, waiting, words, writeWanted } from '../public/heading-lists.js';
+import { checkWith, findFor, plain, waiting, words, writeWanted } from '../public/heading-lists.js';
 
 export const IMPORTS = {
   folder: { label: 'Folders of photographs or documents', one: 'folder', notes: 'notes' }, sheet: { label: 'Negatives, by contact sheet or sleeve', one: 'contact sheet', notes: 'notes' },
@@ -82,7 +82,7 @@ export const choiceKey = (field, v) => field + '|' + plain(v);
 // every part is on the list, because a comma is also part of a name.
 function fitHeadings(f, v, { find, choices }) {
   if (EMPTY.test(v)) return { on: [], off: [] };
-  const known = (w) => find(f.heads, w)?.heading || choices[choiceKey(f.name, w)];
+  const known = (w) => findFor(find, f, w)?.heading || choices[choiceKey(f.name, w)];
   const on = [], off = [];
   for (const w of words(v.replace(/\s*\n\s*/g, '; '))) {
     const parts = known(w) ? [w] : w.split(',').map((x) => x.trim()).filter(Boolean);

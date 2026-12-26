@@ -1,14 +1,14 @@
 // Subject headings: the lists behind General Theme, Sub-Theme, LC Subject Headings and Personalities. Only admins can open this page,
 // and the script checks that too. Staff pick from the lists in the forms, and ask here for what is missing.
 import { h, Component } from '../public/preact.js';
-import { HEADINGS, plain, words } from '../public/heading-lists.js';
+import { HEADINGS, TWIN, plain, words } from '../public/heading-lists.js';
 import { HeadingPicker } from '../public/heading-picker.js';
 import { button, chips, head, link, note, panel, pill, table } from '../public/parts.js';
 import { ask, plural, toast } from '../public/ui.js';
 import { PAGE } from './staff.js';
 
-const SHOWN = 100, PART = 500, LC_PART = 40, FROM_LC = ['lcsh', 'people'];
-const RELATED = { theme: ['lcsh', 'theme'], sub_theme: ['lcsh', 'sub_theme'], lcsh: ['theme', 'sub_theme', 'lcsh'], people: ['people'] };
+const SHOWN = 100, PART = 500, LC_PART = 40, FROM_LC = ['lcsh', 'people', 'organizations', 'location'], EITHER = ['people', 'organizations', 'location'];
+const RELATED = { theme: ['lcsh', 'theme'], sub_theme: ['lcsh', 'sub_theme'], lcsh: ['theme', 'sub_theme', 'lcsh'], people: ['people', 'organizations'], organizations: ['organizations', 'people'], location: ['location'] };
 const PUBLIC_WORDS = 'Researchers see these too, so leave out a name that someone must keep private.';
 const EMPTY = { text: '', source: 'PLMA', broader: [], related: [], q: '', hits: null, report: null, find: '', edit: null, swap: null, meant: null };
 
@@ -38,7 +38,7 @@ export class HeadingsPage extends Component {
   addMany = () => this.run('Adding the headings…', async () => {
     const { kind, text, source } = this.state, seen = new Set(), lines = readLines(text).filter((l) => !seen.has(plain(l.heading)) && seen.add(plain(l.heading)));
     let items = lines.map((l) => ({ ...l, source: 'PLMA' })), missing = [];
-    if (kind === 'lcsh' || (kind === 'people' && source === 'LC')) {
+    if (kind === 'lcsh' || (EITHER.includes(kind) && source === 'LC')) {
       items = [];
       for (let i = 0; i < lines.length; i += LC_PART) {
         const part = lines.slice(i, i + LC_PART), found = await this.props.store.matchLc(kind, part.map((l) => l.heading.slice(0, 200)));
@@ -81,9 +81,10 @@ export class HeadingsPage extends Component {
     const row = (w) => {
       const key = w.kind + '|' + w.word, up = w.kind === 'sub_theme' ? w.themes.filter((t) => s.all.some((x) => x.kind === 'theme' && x.heading === t)) : [];
       return [w.word, HEADINGS[w.kind].label, `${plural(w.count, 'record')}: ${w.records.join(', ')}${w.count > w.records.length ? '…' : ''}`,
-        s.meant?.key === key ? h('div', { class: 'stack tight' }, this.picker('meant', 'It means', [w.kind], s.meant.value, (value) => this.setState({ meant: { key, value } }), false),
-          h('div', { class: 'save-bar' }, button('Use this one', () => this.run('Changing the records…', async () => { await store.settleWanted(w.kind, w.word, s.all.find((x) => x.kind === w.kind && x.heading === s.meant.value[0]).id); this.setState({ meant: null }); toast('The records use that heading now.'); }), true, { disabled: busy || !s.meant.value.length }), link('Cancel', () => this.setState({ meant: null }))))
+        s.meant?.key === key ? h('div', { class: 'stack tight' }, this.picker('meant', 'It means', [w.kind, TWIN[w.kind]], s.meant.value, (value) => this.setState({ meant: { key, value } }), false),
+          h('div', { class: 'save-bar' }, button('Use this one', () => this.run('Changing the records…', async () => { await store.settleWanted(w.kind, w.word, s.all.find((x) => [w.kind, TWIN[w.kind]].includes(x.kind) && x.heading === s.meant.value[0]).id); this.setState({ meant: null }); toast('The records use that heading now.'); }), true, { disabled: busy || !s.meant.value.length }), link('Cancel', () => this.setState({ meant: null }))))
           : h('div', { class: 'save-bar' }, w.kind !== 'lcsh' && button(up.length ? `Add under ${up.join(', ')}` : 'Add to the list', () => this.run('Adding…', async () => { const r = await this.add(w.kind, [{ heading: w.word, source: 'PLMA' }], { broader: up.join('; ') }); if (r.wrong.length) throw new Error(r.wrong[0].why); toast(`${w.word} is on the list.`); }), false, { disabled: busy }),
+            TWIN[w.kind] && button(`Add to ${HEADINGS[TWIN[w.kind]].many.toLowerCase()}`, () => this.run('Adding…', async () => { const r = await this.add(TWIN[w.kind], [{ heading: w.word, source: 'PLMA' }]); if (r.wrong.length) throw new Error(r.wrong[0].why); toast(`${w.word} is on the list.`); }), false, { disabled: busy }),
             FROM_LC.includes(w.kind) && button('Find in LC', () => { this.show(w.kind, { source: 'LC', wantedFor: w.word }); this.search(w.word); }, false, { disabled: busy }),
             button('It means another one', () => this.setState({ meant: { key, value: [] } }), false, { disabled: busy }),
             link('Not needed', async () => { if (await ask({ title: `Take "${w.word}" out of ${plural(w.count, 'record')}? It will not be asked for any more.`, ok: 'Take it out' })) this.run('Changing the records…', () => store.settleWanted(w.kind, w.word)); }))];
@@ -92,17 +93,17 @@ export class HeadingsPage extends Component {
   }
 
   adding() {
-    const s = this.state, info = HEADINGS[s.kind], lc = s.kind === 'lcsh' || (s.kind === 'people' && s.source === 'LC'), busy = !!s.busy, n = readLines(s.text).length, r = s.report;
+    const s = this.state, info = HEADINGS[s.kind], lc = s.kind === 'lcsh' || (EITHER.includes(s.kind) && s.source === 'LC'), busy = !!s.busy, n = readLines(s.text).length, r = s.report;
     const place = [s.kind === 'sub_theme' && this.picker('add-broader', 'Under which general theme? Leave this empty if it goes with any theme.', ['theme'], s.broader, (broader) => this.setState({ broader })),
       s.kind === 'lcsh' && this.picker('add-related', 'Matches which PLMA theme? (optional)', ['theme', 'sub_theme'], s.related, (related) => this.setState({ related }))];
     return panel(`Add ${info.many.replace(/^(?!LC)./, (c) => c.toLowerCase())}`, h('div', { class: 'stack' },
-      s.kind === 'people' && chips([['PLMA', 'Supplied by PLMA'], ['LC', 'From the Library of Congress']].map(([k, label]) => ({ label, on: s.source === k, go: () => this.setState({ source: k, hits: null, report: null }) }))),
+      EITHER.includes(s.kind) && chips([['PLMA', 'Supplied by PLMA'], ['LC', 'From the Library of Congress']].map(([k, label]) => ({ label, on: s.source === k, go: () => this.setState({ source: k, hits: null, report: null }) }))),
       place,
       lc && h('form', { class: 'stack tight', onSubmit: (e) => { e.preventDefault(); if (s.q.trim()) this.search(s.q.trim()); } },
-        h('label', { class: 'fld' }, `Search the Library of Congress for a ${s.kind === 'lcsh' ? 'subject' : 'name'}`, h('input', { type: 'search', value: s.q, maxLength: 200, onInput: (e) => this.setState({ q: e.currentTarget.value }) })),
+        h('label', { class: 'fld' }, `Search the Library of Congress for a ${{ lcsh: 'subject', location: 'place' }[s.kind] || 'name'}`, h('input', { type: 'search', value: s.q, maxLength: 200, onInput: (e) => this.setState({ q: e.currentTarget.value }) })),
         h('div', { class: 'save-bar' }, h('button', { class: 'btn main', disabled: busy || !s.q.trim() }, 'Search'), note('Only the words you type here are sent to id.loc.gov.')),
         s.hits && (s.hits.length ? table(['LC heading', 'Other spellings', 'Broader in LC', ''], s.hits.map((x) => [h('a', { href: x.uri, target: '_blank', rel: 'noopener' }, x.heading), x.use_for, x.broader, s.all.some((y) => y.kind === s.kind && y.uri === x.uri) ? pill('On the list', 'green') : button('Add', () => this.addHit(x), false, { disabled: busy })]), 760)
-          : note(`The Library of Congress has nothing for "${s.q}".${s.kind === 'people' ? ' You can add it as supplied by PLMA.' : ''}`))),
+          : note(`The Library of Congress has nothing for "${s.q}".${EITHER.includes(s.kind) ? ' You can add it as supplied by PLMA.' : ''}`))),
       h('label', { class: 'fld' }, lc ? 'Or paste many LC headings, one on each line' : 'One heading on each line', h('textarea', { rows: 6, value: s.text, onInput: (e) => this.setState({ text: e.currentTarget.value }) }),
         h('span', { class: 'hint' }, lc ? 'Each one is looked up in the Library of Congress. Those it does not have stay in the box.' : `You can paste columns from a spreadsheet: heading, other spellings, note. Separate spellings with a semicolon. ${PUBLIC_WORDS}`)),
       h('div', { class: 'save-bar' }, button(`Add ${plural(n, 'heading')}`, this.addMany, !lc, { disabled: busy || !n })),
@@ -121,13 +122,14 @@ export class HeadingsPage extends Component {
   editing() {
     const { edit: e, busy } = this.state, set = (k) => (v) => this.setState({ edit: { ...this.state.edit, [k]: v?.currentTarget ? v.currentTarget.value : v } });
     return h('form', { class: 'panel edge', onSubmit: (ev) => { ev.preventDefault(); this.run('Saving…', async () => {
-      const r = await this.props.store.saveHeading(e.id, { heading: e.heading, use_for: e.use_for, note: e.note, shown: e.shown, broader: e.broader.join('; '), related: e.related.join('; ') }, e.version);
+      const r = await this.props.store.saveHeading(e.id, { kind: e.kind, heading: e.heading, use_for: e.use_for, note: e.note, shown: e.shown, broader: e.broader.join('; '), related: e.related.join('; ') }, e.version);
       this.setState({ edit: null }); toast(`Saved.${r.records ? ` ${plural(r.records, 'record')} changed with it.` : ''}`); }); } },
       h('h3', null, `Change "${this.state.all.find((x) => x.id === e.id)?.heading}"`),
       h('label', { class: 'fld' }, 'Heading', h('input', { type: 'text', value: e.heading, maxLength: 200, readOnly: e.source === 'LC', onInput: set('heading') }), h('span', { class: 'hint' }, e.source === 'LC' ? 'This is the wording of the Library of Congress.' : 'New words are changed in every record. The old words stay as another spelling, which you can take out below afterwards.')),
+      TWIN[e.kind] && h('label', { class: 'fld' }, 'This is', h('select', { value: e.kind, onChange: set('kind') }, h('option', { value: 'people' }, 'A person'), h('option', { value: 'organizations' }, 'An organization')), h('span', { class: 'hint' }, 'The records follow when you change this.')),
       h('label', { class: 'fld' }, 'Other spellings, separated by semicolons', h('input', { type: 'text', value: e.use_for, maxLength: 2000, onInput: set('use_for') }), h('span', { class: 'hint' }, PUBLIC_WORDS)),
       e.kind === 'sub_theme' && this.picker('edit-broader', 'Under which general theme? Empty means any theme.', ['theme'], e.broader, set('broader')),
-      this.picker('edit-related', { theme: 'Matching LC headings, and related themes', sub_theme: 'Matching LC headings, and related sub-themes', lcsh: 'Matching PLMA themes, and related LC headings', people: 'Related people and organizations' }[e.kind], RELATED[e.kind], e.related, set('related')),
+      this.picker('edit-related', { theme: 'Matching LC headings, and related themes', sub_theme: 'Matching LC headings, and related sub-themes', lcsh: 'Matching PLMA themes, and related LC headings', people: 'Related people and organizations', organizations: 'Related people and organizations', location: 'Related places' }[e.kind], RELATED[e.kind], e.related, set('related')),
       h('label', { class: 'fld' }, 'Note', h('textarea', { rows: 2, maxLength: 2000, value: e.note, onInput: set('note') }), h('span', { class: 'hint' }, 'When to use this heading, or who this is. Researchers see the note too.')),
       h('label', { class: 'fld' }, 'Show to researchers', h('select', { value: e.shown || 'Yes', onChange: set('shown') }, h('option', { value: 'Yes' }, 'Yes, with approved Public records'), h('option', { value: 'No' }, 'No, staff only'))),
       h('div', { class: 'save-bar' }, h('button', { class: 'btn main', disabled: !!busy }, 'Save'), button('Cancel', () => this.setState({ edit: null }))));

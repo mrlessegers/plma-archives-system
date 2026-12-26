@@ -10,4 +10,6 @@ identifier,,,true,Reference code,Reference code
 theme,,,true,,Theme
 sub_theme,,,true,,Sub-theme
 lcsh,,,true,,LC Subject Heading
-people,,,true,,Personality or organization
+people,,,true,,Personality
+organizations,,,true,,Organization
+administration,,,true,,Presidential administration

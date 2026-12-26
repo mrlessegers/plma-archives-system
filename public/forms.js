@@ -1,7 +1,8 @@
 // The saving forms, drawn from public/fields.js and placed inside the pages.
 import { h, Component, createRef } from './preact.js';
-import { FORMS, fieldsOf, holdsOf, isAsked, isRequired } from './fields.js';
-import { checkWith, headingFields, waiting, words, writeWanted } from './heading-lists.js';
+import { administrationChoices, administrationFor } from './administrations.js';
+import { FORMS, SPAN, fieldsOf, holdsOf, isAsked, isRequired } from './fields.js';
+import { checkWith, finder, headingFields, kindsOf, rehome, waiting, words, writeWanted } from './heading-lists.js';
 import { HeadingPicker } from './heading-picker.js';
 import { lastPeople, loadPeople, personOptions } from './people.js';
 import { ask, plural, shrink, toast } from './ui.js';
@@ -43,9 +44,15 @@ export class Form extends Component {
   state = { errors: {}, message: '', busy: false, files: this.props.files || [] };
   start = Object.fromEntries(fieldsOf(this.props.kind).map((f) => [f.name, this.props.draft?.[f.name] ?? this.props.values[f.name] ?? (this.props.rec ? '' : f.default) ?? '']));
 
+  first = this.fillIn();
+  fillIn() { if (fieldsOf(this.props.kind).some((f) => f.type === 'administration')) this.start.administration = administrationFor(this.start.date, this.start.administration); }
+
   // A store without lists of headings gets plain text questions instead.
   usesLists = !!this.props.store.listHeadings && headingFields(this.props.kind).length > 0;
   heads = Object.fromEntries(headingFields(this.props.kind).map((f) => [f.name, { value: words(this.start[f.name]), asked: waiting(this.start, f.name), text: '' }]));
+  // The folder notes hold people and organizations together. Here each goes to its own question.
+  sortNames() { const moved = lists ? rehome(this.props.kind, Object.fromEntries(Object.entries(this.heads).map(([n, x]) => [n, x.value.join('; ')])), finder(lists)) : {}; for (const n in moved) this.heads[n].value = words(moved[n]); }
+  sorted = this.usesLists && this.sortNames();
 
   componentDidMount() { this.props.mounted(this); if (this.usesLists) this.openLists(); if (fieldsOf(this.props.kind).some((f) => f.type === 'person')) this.openPeople(); }
   componentWillUnmount() { this.gone = true; this.props.mounted(null, this); }
@@ -58,6 +65,7 @@ export class Form extends Component {
   }
   async openLists() {
     try { lists = await this.props.store.listHeadings(); } catch (e) { if (!this.gone) toast(e.message); return; }
+    this.sortNames();
     if (!this.gone) this.forceUpdate();
   }
 
@@ -71,6 +79,8 @@ export class Form extends Component {
     if (f?.exclusive && e.target.checked) this.form.current.querySelectorAll(`[name="${f.name}"]`).forEach((c) => { if ((c.value === f.exclusive) !== (e.target.value === f.exclusive)) c.checked = false; });
     // Another answer here changes the questions. What is already filled in stays, and stays in sight.
     if (f?.name === 'holds') { this.start = this.read(); this.forceUpdate(); }
+    // Another date can mean another president. Half a date is left alone until it is whole.
+    if (f?.name === 'date' && this.form.current.elements.administration && (!e.target.value.trim() || SPAN.test(e.target.value.trim()))) { this.start = this.read(); this.fillIn(); this.forceUpdate(); }
     const period = f?.name === 'time_value' && this.form.current.elements.retention_period;
     if (period && (e.target.value === 'Permanent' || period.value === 'Permanent')) period.value = e.target.value === 'Permanent' ? 'Permanent' : '';
     if (f) { this.dirty = true; this.props.touched(this); }
@@ -108,7 +118,7 @@ export class Form extends Component {
     // LC headings that an admin matched with the chosen theme come first.
     const first = f.heads === 'lcsh' ? all.filter((x) => themes.some((t) => words(x.related).includes(t) || all.some((y) => y.heading === t && words(y.related).includes(x.heading)))).map((x) => x.heading) : [];
     return h('div', { class: 'fld' + (f.many ? ' wide' : '') }, h('label', { for: id }, label),
-      lists ? h(HeadingPicker, { id, options: all.filter((x) => x.kind === f.heads), value: now.value, asked: now.asked, many: f.many, themes: f.name === 'sub_theme' ? themes : [], first, canAsk: true, invalid: !!err, describe: id + '-h',
+      lists ? h(HeadingPicker, { id, options: all.filter((x) => kindsOf(f).includes(x.kind)), value: now.value, asked: now.asked, many: f.many, themes: f.name === 'sub_theme' ? themes : [], first, canAsk: true, invalid: !!err, describe: id + '-h',
         onChange: (next) => { this.heads[f.name] = next; this.dirty = true; this.props.touched(this); this.forceUpdate(); } }) : h('input', { id, disabled: true, placeholder: 'Opening the list…' }), extra);
   }
 
@@ -124,6 +134,11 @@ export class Form extends Component {
       const on = v.split('; ');
       return h('div', { class: 'fld wide', role: 'group', 'aria-labelledby': id + '-l', ...about }, h('span', { id: id + '-l' }, label),
         h('div', { class: 'checks' }, (this.props.choices?.[f.name] || f.options).map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('label', null, h('input', { type: 'checkbox', name: f.name, value: val, defaultChecked: on.includes(val) }), text); })), extra);
+    }
+    if (f.type === 'administration') {
+      const date = this.start.date.trim(), options = administrationChoices(date).map((o) => (Array.isArray(o) ? o : [o, o]));
+      return h('div', { class: 'fld' }, h('label', { for: id }, label), h('select', { key: date, id, name: f.name, ...about }, (!date || !options.length) && h('option', { value: '' }, options.length ? 'Choose, or fill in the date' : 'No president for this date'), v && !options.some(([x]) => x === v) && h('option', { value: v, defaultSelected: true }, v), options.map(([x, text]) => h('option', { value: x, defaultSelected: x === v }, text))),
+        h('span', { id: id + '-h', class: 'hint' }, options.length > 1 && date ? 'The date fits more than one. Pick one if you know.' : f.hint));
     }
     const props = { id, name: f.name, ...about }, locked = !!this.props.locked?.includes(f.name), options = this.props.choices?.[f.name] || f.options;
     const input = f.type === 'person' && lastPeople()?.length ? h('select', props, personOptions(lastPeople(), v, this.props.who)) : f.type === 'select' ? h('select', { ...props, disabled: locked }, h('option', { value: '' }, 'Choose'), options.map((o) => { const [val, text] = Array.isArray(o) ? o : [o, o]; return h('option', { value: val, defaultSelected: val === v }, text); }))

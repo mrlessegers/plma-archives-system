@@ -12,7 +12,7 @@ import { LEVELS } from '../public/fields.js';
 import { HEADING_FIELDS, terms } from '../public/headings.js';
 
 // Everything a public page may use. A record that arrives with anything else is refused, not trimmed.
-export const PUBLIC_COLUMNS = ['objectid', 'part_of', 'collection_code', 'identifier', 'level', 'record_type', 'title', 'date', 'date_estimated', 'bulk_dates', 'extent', 'creator', 'archival_history', 'bio_history', 'abstract', 'description', 'arrangement', 'subject', 'theme', 'sub_theme', 'lcsh', 'people', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
+export const PUBLIC_COLUMNS = ['objectid', 'part_of', 'collection_code', 'identifier', 'level', 'record_type', 'title', 'date', 'date_estimated', 'bulk_dates', 'extent', 'creator', 'archival_history', 'bio_history', 'abstract', 'description', 'arrangement', 'subject', 'theme', 'sub_theme', 'lcsh', 'people', 'organizations', 'administration', 'location', 'language', 'rights', 'rightsstatement', 'legacy_id', 'sheet_id', 'frame_no', 'access_level'];
 export const HEADING_COLUMNS = ['kind', 'heading', 'use_for', 'note', 'broader', 'related', 'source', 'uri'];
 const stop = (why) => { throw new Error(`Nothing was changed on the site. ${why}`); };
 
@@ -47,12 +47,13 @@ function checkHeadings(list, rows) {
     const at = `Subject heading ${i + 1} of ${list.length}`;
     if (!h || typeof h !== 'object' || !HEADING_FIELDS.includes(h.kind) || typeof h.heading !== 'string' || !h.heading.trim() || /[;\n]/.test(h.heading)) stop(`${at} has no usable kind or name.`);
     if (Object.keys(h).some((k) => !HEADING_COLUMNS.includes(k)) || Object.values(h).some((v) => typeof v !== 'string')) stop(`${at} came with something that is not for the public.`);
-    if (![...(h.kind === 'lcsh' ? [] : ['PLMA']), ...(['lcsh', 'people'].includes(h.kind) ? ['LC'] : []), ''].includes(h.source || '')) stop(`${at} has a source that does not fit its kind.`);
+    if (![...(h.kind === 'lcsh' ? [] : ['PLMA']), ...(['lcsh', 'people', 'organizations', 'location'].includes(h.kind) ? ['LC'] : []), ''].includes(h.source || '')) stop(`${at} has a source that does not fit its kind.`);
     if (h.uri && !/^https?:\/\/id\.loc\.gov\/authorities\/[\w./-]+$/.test(h.uri)) stop(`${at} has an address that is not at id.loc.gov.`);
     if (known.has(h.kind + '|' + h.heading)) stop(`${at} is on the list twice.`);
     known.set(h.kind + '|' + h.heading, Object.fromEntries(HEADING_COLUMNS.map((k) => [k, h[k] || ''])));
   });
-  for (const key of used) if (!known.has(key)) stop('A record has a theme or name that is not on the list of subject headings.');
+  // A place typed before there was a list may still be on a record.
+  for (const key of used) if (!known.has(key) && !key.startsWith('location|')) stop('A record has a theme or name that is not on the list of subject headings.');
   const above = new Set([...known].filter(([key, h]) => h.kind === 'sub_theme' && used.has(key)).flatMap(([, h]) => terms(h.broader).map((n) => 'theme|' + n)));
   [...known].forEach(([key, h], i) => {
     if (!used.has(key) && !above.has(key)) stop(`Subject heading ${i + 1} of ${list.length} is not on any public record.`);

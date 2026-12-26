@@ -1,6 +1,6 @@
 // The lists of subject headings: adding, changing, and putting them right in the records. Runs in the Sheet's script.
 // Records hold the words of a heading, so a changed heading is changed in every record too. Only admins get here.
-import { HEADINGS, finder, fitsUnder, headingFields, plain, readWanted, settle, waiting, words, writeWanted } from '../public/heading-lists.js';
+import { HEADINGS, TWIN, finder, findFor, kindsOf, fitsUnder, headingFields, plain, readWanted, settle, waiting, words, writeWanted } from '../public/heading-lists.js';
 
 const HELD = ['folder', 'print', 'av', 'catalog'], MAX = 500, LONG = 200;
 const LC = /^https?:\/\/id\.loc\.gov\/authorities\/(subjects|names)\/[a-z]+\d+$/;
@@ -33,8 +33,15 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
   const settleAll = () => { const find = finder(all()); return everywhere((form, r) => settle(form, r, find)); };
   const replaceIn = (kind, old, now) => everywhere((form, r) => {
     const out = {};
-    headingFields(form).filter((f) => f.heads === kind).forEach((f) => { const next = swap(r[f.name], old, now); if (words(r[f.name]).some((w) => same(w, old)) && next !== r[f.name]) out[f.name] = next; });
+    headingFields(form).filter((f) => kindsOf(f).includes(kind)).forEach((f) => { const next = swap(r[f.name], old, now); if (words(r[f.name]).some((w) => same(w, old)) && next !== r[f.name]) out[f.name] = next; });
     return Object.keys(out).length ? out : null;
+  });
+
+  // A name that turns out to be an organization, or the other way round, goes to that question where a form asks for both.
+  const moveIn = (from, to, name) => everywhere((form, r) => {
+    const fields = headingFields(form), old = fields.find((f) => f.heads === from && !kindsOf(f).includes(to)), next = fields.find((f) => f.heads === to);
+    if (!old || !next || !words(r[old.name]).includes(name)) return null;
+    return { [old.name]: words(r[old.name]).filter((w) => w !== name).join('; '), [next.name]: [...new Set([...words(r[next.name]), name])].join('; ') };
   });
 
   // What an admin may write about a heading. `rows` is the whole list, and `mine` the heading that is being changed.
@@ -45,8 +52,8 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
     if (d.source === 'LC' && !LC.test(d.uri)) errors.heading = 'Pick this heading from the Library of Congress search.';
     if (d.source === 'PLMA') d.uri = '';
     if (mine?.source === 'LC' && d.source === 'LC' && mine.uri === d.uri && mine.heading !== d.heading) errors.heading = 'An LC heading keeps the wording of the Library of Congress.';
-    const taken = (w) => { const h = find(kind, w); return h && h.id !== mine?.id ? h : null; }, dup = d.heading && taken(d.heading);
-    if (dup) errors.heading = same(dup.heading, d.heading) ? 'This heading is already on the list.' : `This is already another spelling of "${dup.heading}".`;
+    const taken = (w) => { const h = find(kind, w) || (TWIN[kind] && find(TWIN[kind], w)); return h && h.id !== mine?.id ? h : null; }, dup = d.heading && taken(d.heading);
+    if (dup) errors.heading = dup.kind !== kind ? `This is already on the list of ${HEADINGS[dup.kind].many.toLowerCase()}. Change it there.` : same(dup.heading, d.heading) ? 'This heading is already on the list.' : `This is already another spelling of "${dup.heading}".`;
     const other = uses(input?.use_for).filter((w) => !same(w, d.heading));
     const clash = other.map((w) => [w, taken(w)]).find(([, h]) => h);
     if (clash) errors.use_for = `"${clash[0]}" already belongs to "${clash[1].heading}".`;
@@ -65,8 +72,8 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
     listHeadingUse() {
       const find = finder(all()), uses = {}, asked = new Map();
       HELD.forEach((form) => repo.list(form).filter((r) => r.status !== 'Removed').forEach((r) => {
-        const kinds = Object.fromEntries(headingFields(form).map((f) => [f.name, f.heads])), id = r.id || r.objectid;
-        new Set(Object.entries(kinds).flatMap(([f, k]) => words(r[f]).map((w) => find(k, w)?.id))).forEach((x) => { if (x) uses[x] = (uses[x] || 0) + 1; });
+        const fields = headingFields(form), kinds = Object.fromEntries(headingFields(form).map((f) => [f.name, f.heads])), id = r.id || r.objectid;
+        new Set(fields.flatMap((f) => words(r[f.name]).map((w) => findFor(find, f, w)?.id))).forEach((x) => { if (x) uses[x] = (uses[x] || 0) + 1; });
         readWanted(r.wanted).forEach(([f, word]) => {
           if (!kinds[f]) return;
           const key = kinds[f] + '|' + plain(word), one = asked.get(key) || { kind: kinds[f], word, count: 0, records: [], themes: [], by: r.updated_by };
@@ -95,7 +102,7 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
           return void already.push(there.heading);
         }
         // Another spelling that is taken is left out here, so that one clash does not stop the heading.
-        const free = words(tidy(item?.use_for)).filter((w) => !find(kind, w)).join('; ');
+        const free = words(tidy(item?.use_for)).filter((w) => !find(kind, w) && !(TWIN[kind] && find(TWIN[kind], w))).join('; ');
         const { d, errors } = checked(kind, { ...item, use_for: free, broader, related }, rows, find);
         if (Object.keys(errors).length) return void wrong.push({ heading: name.slice(0, LONG), why: Object.values(errors)[0] });
         const id = 'H-' + String(++next).padStart(4, '0');
@@ -107,15 +114,16 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
     },
 
     saveHeading(id, input, version) {
-      const before = need(id), rows = all(), { d, errors } = checked(before.kind, { ...before, ...input }, rows, finder(rows), before);
+      const before = need(id), rows = all(), kind = TWIN[before.kind] && input?.kind === TWIN[before.kind] ? input.kind : before.kind, { d, errors } = checked(kind, { ...before, ...input }, rows, finder(rows), before);
       if (before.version !== Number(version)) refuse('Someone else changed this heading while you had it open. Reload the page and try again.');
       if (Object.keys(errors).length) refuse('Some answers need fixing.', errors);
       const renamed = before.heading !== d.heading;
       // The old words stay as another spelling, so that they still lead to this heading.
       if (renamed && !same(before.heading, d.heading) && input.forget !== 'Yes') d.use_for = [...words(d.use_for).filter((w) => !same(w, before.heading)), before.heading].join('; ');
-      repo.commit([change(before, d), event(id, renamed ? 'Renamed' : 'Edited', renamed ? `${before.heading} is now ${d.heading}` : d.heading),
+      repo.commit([change(before, d), event(id, renamed ? 'Renamed' : 'Edited', (renamed ? `${before.heading} is now ${d.heading}` : d.heading) + (kind !== before.kind ? `, now under ${HEADINGS[kind].many}` : '')),
         ...(renamed ? rows.filter((r) => r.id !== id).map((r) => pointers(r, before, d.heading)).filter(Boolean) : [])]);
-      return { records: (renamed ? replaceIn(before.kind, before.heading, d.heading) : 0) + settleAll() };
+      const named = renamed ? replaceIn(before.kind, before.heading, d.heading) : 0, moved = kind !== before.kind ? moveIn(before.kind, kind, d.heading) : 0;
+      return { records: Math.max(named, moved) + settleAll() };
     },
 
     // Takes a heading off the list. When records use it, another one must take its place.
@@ -138,8 +146,8 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
       if (!word) refuse('Pick a heading.');
       if (id) {
         const h = need(id);
-        if (h.kind !== kind) refuse('Pick a heading of the same kind.');
-        if (!finder(all())(kind, word)) repo.commit([change(h, { use_for: [...words(h.use_for), word.replace(/[<>]/g, '')].join('; ') }), event(h.id, 'Edited', 'Other spelling: ' + word)]);
+        if (h.kind !== kind && h.kind !== TWIN[kind]) refuse('Pick a heading of the same kind.');
+        if (!finder(all())(h.kind, word)) repo.commit([change(h, { use_for: [...words(h.use_for), word.replace(/[<>]/g, '')].join('; ') }), event(h.id, 'Edited', 'Other spelling: ' + word)]);
         return { records: settleAll() };
       }
       return { records: everywhere((form, r) => {
@@ -163,12 +171,13 @@ export function makeHeadings({ repo, remove, rewrite, who, newId, now = () => ne
 // `approved` are the records as they go out, `wording` the full approved text of each. Names count only when they were
 // approved with the present form, because the one before said that only staff see them.
 export function publicHeadings(all, approved, wording) {
-  const kinds = Object.keys(HEADINGS), open = new Map(all.filter((h) => h.heading && h.shown !== 'No').map((h) => [h.kind + '|' + h.heading, h])), sent = new Map();
+  const kinds = Object.keys(HEADINGS), open = new Map(all.filter((h) => h.heading && h.shown !== 'No').map((h) => [h.kind + '|' + h.heading, h])), sent = new Map(), hidden = new Set(all.filter((h) => h.kind === 'location' && h.shown === 'No').map((h) => h.heading));
   approved.forEach((r) => {
     const p = wording(r.objectid), fresh = Object.hasOwn(p, 'wanted');
     kinds.forEach((k) => {
       const on = fresh ? [...new Set(words(p[k]))].filter((w) => open.has(k + '|' + w)) : [];
-      r[k] = on.join('; ');
+      // A place from before the list stays as it was typed, unless an admin keeps it for staff only.
+      if (k === 'location') r[k] = words(p[k]).filter((w) => !hidden.has(w)).join('; '); else r[k] = on.join('; ');
       on.forEach((w) => sent.set(k + '|' + w, open.get(k + '|' + w)));
     });
   });
@@ -177,11 +186,12 @@ export function publicHeadings(all, approved, wording) {
   return [...sent.values()].map((h) => ({ kind: h.kind, heading: h.heading, use_for: h.use_for, note: h.note, broader: words(h.broader).filter((w) => sent.has('theme|' + w)).join('; '), related: only(h.related), source: h.source || (h.kind === 'lcsh' ? 'LC' : 'PLMA'), uri: h.uri }));
 }
 
+const NAMED = { people: ['PersonalName', 'FamilyName'], organizations: ['CorporateName', 'ConferenceName'], location: ['Geographic'] };
 // One answer of the Library of Congress suggest service, as headings that can go on a list.
 export function fromLc(kind, answer) {
   return (Array.isArray(answer?.hits) ? answer.hits : []).map((x) => {
     const more = x.more || {}, list = (k) => (Array.isArray(more[k]) ? more[k].map(tidy).filter(Boolean) : []);
     return { heading: tidy(x.aLabel || x.suggestLabel), uri: tidy(x.uri), source: 'LC', found: tidy(x.vLabel), use_for: [...new Set(list('variantLabels'))].map((w) => w.replace(/;/g, ',')).slice(0, 12).join('; '), broader: list('broaders').slice(0, 6).join('; '),
-      off: list('collections').some((c) => /Subdivisions$/.test(c)) || (kind === 'people' && !list('rdftypes').some((t) => /^(Personal|Corporate|Conference|Family)Name$/.test(t))) || list('rdftypes').includes('DeprecatedAuthority') };
+      off: list('collections').some((c) => /Subdivisions$/.test(c)) || (NAMED[kind] && !list('rdftypes').some((t) => NAMED[kind].includes(t))) || list('rdftypes').includes('DeprecatedAuthority') };
   }).filter((h) => !h.off && h.heading && !/[;<>]/.test(h.heading) && LC.test(h.uri)).map(({ off, ...h }) => h);
 }

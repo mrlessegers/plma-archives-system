@@ -4,7 +4,7 @@ layout: page
 ---
 {%- assign groups = site.data.plma-headings.groups -%}
 <h1 class="h2">Subject headings</h1>
-<p class="plma-lead">The themes, people, organizations and subjects used in these finding aids, from A to Z. Open a heading to see its records. "See" sends you from another name or spelling to the heading we use.</p>
+<p class="plma-lead">The themes, people, organizations, places and subjects used in these finding aids, from A to Z. Open a heading to see its records. "See" sends you from another name or spelling to the heading we use.</p>
 <p class="plma-lead"><span class="source source-plma">PLMA</span> is a heading made by the archive. <span class="source source-lc">LC</span> is from the Library of Congress. <span class="source source-tgm">TGM</span> is from its Thesaurus for Graphic Materials.</p>
 <p class="heading-jump">{% for g in groups %}{% if g.count > 0 %}<a class="btn btn-outline-primary" href="#{{ g.id }}">{{ g.title }} ({{ g.count }})</a> {% endif %}{% endfor %}</p>
 {% assign any = false %}{% for g in groups %}{% if g.count > 0 %}{% assign any = true %}
