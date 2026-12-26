@@ -131,7 +131,7 @@ test('the public feed: approved Public records only, and never an empty answer b
   cat.grid.slice(2).forEach((r) => { r[col('published')] = ''; }); assert.deepEqual(g.ask({ what: 'public' }), { ok: true, approved: [], pictures: {} });
 });
 test('typing in the tabs: history, a new version, and back to review', () => {
-  const { g, admin } = ready(); fill(g); ok(g.form(['me'])[0]);
+  const { g, admin } = ready(); fill(g); g.run('openArchive()');
   const cat = g.tabs.get('Descriptions'), c = (n) => cat.grid[1].indexOf(n), i = cat.grid.findIndex((r) => r[c('status')] === 'Approved'), id = cat.grid[i][c('objectid')], v = Number(cat.grid[i][c('version')]) || 1;
   g.edit('Descriptions', i + 1, c('title') + 1, [['New title']]);
   const { rec, log } = ok(admin('getCatalog', id)); assert.deepEqual([rec.title, rec.status, rec.version, rec.updated_by], ['New title', 'Submitted for review', v + 1, 'Test Admin']); assert.equal(log.at(-1).action, 'Edited in the Sheet'); assert.equal(log.at(-1).notes, 'Changed: title');
@@ -147,6 +147,8 @@ test('the menu, the first admin and the setup check', () => {
   assert.equal(g.form(['me']).error, 'signin'); assert.equal(g.post({ fn: 'signIn', idToken: 'a.a.a' }).error, 'setup');
   g.answers.push('Ana', ''); g.run('setupSignIn()'); assert.match(g.alerts.at(-1), /You are an admin now/); assert.equal(ok(g.form(['me'])[0]).role, 'admin'); assert.ok(!g.props.has('key_old'));
   g.answers.push('nonsense'); g.run('setupSignIn()'); assert.match(g.alerts.at(-1), /not a Client ID/); assert.equal(g.ask({ what: 'config' }).clientId, '');
-  g.run('openStaff()'); assert.equal(g.alerts.at(-1), '[Form]<script>PLMA.open("staff")</script>');
+  g.run('openStaff()'); const way = JSON.parse(g.alerts.at(-1).match(/open\("staff", (.*)\)<\/script>$/)[1]);
+  assert.equal(ok(g.post({ session: way.session, calls: [['me']] }).results[0]).name, 'Ana'); g.clock = () => Date.now() + 13 * 36e5; assert.equal(g.post({ session: way.session, calls: [['me']] }).error, 'signin'); g.clock = () => Date.now();
+  g.user = 'x</script>@y.org'; g.run('openArchive()'); assert.match(g.alerts.at(-1), /not on the staff list/); assert.equal(g.alerts.at(-1).split('</script>').length, 2); g.user = 'owner@example.org';
   g.run('checkSetup()'); assert.match(g.alerts.at(-1), /Everything works/); g.tabs.get('Boxes').grid[1][0] = 'oops'; g.run('checkSetup()'); assert.match(g.alerts.at(-1), /Boxes/);
 });

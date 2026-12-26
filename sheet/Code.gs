@@ -2,7 +2,9 @@
 // The PLMA menu opens the forms in a window. The website shows the same forms, and sends what people enter to doPost().
 // Every rule is checked here, whichever way someone comes in. Nobody gets in without being on the staff list.
 
-const SESSION_DAYS = 7;
+// The address of this script's web app. It is not a secret, and it stays the same when a new version is published.
+const WEB_APP = 'https://script.google.com/macros/s/AKfycbzFNnkoVoJ9WVgXJrC9NpjQkvrF4I46dItnqACkvNsUtnn6p1ibc5_AghCrUXeNBHbrYQ/exec';
+const SESSION_DAYS = 7, WINDOW_DAYS = 0.5;
 const LOCK_WAIT = 20000;
 const MAX_CALLS = 40, MAX_CELL = 50000, MAX_PHOTO = 1400000;
 const HEAD = 2; // Row 1 is the question, row 2 the column's name. Records start in row 3.
@@ -52,11 +54,7 @@ function doPost(e) {
 
 // Called by the forms in the Sheet's own window. Google says who is using the Sheet.
 function formCall(text) {
-  return answerOf(() => {
-    const me = onStaff(Session.getEffectiveUser().getEmail());
-    PropertiesService.getUserProperties().setProperty('name', me.name); // for what this person types straight into the tabs
-    return { results: runCalls(JSON.parse(text).calls, me) };
-  });
+  return answerOf(() => ({ results: runCalls(JSON.parse(text).calls, onStaff(Session.getEffectiveUser().getEmail())) }));
 }
 
 const reply = (work) => ContentService.createTextOutput(answerOf(work)).setMimeType(ContentService.MimeType.JSON);
@@ -384,10 +382,15 @@ function signIn(idToken) {
   try { t = JSON.parse(res.getContentText()); } catch (x) { t = null; }
   const good = res.getResponseCode() === 200 && t && t.aud === client && ['accounts.google.com', 'https://accounts.google.com'].includes(t.iss) && String(t.email_verified) === 'true' && Number(t.exp) * 1000 > Date.now();
   if (!good) throw refuse('signin', 'Google could not confirm this sign-in. Try again.');
-  const me = onStaff(t.email), session = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), ends = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
+  const me = onStaff(t.email);
+  return Object.assign(newSession(me.email, SESSION_DAYS), { name: me.name, role: me.role });
+}
+
+function newSession(email, days) {
+  const session = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), ends = new Date(Date.now() + days * 864e5).toISOString();
   forgetOldSessions();
-  set(sessionName(session), JSON.stringify({ email: me.email, ends }));
-  return { session, name: me.name, role: me.role, ends };
+  set(sessionName(session), JSON.stringify({ email, ends }));
+  return { session, ends };
 }
 
 function signOut(session) { if (typeof session === 'string') PropertiesService.getScriptProperties().deleteProperty(sessionName(session)); return {}; }
@@ -417,7 +420,13 @@ function openDescriptions() { showForms('desc'); }
 function openStaff() { showForms('staff'); }
 
 function showForms(page) {
-  const html = HtmlService.createHtmlOutputFromFile('Form').append('<script>PLMA.open("' + page + '")</script>').setWidth(1240).setHeight(800);
+  let way;
+  try {
+    const me = onStaff(Session.getEffectiveUser().getEmail());
+    PropertiesService.getUserProperties().setProperty('name', me.name); // for what this person types straight into the tabs
+    way = { address: WEB_APP, session: newSession(me.email, WINDOW_DAYS).session };
+  } catch (x) { way = { problem: problem(x).message }; }
+  const html = HtmlService.createHtmlOutputFromFile('Form').append('<script>PLMA.open("' + page + '", ' + JSON.stringify(way).replace(/</g, '\\u003c') + ')</script>').setWidth(1240).setHeight(800);
   SpreadsheetApp.getUi().showModalDialog(html, 'PLMA Archive');
 }
 
