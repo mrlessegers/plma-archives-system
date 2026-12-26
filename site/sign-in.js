@@ -3,7 +3,7 @@ const card = document.getElementById('card'), query = new URLSearchParams(locati
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 // Back to the page they came from, never another site's address. A volunteer who asked for no page goes to the Volunteer program.
 const next = (role) => { const hash = /^#[\w-]+$/.test(wanted) ? wanted : ''; return PLMA.home(query.get('area') === 'volunteers' || (role === 'volunteer' && !hash) ? 'volunteers' : 'archive') + hash; };
-const show = (title, ...kids) => card.replaceChildren(el('p', { className: 'over', textContent: 'PLMA Archive' }), el('h1', { textContent: title }), ...kids);
+const show = (title, ...kids) => card.replaceChildren(el('p', { className: 'over', textContent: 'Philippine Labor Movement Archive' }), el('h1', { textContent: title }), ...kids);
 const back = () => el('a', { href: PLMA.base + 'collections/', textContent: 'Back to the public pages' });
 const problem = el('p', { className: 'err' });
 problem.setAttribute('role', 'alert');

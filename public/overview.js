@@ -25,7 +25,7 @@ export function homePage(app, nav) {
   if (!recs.job || !recs.home || !cat || !boxes) return need(app);
   const map = approvedOf(cat), shown = [...map.values()].filter((p) => p.level !== 'Fonds' && !hiddenBecause(p, map)), left = list.reduce((n, a) => n + (canInventory(a) ? Math.max(0, a.boxes_counted - a.boxes_done) : 0), 0);
   const intro = recs.home[0]?.intro;
-  return h('div', { class: 'stack' }, h('div', { class: 'hero' }, h('span', null, 'Philippine Labor Movement Archive'), h('h1', null, 'Collections home'), h('p', null, intro || 'Choose a collection to open its finding aid, photographs and records.'), h('button', { type: 'button', class: 'lnk', onClick: nav('intro') }, intro ? 'Edit this introduction' : 'Write a short introduction')),
+  return h('div', { class: 'stack' }, h('div', { class: 'hero' }, h('h1', null, 'Collections home'), h('p', null, intro || 'Choose a collection to open its finding aid, photographs and records.'), h('button', { type: 'button', class: 'lnk', onClick: nav('intro') }, intro ? 'Edit this introduction' : 'Write a short introduction')),
     h('strong', null, 'Where things stand'), tiles([{ n: recs.job.filter(working).length, label: 'Job orders under way', go: nav('tasks') }, { n: left, label: 'Counted boxes waiting for a box form', go: nav('proc', { pstage: 2 }) }, { n: cat.filter((r) => r.status === 'Submitted for review').length, label: 'Descriptions waiting for review', go: nav('desc') }, { n: shown.length, label: 'Records on the public pages', go: nav('cb', { page: 'browse' }) }]),
     bar(button('Browse records', nav('cb', { page: 'browse' })), button('Overview', nav('proc'))),
     h('div', { class: 'covers' }, COLLECTIONS.map(([code, name]) => {

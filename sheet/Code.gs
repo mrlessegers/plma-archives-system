@@ -651,7 +651,7 @@ function showForms(page) {
     way = { address: WEB_APP, session: newSession(me.email, WINDOW_DAYS).session };
   } catch (x) { way = { problem: problem(x).message }; }
   const html = HtmlService.createHtmlOutputFromFile('Form').append('<script>PLMA.open("' + page + '", ' + JSON.stringify(way).replace(/</g, '\\u003c') + ')</script>').setWidth(1240).setHeight(800);
-  SpreadsheetApp.getUi().showModalDialog(html, 'PLMA Archive');
+  SpreadsheetApp.getUi().showModalDialog(html, 'Philippine Labor Movement Archive');
 }
 
 // The first admin is whoever runs this first, so the owner of the Sheet should do it before sharing it.

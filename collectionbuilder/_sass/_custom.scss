@@ -135,7 +135,7 @@ main h2 a:hover, main h3 a:hover { text-decoration: underline !important; }
 img.timeline-thumb { max-height: 140px; }
 svg.timeline-thumb { height: 40px; width: 40px; opacity: .35; }
 @media (max-width: 640px) {
-    .plma-top { padding: 10px 16px 6px; justify-content: space-between; nav { flex: 1 1 100%; order: 3; overflow-x: auto; } }
+    .plma-top { padding: 10px 16px 6px; justify-content: space-between; flex-wrap: nowrap; .plma-name { font-size: 17px; line-height: 1.25; } .plma-out { white-space: nowrap; } nav { flex: 1 1 100%; order: 3; overflow-x: auto; } }
     .plma-hero { padding: 24px 20px; h1 { font-size: 28px; } }
     #item-metadata dl { grid-template-columns: minmax(0, 1fr); gap: 0; dd { margin-bottom: 10px; } }
 }
