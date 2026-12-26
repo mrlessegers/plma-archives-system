@@ -25,6 +25,8 @@ const google = 'https://script.google.com https://script.googleusercontent.com';
 const publicRules = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'";
 // Only the pages with a form may reach the script in the Sheet.
 const formRules = publicRules.replace("connect-src 'self'", `connect-src 'self' ${google}`), sender = `<script src="${base}/public-form.js"></script>`;
+// The reading room asks the script for records, so it may reach it too.
+const roomRules = formRules.replace("img-src 'self' data:", "img-src 'self' data: blob:"), room = `<script src="${base}/reading-room.js"></script>`;
 fs.cpSync(from('public/collections'), to('collections'), { recursive: true });
 fs.mkdirSync(to('collections/media'), { recursive: true });
 fs.cpSync(from('public/fonts'), to('fonts'), { recursive: true });
@@ -35,7 +37,8 @@ for (const f of fs.readdirSync(to('collections'), { recursive: true }).map(Strin
     const id = path.basename(f, '.html');
     const form = hasForms(text);
     if (form) text = putForms(text);
-    text = rules(text, form ? formRules : publicRules, quiet + (ids.has(id) ? `\n<meta name="plma-record" content="${id}">` : '')).replace('</body>', () => staff + (form ? '\n' + sender : '') + '\n</body>');
+    const reading = f === 'reading-room.html';
+    text = rules(text, reading ? roomRules : form ? formRules : publicRules, quiet + (ids.has(id) ? `\n<meta name="plma-record" content="${id}">` : '')).replace('</body>', () => staff + (form ? '\n' + sender : '') + (reading ? '\n' + room : '') + '\n</body>');
     if (!text.includes('Content-Security-Policy') || !/noindex/.test(text) || !text.includes(staff)) throw new Error(`${f} has lost its safety settings.`);
   }
   // Only pictures that a public page shows are copied.
@@ -50,6 +53,7 @@ const page = (title, body) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta 
 fs.copyFileSync(from('site/staff.js'), to('staff.js'));
 fs.copyFileSync(from('site/public-form.js'), to('public-form.js'));
 fs.copyFileSync(from('site/sign-in.js'), to('sign-in.js'));
+fs.copyFileSync(from('site/reading-room.js'), to('reading-room.js'));
 fs.writeFileSync(to('sign-in.html'), rules(page('Sign in - Philippine Labor Movement Archive', `<link rel="stylesheet" href="admin/style.css">\n</head>\n<body>\n<main id="card" class="login-card"><h1>Sign in</h1></main>\n${staff}\n<script src="sign-in.js"></script>\n</body>`),
   `default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self'; img-src 'self' data:; connect-src https://accounts.google.com/gsi/ ${google}; base-uri 'none'; form-action 'none'`));
 fs.mkdirSync(to('admin'));

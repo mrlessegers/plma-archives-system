@@ -10,6 +10,7 @@ if (['headings', 'import', 'staff'].includes(asked)) history.replaceState(null, 
 
 const signIn = () => location.replace(`${PLMA.base}sign-in.html?area=${area}&next=${encodeURIComponent(location.hash)}`), me = PLMA.who();
 if (!me) signIn();
+else if (me.role === 'researcher') location.replace(PLMA.base + 'collections/reading-room.html');
 else if (me.role === 'volunteer' && area === 'archive' && !location.hash) location.replace(PLMA.home('volunteers'));
 else {
   start({

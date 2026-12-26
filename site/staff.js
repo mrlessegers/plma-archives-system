@@ -21,9 +21,9 @@ globalThis.PLMA = {
 // On the public pages: signed-in staff get a link to the admin pages, and to the form of the record they are reading.
 function links() {
   const me = read(), top = document.querySelector('.plma-out'), id = document.querySelector('meta[name=plma-record]')?.content;
-  if (top) { top.textContent = !me ? 'Staff sign-in' : me.role === 'volunteer' ? 'My job orders' : 'Admin pages'; top.href = !me ? base + 'sign-in.html' : PLMA.home(me.role === 'volunteer' ? 'volunteers' : 'archive'); }
+  if (top) { top.textContent = !me ? 'Staff sign-in' : me.role === 'researcher' ? 'Reading room' : me.role === 'volunteer' ? 'My job orders' : 'Admin pages'; top.href = !me ? base + 'sign-in.html' : me.role === 'researcher' ? base + 'collections/reading-room.html' : PLMA.home(me.role === 'volunteer' ? 'volunteers' : 'archive'); }
   document.querySelector('.plma-edit')?.remove();
-  if (!me || !id || me.role === 'volunteer') return; // volunteers do not edit descriptions
+  if (!me || !id || me.role === 'volunteer' || me.role === 'researcher') return; // volunteers do not edit descriptions
   const a = Object.assign(document.createElement('a'), { className: 'plma-edit btn btn-outline-primary btn-sm mb-3', href: `${base}admin/#form-${id.replaceAll('_', '-')}`, textContent: 'Edit this record' });
   document.querySelector('h1')?.after(a);
 }

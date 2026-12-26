@@ -5,6 +5,8 @@
 // The address of this script's web app. It is not a secret, and it stays the same when a new version is published.
 const WEB_APP = 'https://script.google.com/macros/s/AKfycbzFNnkoVoJ9WVgXJrC9NpjQkvrF4I46dItnqACkvNsUtnn6p1ibc5_AghCrUXeNBHbrYQ/exec';
 const SESSION_DAYS = 7, WINDOW_DAYS = 0.5;
+const SITE = 'https://mrlessegers.github.io/plma-archives-system/';
+const NOTICES_A_DAY = 20; // Google lets an ordinary account write to 100 addresses a day
 const LOCK_WAIT = 20000;
 const MAX_CALLS = 40, MAX_CELL = 50000, MAX_PHOTO = 1400000;
 const HEAD = 2; // Row 1 is the question, row 2 the column's name. Records start in row 3.
@@ -50,6 +52,8 @@ function doPost(e) {
     if (req.fn === 'signIn') return signIn(req.idToken);
     if (req.fn === 'signOut') return signOut(req.session);
     if (req.fn === 'send') return receive(req);
+    if (req.fn === 'research') return research(sessionUser(req.session));
+    if (req.fn === 'researchPicture') return researchPicture(sessionUser(req.session), String(req.id || ''));
     return { results: runCalls(req.calls, sessionUser(req.session)) };
   });
 }
@@ -62,7 +66,89 @@ function receive(req) {
   if (req.trap) throw refuse('invalid', 'This form could not be sent. Leave the last question empty.'); // people do not see that question, but programs fill it in
   upgrade();
   tidy();
-  return locked(() => ({ number: Rules.makeCore(repo(), 'The public pages').receiveWeb(req.form, v) }));
+  const out = locked(() => ({ number: Rules.makeCore(repo(), 'The public pages').receiveWeb(req.form, v) }));
+  notify(out.number);
+  return out;
+}
+
+// Tells the admins that something came in from a form. The email carries no name, address or word that was sent: only the kind,
+// the number and where to read it. Nothing here may stop the form from being received.
+function notify(number) {
+  try {
+    if (setting('notices') === 'off' || setting('noticed_number') === number) return; // the button was pressed twice
+    const today = new Date().toISOString().slice(0, 10), before = JSON.parse(setting('noticed') || '{}'), count = before.day === today ? before.count : 0;
+    const to = admins(staffList());
+    if (!to.length || count >= NOTICES_A_DAY) return;
+    const row = locked(() => open('sent').find(number));
+    if (!row) return;
+    const page = row.kind === 'Donation offer' ? 'donations' : 'sent';
+    set('noticed_number', number);
+    set('noticed', JSON.stringify({ day: today, count: count + 1 }));
+    MailApp.sendEmail(to.join(','), 'PLMA website: ' + row.kind.toLowerCase() + ' (' + number + ')',
+      'A form came in from the website: ' + row.kind + ', number ' + number + '.\n\nRead it here, after signing in:\n' + SITE + 'admin/#' + page + '-' + number
+      + (count + 1 === NOTICES_A_DAY ? '\n\nThis is the last notice for today. Look under Admin > From the website for anything later.' : ''),
+      { name: 'Philippine Labor Movement Archive' });
+  } catch (x) { console.error(x.message); }
+}
+
+// From the PLMA menu. The first time, Google asks the person to allow the script to send email.
+function sendTestNotice() {
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'PLMA website: test notice', 'Email notices work. They are sent from this Google account.', { name: 'Philippine Labor Movement Archive' });
+  SpreadsheetApp.getUi().alert('A test notice was sent to ' + Session.getEffectiveUser().getEmail() + '.');
+}
+function switchNotices() {
+  const ui = SpreadsheetApp.getUi();
+  if (!admins(staffList()).includes(clean(Session.getEffectiveUser().getEmail()))) { ui.alert('Only an admin can change this.'); return; }
+  const on = setting('notices') === 'off';
+  set('notices', on ? 'on' : 'off');
+  ui.alert(on ? 'Admins now get an email when a form comes in from the website.' : 'Email notices are off.');
+}
+
+// ---- The reading room. An approved researcher reads the approved descriptions that are Public or for approved researchers.
+// Nothing marked Staff only, nothing under such a level, no note, and no name kept private.
+
+const READERS = ['researcher', 'admin', 'staff'];
+const OPENNESS = { Public: 2, 'Approved researchers': 1 };
+function researchRecords() {
+  const byId = new Map(), loose = new Map();
+  open('catalog').rows().filter((r) => r.published).forEach((row) => {
+    let p;
+    try { p = JSON.parse(row.published); } catch (x) { return; }
+    if (!p || p.objectid !== row.objectid) return;
+    // The stricter of what was approved and what the record says now.
+    if ((OPENNESS[row.access_level] || 0) < (OPENNESS[p.access_level] || 0)) p.access_level = row.access_level || 'Staff only';
+    byId.set(p.objectid, p);
+    loose.set(p.objectid, Object.assign({}, p, { access_level: OPENNESS[p.access_level] ? 'Public' : 'Staff only' }));
+  });
+  return new Map([...byId].filter(([id]) => !Rules.hiddenBecause(loose.get(id), loose)));
+}
+
+function reader(me) { if (!READERS.includes(me.role)) throw refuse('role', 'The reading room is for approved researchers.'); }
+
+function research(me) {
+  reader(me);
+  upgrade();
+  return locked(() => {
+    const shown = researchRecords(), pictures = {};
+    const records = [...shown.values()].map((p) => {
+      const out = {};
+      PUBLIC_COLUMNS.forEach((c) => { out[c] = String(p[c] === undefined || p[c] === null ? '' : p[c]); });
+      // It can name the people who gave the material, so it is shown only where the public already reads it.
+      if (out.access_level !== 'Public') out.archival_history = '';
+      if (!shown.has(out.sheet_id)) out.sheet_id = out.frame_no = '';
+      return out;
+    });
+    Rules.publicHeadings(open('heading').rows(), records, (id) => shown.get(id));
+    open('photo').rows().sort((a, b) => (a.added_at < b.added_at ? -1 : 1)).forEach((p) => { if (shown.has(p.parent) && !has(pictures, p.parent)) pictures[p.parent] = p.id; });
+    return { name: me.name, until: me.until || '', records, pictures };
+  });
+}
+
+function researchPicture(me, id) {
+  reader(me);
+  const photo = locked(() => { const p = open('photo').find(id); return p && researchRecords().has(p.parent) ? p : null; });
+  if (!photo) throw photoGone();
+  return { data: photoData(photo) };
 }
 
 // Called by the forms in the Sheet's own window. Google says who is using the Sheet.
@@ -127,6 +213,8 @@ const EXPORTS = ['accession', 'bulk', 'box', 'log', 'catalog'];
 const text = (v) => { if (typeof v !== 'string' || !v || v.length > 300) throw refuse('invalid', 'The request could not be read.'); return v; };
 
 function runCalls(calls, me) {
+  // Researchers have the reading room and nothing else.
+  if (me.role === 'researcher') throw refuse('role', 'Researchers use the reading room.');
   if (!Array.isArray(calls) || !calls.length || calls.length > MAX_CALLS) throw refuse('invalid', 'The request could not be read.');
   upgrade();
   tidy();
@@ -343,7 +431,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '20';
+const LAYOUT = '21';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
@@ -632,8 +720,26 @@ const admins = (list) => Object.keys(list).filter((e) => list[e].role === 'admin
 
 function onStaff(email) {
   const list = staffList(), at = clean(email);
-  if (!at || !has(list, at)) return volunteerWith(at) || (() => { throw refuse('signin', (at || 'This Google account') + ' is not on the staff list. Ask an admin to add it under Staff accounts.'); })();
+  if (!at || !has(list, at)) return outsider(at);
   return { email: at, name: list[at].name, role: list[at].role };
+}
+
+// Not on the staff list: a volunteer, or else an approved researcher.
+function outsider(at) {
+  let volunteer = null, held = null;
+  try { volunteer = volunteerWith(at); } catch (x) { held = x; }
+  const found = volunteer || researcherWith(at);
+  if (found) return found;
+  throw held || refuse('signin', (at || 'This Google account') + ' is not on the staff list. Ask an admin to add it under Staff accounts. Researchers are let in once an admin approves them.');
+}
+
+// Researchers sign in while their entry under Access > Researchers is approved, the terms are signed and the end date has not passed.
+function researcherWith(email) {
+  if (!email) return null;
+  upgrade();
+  const today = new Date().toISOString().slice(0, 10);
+  const r = locked(() => open('researcher').rows().find((x) => clean(x.email) === email && x.status === 'Approved' && x.agreement === 'Signed' && !(x.access_until && x.access_until < today)));
+  return r ? { email, name: r.name, role: 'researcher', until: r.access_until || '' } : null;
 }
 
 // Volunteers sign in through their entry under Manage Volunteers. It is read on every request, so a change there counts at once.
@@ -726,7 +832,7 @@ function sessionUser(session) {
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('PLMA').addItem('Open the archive', 'openArchive').addItem('New accession record', 'openAccession').addItem('Overview', 'openProcessing').addItem('Descriptions', 'openDescriptions').addItem('Volunteer program', 'openProgram')
-    .addSeparator().addItem('Subject headings', 'openHeadings').addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addToUi();
+    .addSeparator().addItem('Subject headings', 'openHeadings').addItem('Import an old inventory', 'openImport').addItem('Staff accounts', 'openStaff').addItem('Set up staff sign-in', 'setupSignIn').addItem('Check the setup', 'checkSetup').addSeparator().addItem('Send me a test notice', 'sendTestNotice').addItem('Email notices on or off', 'switchNotices').addToUi();
 }
 function openArchive() { showForms('home'); }
 function openAccession() { showForms('flow'); }

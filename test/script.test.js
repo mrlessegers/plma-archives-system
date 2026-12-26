@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '20'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '21'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -354,4 +354,42 @@ test('the manual: admins write it, and each chapter says who may read it', () =>
   const { session } = g.post({ fn: 'signIn', idToken: token(g, 'e.e.e', 'read@example.org') }), vol = (...call) => g.post({ session, calls: [call] }).results[0];
   assert.deepEqual(ids(ok(vol('listRecords', 'manual'))), [all]); ok(vol('photos', all));
   for (const c of [['photos', some], ['photoData', pic.id], ['addPhoto', all, 'x', PIC], ['updateRecord', 'manual', all, {}, 1]]) assert.equal(vol(...c).error, 'role', c[0]);
+});
+
+const FORM = { name: 'Made-up Sender', email: 'sender@example.org', purpose: 'A secret made-up reason.', agree: 'Yes, PLMA may use these answers to reply to me' };
+
+test('email notices: admins hear that a form came in, without what was in it', () => {
+  const { g, admin } = ready(), send = (email) => g.post({ fn: 'send', form: 'volunteer', values: { ...FORM, email } });
+  const no = send('sender@example.org').number;
+  assert.equal(g.mail.length, 1); assert.equal(g.mail[0].to, 'owner@example.org');
+  assert.match(g.mail[0].body, new RegExp(`admin/#sent-${no}`)); assert.doesNotMatch(JSON.stringify(g.mail), /secret|Sender|sender@/);
+  send('sender@example.org'); assert.equal(g.mail.length, 1, 'pressed twice');
+  g.failMail = true; assert.equal(send('second@example.org').ok, true, 'a form still arrives when no email can be sent'); g.failMail = false;
+  g.props.set('noticed', JSON.stringify({ day: new Date(g.clock()).toISOString().slice(0, 10), count: 20 }));
+  send('third@example.org'); assert.equal(g.mail.length, 1, 'no more than 20 a day');
+  g.props.delete('noticed'); g.props.set('notices', 'off'); send('fourth@example.org'); assert.equal(g.mail.length, 1);
+  assert.equal(ok(admin('listRecords', 'sent')).length, 4);
+});
+
+test('the reading room: an approved researcher reads what is open to researchers and nothing else', () => {
+  const { g, admin } = ready(), day = (n) => new Date(g.clock() + n * 864e5).toISOString().slice(0, 10);
+  const put = (kind, row) => { const names = g.run(`open('${kind}').names`); g.tabs.get(g.run(`TABS['${kind}'][0]`)).grid.push(names.map((n) => String(row[n] ?? ''))); g.run('opened = null'); };
+  const record = (objectid, part_of, level, access, live = access) => put('catalog', { objectid, part_of, access_level: live, version: '1', status: 'Approved', published: JSON.stringify({ objectid, part_of, level, access_level: access, identifier: objectid, title: 'Made-up ' + objectid, archival_history: 'From a made-up donor', restriction_reason: 'why closed' }) });
+  record('pub', '', 'Fonds', 'Public'); record('res', 'pub', 'File', 'Approved researchers'); record('staff', 'pub', 'File', 'Staff only'); record('under', 'staff', 'Item', 'Public'); record('closed', 'pub', 'File', 'Approved researchers', 'Staff only'); record('loosened', 'pub', 'File', 'Staff only', 'Public');
+  const researcher = (id, email, more) => put('researcher', { id, name: 'Made-up ' + id, email, status: 'Approved', agreement: 'Signed', version: '1', ...more });
+  researcher('R-001', 'ok@example.org'); researcher('R-002', 'late@example.org', { access_until: day(-1) }); researcher('R-003', 'wait@example.org', { status: 'Waiting' }); researcher('R-004', 'unsigned@example.org', { agreement: 'Not yet signed' });
+  const signIn = (i, email) => g.post({ fn: 'signIn', idToken: token(g, `r.r.${i}`, email) });
+  for (const [i, email] of ['late@example.org', 'wait@example.org', 'unsigned@example.org'].entries()) assert.equal(signIn(i, email).error, 'signin', email);
+  const me = signIn(9, 'ok@example.org'); assert.equal(me.role, 'researcher');
+  const got = g.post({ fn: 'research', session: me.session });
+  assert.deepEqual(got.records.map((r) => r.objectid).sort(), ['pub', 'res']);
+  assert.deepEqual(got.records.map((r) => r.archival_history).sort(), ['', 'From a made-up donor']);
+  assert.doesNotMatch(JSON.stringify(got), /why closed/);
+  const file = ok(admin('addPhoto', 'staff', 'Made-up', PIC));
+  assert.equal(g.post({ fn: 'researchPicture', session: me.session, id: file.id }).ok, false);
+  const open = ok(admin('addPhoto', 'res', 'Made-up', PIC));
+  assert.equal(g.post({ fn: 'researchPicture', session: me.session, id: open.id }).data, PIC);
+  for (const call of [['listAccessions'], ['listRecords', 'manual'], ['listRecords', 'collection'], ['photos', 'res'], ['me'], ['createRecord', 'flag', '', {}]]) assert.equal(g.post({ session: me.session, calls: [call] }).error, 'role', call[0]);
+  ok(admin('actRecord', 'researcher', 'R-001', 'end', { note: 'Made up' }, 1));
+  assert.equal(g.post({ fn: 'research', session: me.session }).error, 'signin');
 });

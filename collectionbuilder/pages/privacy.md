@@ -21,13 +21,14 @@ We use your answers to reply to you and to act on what you sent. You agree to th
 ## Who can see it
 
 - Only PLMA's admins see what you send through a form.
+- When a form arrives, the admins get an email that says what kind of form it is, without your details.
 - Your answers are never shown on the public pages.
 - If you become a volunteer, staff and other volunteers see your name on job orders. Your contact details stay with the admins.
 - If we accept your donation, your name goes on the accession record, where only admins see it.
 
 ## When staff and volunteers sign in
 
-Staff and approved volunteers sign in with a Google account. Google sends us the account's email address, name and profile picture. We use only the email address, to check that the person may sign in. We never receive the password or ask for access to Gmail, Drive or contacts.
+Staff, approved volunteers and approved researchers sign in with a Google account. Google sends us the account's email address, name and profile picture. We use only the email address, to check that the person may sign in. We never receive the password or ask for access to Gmail, Drive or contacts.
 
 We keep the name, email address and role of each staff member. We keep each name beside the records that person adds or changes. A sign-in stops working after seven days or on signing out.
 
