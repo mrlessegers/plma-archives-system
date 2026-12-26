@@ -6,7 +6,7 @@ const read = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); retu
 globalThis.PLMA = {
   api: script.dataset.api, base, who: read,
   // The two pages behind the sign-in.
-  home: (area) => base + (area === 'program' ? 'volunteers/' : 'admin/'),
+  home: (area) => base + (area === 'volunteers' ? 'volunteers/' : 'admin/'),
   keep: ({ session, name, role, ends }) => localStorage.setItem(KEY, JSON.stringify({ session, name, role, ends })),
   forget: () => localStorage.removeItem(KEY),
   // Plain text, because Google's scripts cannot answer the question a browser asks before sending JSON to another site.
@@ -21,7 +21,7 @@ globalThis.PLMA = {
 // On the public pages: signed-in staff get a link to the admin pages, and to the form of the record they are reading.
 function links() {
   const me = read(), top = document.querySelector('.plma-out'), id = document.querySelector('meta[name=plma-record]')?.content;
-  if (top) { top.textContent = !me ? 'Sign in' : me.role === 'volunteer' ? 'My job orders' : 'Admin pages'; top.href = !me ? base + 'sign-in.html' : PLMA.home(me.role === 'volunteer' ? 'program' : 'archive'); }
+  if (top) { top.textContent = !me ? 'Sign in' : me.role === 'volunteer' ? 'My job orders' : 'Admin pages'; top.href = !me ? base + 'sign-in.html' : PLMA.home(me.role === 'volunteer' ? 'volunteers' : 'archive'); }
   document.querySelector('.plma-edit')?.remove();
   if (!me || !id || me.role === 'volunteer') return; // volunteers do not edit descriptions
   const a = Object.assign(document.createElement('a'), { className: 'plma-edit btn btn-outline-primary btn-sm mb-3', href: `${base}admin/#form-${id.replaceAll('_', '-')}`, textContent: 'Edit this record' });
