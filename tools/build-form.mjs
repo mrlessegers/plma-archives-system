@@ -33,7 +33,7 @@ async function forSheet() {
   // Google changes `...${ } //` inside a page's scripts, so they are written without backticks.
   const script = await forms('sheet/window.js', PAGES, { format: 'iife', globalName: 'PLMA', supported: { 'template-literal': false }, define: { location: 'plmaPlace' } });
   const css = read('public/style.css').replace(/@font-face\{[^}]*\}\s*/g, '');
-  const fonts = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap';
+  const fonts = 'https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@500;600&display=swap';
   const made = 'Made by tools/build-form.mjs in the plma-archives-system repository. Change it there, not here.';
   fs.mkdirSync(from('sheet/build'), { recursive: true });
   fs.writeFileSync(from('sheet/build/Code.gs'), `// ${made}\n\n${read('sheet/Code.gs')}\n// ---- The rules of the forms, from public/core.js, records.js, arrangement.js, fields.js, defaults.js and collections.js\n\n${rules}`);

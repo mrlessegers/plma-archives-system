@@ -4,25 +4,30 @@ layout: page
 ---
 {%- assign items = site.data[site.metadata] -%}
 <div class="plma-hero">
-    <h1>Explore the collections</h1>
-    <p>Photographs, negatives, documents, books, recordings and flags of the Philippine labor movement. Choose a collection to open its finding aid, or search every record.</p>
-    <form role="search" class="to-search" action="{{ '/search/index.html' | relative_url }}">
-        <input class="form-control" type="search" name="q" aria-label="Search every record" placeholder="Title, place, subject or reference code">
-        <button class="btn btn-light" type="submit">Search</button>
-    </form>
+    <div>
+        <h1>Explore the collections</h1>
+        <p>Photographs, negatives, documents, books, recordings and flags of the Philippine labor movement.</p>
+        <form role="search" class="to-search" action="{{ '/search/index.html' | relative_url }}">
+            <input class="form-control" type="search" name="q" aria-label="Search every record" placeholder="Title, place, subject or reference code">
+            <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+    </div>
+    <img src="{{ '/assets/img/photos-on-table.jpg' | relative_url }}" alt="Piles of photographic prints sorted on a table">
 </div>
+<h2 class="plma-heading">Collections</h2>
 <div class="plma-cards">
     {% for c in site.data.plma-collections %}{% assign mine = items | where: 'collection_code', c.code %}
     <article class="plma-card">
-        <a class="cover" href="{{ '/' | append: c.slug | append: '.html' | relative_url }}" tabindex="-1" aria-hidden="true">{% if c.cover %}<img src="{{ c.cover | relative_url }}" alt="">{% else %}<span>No picture yet</span>{% endif %}</a>
+        <a class="cover" href="{{ '/' | append: c.slug | append: '.html' | relative_url }}" tabindex="-1" aria-hidden="true">{% if c.cover %}<img src="{{ c.cover | relative_url }}" alt="">{% else %}<span>{{ c.code }}</span>{% endif %}</a>
         <div>
             <small>{{ c.identifier }}{% if c.date %} · {{ c.date | plma_date }}{% endif %}</small>
-            <h2><a href="{{ '/' | append: c.slug | append: '.html' | relative_url }}">{{ c.name }}</a></h2>
+            <h3><a href="{{ '/' | append: c.slug | append: '.html' | relative_url }}">{{ c.name }}</a></h3>
             <p>{% if c.described %}{{ c.abstract | default: c.description | truncatewords: 28 }}{% else %}This collection is not described here yet.{% endif %}</p>
             <strong>{% if mine.size == 0 %}No records open yet{% else %}{{ mine | size }} {% if mine.size == 1 %}record{% else %}records{% endif %}{% endif %}</strong>
         </div>
     </article>
     {% endfor %}
+    <a class="plma-all" href="{{ '/browse.html' | relative_url }}">See all records</a>
 </div>
 <h2 class="h4 mt-4">Take part</h2>
 <div class="plma-cards plma-ways">
@@ -31,3 +36,11 @@ layout: page
     <article class="plma-card"><div><h3 class="h5"><a href="{{ '/request.html' | relative_url }}">File a request</a></h3><p>Ask a research question, ask to visit, or ask for something to be taken down.</p></div></article>
 </div>
 {% if items.size > 0 %}<div class="mt-4">{% include index/featured-terms.html field="subject" title="Subjects used most" btn-color="outline-primary" max=8 %}</div>{% endif %}
+<div class="plma-about">
+    <img src="{{ '/assets/img/photo-in-hand.jpg' | relative_url }}" alt="Two hands holding a colour photograph of people with placards">
+    <div>
+        <h2>About the archive</h2>
+        <p>Who keeps these records, and where to find the archive.</p>
+        <a class="btn btn-outline-primary" href="{{ '/about.html' | relative_url }}">Read about the archive</a>
+    </div>
+</div>
