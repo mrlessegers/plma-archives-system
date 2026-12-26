@@ -149,11 +149,30 @@ function runCall(call, me, core) {
   // Only the answers the forms give are passed on. The first is always the name of something, except for a new accession.
   if (known.count && name !== 'createAccession') args[0] = text(args[0]);
   const result = locked(() => {
+    // Staff never saw who gave the material, so what an admin saved there stays.
+    if (me.role !== 'admin' && name === 'updateAccession') args[1] = Object.assign({}, args[1], keptOutside(open('accession').find(args[0])));
     if (args[0] === 'sent' && args[2] === 'accept') { const r = open('sent').find(text(args[1])); if (r && r.kind === 'Volunteer') oneName(r.name, r.email, ''); }
     if (args[0] === 'volunteer' && ['createRecord', 'updateRecord'].includes(name)) { const p = args[2] || {}; oneName(p.name, p.email, name === 'updateRecord' ? args[1] : ''); }
     return core[name](...args.slice(0, known.count));
   });
-  return me.role !== 'admin' && args[0] === 'volunteer' ? hidePersonal(name, result) : result;
+  if (me.role === 'admin') return result;
+  return hideOutsiders(args[0] === 'volunteer' ? hidePersonal(name, result) : result);
+}
+
+// Who people outside the team are is for admins. Staff work with the accessions without the donor's name, who handed the material
+// over or who kept it before, also where a flag or a download would repeat them.
+const FROM_OUTSIDE = ['source_name', 'immediate_source', 'custodial_history'];
+const KEPT = 'Kept by admins';
+const keptOutside = (r) => { const out = {}; FROM_OUTSIDE.forEach((k) => { out[k] = (r && r[k]) || ''; }); return out; };
+function hideOutsiders(value) {
+  if (Array.isArray(value)) return value.map(hideOutsiders);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  Object.keys(value).forEach((k) => {
+    const secret = value[k] && (FROM_OUTSIDE.includes(k) || (k === 'about_title' && value.about_kind === 'accession'));
+    out[k] = secret ? KEPT : hideOutsiders(value[k]);
+  });
+  return out;
 }
 
 // ---- A volunteer sign-in: job orders, their own reports, the inventory forms, digitization, and photo indexing up to review. What is not named here is refused.
@@ -305,7 +324,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '17';
+const LAYOUT = '18';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],

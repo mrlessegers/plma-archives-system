@@ -91,7 +91,7 @@ test('saving: names, versions, mistakes, and two people at once', () => {
   const { g, admin, staff } = ready(), no = ok(admin('createAccession', { ...ACC, source_name: '+63 912', updated_by: 'Someone Else' })), row = () => ok(admin('getAccession', no)).acc;
   assert.equal(row().source_name, '+63 912'); assert.equal(row().updated_by, 'Test Admin'); assert.equal(row().created_by, 'Test Admin');
   assert.ok(admin('createAccession', {}).errors.collection_code); assert.equal(admin('getAccession', '1999.001').error, 'refused');
-  ok(staff('updateAccession', no, { ...ACC, source_name: 'New' }, 1)); assert.match(admin('updateAccession', no, { ...ACC, source_name: 'Old' }, 1).message, /Someone else saved/);
+  ok(staff('updateAccession', no, { ...ACC, source_name: 'New', extent_received: '9 boxes' }, 1)); assert.equal(row().source_name, '+63 912'); assert.match(admin('updateAccession', no, { ...ACC, source_name: 'Old' }, 1).message, /Someone else saved/);
   assert.equal(row().version, 2); assert.equal(row().updated_by, 'Test Staff');
   ok(admin('act', no, 'note', 'Hello', null)); assert.equal(ok(admin('getAccession', no)).log.at(-1).notes, 'Hello');
   assert.match(admin('act', no, 'note', null, null).message, /short note/);
@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '17'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '18'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -308,4 +308,16 @@ test('a sheet from version 14 gets the new tab and columns once', () => {
   for (const n of ['kind', 'visit_on', 'contact']) assert.ok(names('request').includes(n), n);
   assert.equal(names('takedown').filter((n) => n === 'contact').length, 1); assert.ok(names('sent').includes('received_at'));
   g.run("PropertiesService.getScriptProperties().setProperty('layout', '14')"); const before = names('takedown').length; ok(admin('listRecords', 'takedown')); assert.equal(names('takedown').length, before);
+});
+
+test('staff and volunteers never learn who people outside the team are', () => {
+  const { staff, admin } = ready(), no = ok(admin('createAccession', { ...ACC, source_name: 'Made-up Donor', immediate_source: 'Made-up Relative', custodial_history: 'Made-up House' }));
+  const seen = () => JSON.stringify([staff('listAccessions'), staff('getAccession', no), staff('exportRows', 'accession'), staff('listRecords', 'flag')]);
+  ok(staff('createRecord', 'flag', '', { about: no, flag: 'For Corrections', reason: 'Made-up reason' }));
+  assert.doesNotMatch(seen(), /Made-up (Donor|Relative|House)/); assert.match(seen(), /Kept by admins/);
+  const acc = ok(staff('getAccession', no)).acc;
+  ok(staff('updateAccession', no, { ...acc, extent_received: '2 boxes' }, acc.version));
+  const kept = ok(admin('getAccession', no)).acc;
+  assert.deepEqual([kept.source_name, kept.immediate_source, kept.custodial_history, kept.extent_received], ['Made-up Donor', 'Made-up Relative', 'Made-up House', '2 boxes']);
+  for (const kind of ['researcher', 'request', 'takedown', 'sent', 'copy', 'permission', 'retrieval']) for (const call of [['listRecords', kind], ['exportRows', kind]]) assert.equal(staff(...call).error, 'role', call.join());
 });
