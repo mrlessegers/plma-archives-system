@@ -135,7 +135,8 @@
 "restrictions",
 "monitoring",
 "encoded_by",
-"encode_date"
+"encode_date",
+"entry_no"
 ]
 },
 {
@@ -301,6 +302,52 @@
 "gaps",
 "approved_by",
 "approved_at",
+"updated_by",
+"updated_at",
+"version",
+"storage"
+]
+},
+{
+"tab": "Arrangement list",
+"kind": "place",
+"key": "id",
+"columns": [
+"id",
+"parent",
+"goes_to",
+"to_check",
+"see_also",
+"note",
+"working_folder",
+"staging_box",
+"moved_by",
+"moved_on",
+"file",
+"updated_by",
+"updated_at",
+"version"
+]
+},
+{
+"tab": "Final files",
+"kind": "file",
+"key": "id",
+"columns": [
+"id",
+"parent",
+"series",
+"number",
+"status",
+"objectid",
+"title",
+"date",
+"extent",
+"folders",
+"storage_box",
+"scope",
+"access_note",
+"notes",
 "updated_by",
 "updated_at",
 "version"

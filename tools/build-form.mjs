@@ -18,7 +18,7 @@ const ourStore = { name: 'our-store', setup: (b) => b.onResolve({ filter: /^\.\/
 const forms = (entry, pages, options) => bundle(entry, { minify: true, lineLimit: 400, plugins: [ourStore], ...options, define: { PLMA_PUBLIC_PAGES: JSON.stringify(pages), ...options.define } });
 
 // Google's scripts answer before a promise would, so the rules lose every async and await. Nothing in them really waits.
-const atOnce = { name: 'at-once', setup: (b) => b.onLoad({ filter: /public[\\/](core|records)\.js$/ }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8').replace(/\b(async|await)\s+(?=[\w(\[{])/g, '') })) };
+const atOnce = { name: 'at-once', setup: (b) => b.onLoad({ filter: /public[\\/](core|records|arrangement)\.js$/ }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8').replace(/\b(async|await)\s+(?=[\w(\[{])/g, '') })) };
 
 async function forSite(folder) {
   fs.mkdirSync(folder, { recursive: true });
@@ -36,7 +36,7 @@ async function forSheet() {
   const fonts = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap';
   const made = 'Made by tools/build-form.mjs in the plma-archives-system repository. Change it there, not here.';
   fs.mkdirSync(from('sheet/build'), { recursive: true });
-  fs.writeFileSync(from('sheet/build/Code.gs'), `// ${made}\n\n${read('sheet/Code.gs')}\n// ---- The rules of the forms, from public/core.js, records.js, fields.js, defaults.js and collections.js\n\n${rules}`);
+  fs.writeFileSync(from('sheet/build/Code.gs'), `// ${made}\n\n${read('sheet/Code.gs')}\n// ---- The rules of the forms, from public/core.js, records.js, arrangement.js, fields.js, defaults.js and collections.js\n\n${rules}`);
   fs.writeFileSync(from('sheet/build/Form.html'), `<!DOCTYPE html>\n<!-- ${made} -->\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<link rel="stylesheet" href="${fonts.replaceAll('&', '&amp;')}">\n<style>\n${css}</style>\n</head>\n<body>\n${read('sheet/body.html')}<script>\n${script}</script>\n</body>\n</html>\n`);
   fs.copyFileSync(from('sheet/appsscript.json'), from('sheet/build/appsscript.json'));
 }

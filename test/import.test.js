@@ -94,14 +94,14 @@ test('a Sheet from before gets the new folder columns at the end, and its rows s
   const before = JSON.stringify(tab.grid); g.run("set('layout', '2')");
   const r = ok(call('listRecords', 'folder'));
   assert.equal(JSON.stringify(tab.grid.map((x) => x.slice(0, at))), before);
-  assert.deepEqual([...tab.grid[1].slice(at)], ['holds', 'folder_title', 'doc_type', 'doc_count', 'time_value', 'retention_period', 'restrictions', 'monitoring', 'encoded_by', 'encode_date']);
+  assert.deepEqual([...tab.grid[1].slice(at)], ['holds', 'folder_title', 'doc_type', 'doc_count', 'time_value', 'retention_period', 'restrictions', 'monitoring', 'encoded_by', 'encode_date', 'entry_no']);
   assert.deepEqual([r[0].theme, r[0].notes, r[0].holds || ''], ['A', 'Kept', '']);
 });
 
 test('photographs with their own entry: a new tab, one run of numbers, import and undo', () => {
-  const { g, call, send } = ready(), columns = [...g.tabs.get('Individual photographs').grid[1]]; g.tabs.delete('Individual photographs'); g.run("set('layout', '3')");
+  const { g, call, send } = ready(), made = ['Individual photographs', 'Arrangement list', 'Final files'], columns = made.map((t) => [...g.tabs.get(t).grid[1]]); made.forEach((t) => g.tabs.delete(t)); g.run("set('layout', '3')");
   assert.equal(ok(call('createRecord', 'print', 'KMU-BOX-001', { description: 'Sample' })), 'KMU-BOX-001-0001');
-  assert.deepEqual([...g.tabs.get('Individual photographs').grid[1]], columns);
+  assert.deepEqual(made.map((t) => [...g.tabs.get(t).grid[1]]), columns); assert.ok(made.every((t) => g.tabs.get(t).grid[0].every(Boolean)), 'every column has a question');
   assert.deepEqual(guess('print', ['Box', 'Title', 'Caption', 'Date', 'Photographer']), ['*box', 'description', 'label_text', 'date', 'photographer']);
   const s = send('print', [{ box: '1', data: { description: 'Second', theme: 'A' } }]); assert.deepEqual(ok(call('importRows', s)).ids, ['KMU-BOX-001-0002']);
   assert.equal(ok(call('undoImport', s.batch)).removed, 1);

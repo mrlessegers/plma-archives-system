@@ -190,7 +190,7 @@ export const FOLDER = [
     { name: 'people', label: 'Personalities / Organizations of Note', type: 'heading', heads: 'people', many: true, more: [PAPERS] },
     WANTED,
     { name: 'photo_count', label: 'No. of Photographs', type: 'int', only: [PHOTOS, BOTH] },
-    { name: 'year', label: 'Year', type: 'text', more: [PAPERS], hint: '1986, 198X, or ud for undated.' },
+    { name: 'year', label: 'Year', type: 'text', more: [PAPERS], hint: '1986, 198X, 1990-1994, or ud for undated.' },
     { name: 'month', label: 'Month', type: 'text', more: [PAPERS], hint: 'AUG, a range such as AUG-SEP, or ud.' },
     { name: 'day', label: 'Day', type: 'text', more: [PAPERS], hint: '20, 11-12, various or ud.' },
     { name: 'enclosure_label', label: 'Label on Original Enclosure', type: 'text', more: [PAPERS], hint: 'Copy it exactly. Leave blank if there is none.' },
@@ -198,6 +198,7 @@ export const FOLDER = [
     { name: 'monitoring', label: 'Status', type: 'select', options: ['Not started', 'In progress', 'Partial', 'Completed', 'For reprocessing'], only: [PAPERS, BOTH] },
     { name: 'sorted_by', label: 'Sorted By', type: 'text', hint: 'Initials.' },
     { name: 'sort_date', label: 'Sort Date', type: 'date' },
+    { name: 'entry_no', label: 'Entry No.', type: 'text', auto: true },
     { name: 'encoded_by', label: 'Encoded By', type: 'text', auto: true },
     { name: 'encode_date', label: 'Encode Date', type: 'date', auto: true },
     { name: 'notes', label: 'Archivist Notes', type: 'area', more: [PAPERS] },
@@ -339,6 +340,19 @@ export const DIGI = [
 
 // ---- Arrangement: one survey row for each box. The processing plan itself is in public/records.js.
 export const DECISIONS = ['Keep as it is', 'Low value: sample or reappraise', 'Candidate for deaccession', 'Move to the library'];
+// One final file: a folder, or several, with everything about one event or activity.
+export const FILE = [
+  { title: 'File', std: 'ISAD(G)', fields: [
+    { name: 'title', label: 'Title', type: 'text', required: true, hint: 'A formal title goes in quotes. A title you made up goes in [square brackets].' },
+    { name: 'date', label: 'Dates', type: 'text', hint: 'Blank: worked out from the groups. Or 1986, 1996-04-29/1996-05-09.' },
+    { name: 'extent', label: 'Extent', type: 'text', hint: 'Blank: counted from the groups.' },
+    { name: 'folders', label: 'Number of folders', type: 'int', hint: 'More than 1 if the file is split. Split it only between separators.' },
+    { name: 'storage_box', label: 'Permanent box', type: 'text', hint: 'A new number, such as KMU-B01.' },
+    { name: 'scope', label: 'Scope and content', type: 'area' },
+    { name: 'access_note', label: 'Access note', type: 'text', hint: 'Such as graphic images. Staff only.' },
+    { name: 'notes', label: 'Notes and related files', type: 'area' },
+  ] },
+];
 export const SURVEY = [
   { title: 'Box survey', fields: [
     { name: 'outline', label: 'Rough outline: kinds of material, amounts, date range', type: 'area' },
@@ -476,7 +490,7 @@ export const INDEX = [
   { title: 'Rights and access', fields: pick('rightsstatement', 'access_level', 'restriction_reason') },
 ];
 
-export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
+export const FORMS = { accession: ACCESSION, bulk: BULK, box: BOX, catalog: CATALOG, folder: FOLDER, sheet: SHEET, av: AV, object: OBJECT, print: PRINT, treat: TREAT, digi: DIGI, survey: SURVEY, file: FILE, job: JOB, progress: PROGRESS, handover: HANDOVER, final: FINAL,
   volunteer: VOLUNTEER, site: SITE, guide: GUIDE, researcher: RESEARCHER, request: REQUEST, home: HOME, index: INDEX, index_sheet: INDEX.filter((s) => s.title !== 'Link to its negative') };
 export const fieldsOf = (form) => FORMS[form].flatMap((s) => s.fields);
 
@@ -487,6 +501,7 @@ const isDate = (v) => {
   return !isNaN(d) && d.toISOString().slice(0, 10) === v;
 };
 
+const SPAN = /^(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?)(\/(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?))?$/;
 // The answers a document folder still needs, because it came from an import or from before they were asked.
 export const unanswered = (form, r) => fieldsOf(form).filter((f) => f.later && isRequired(f, r) && !r[f.name]);
 
@@ -515,7 +530,7 @@ export function check(form, input) {
     && data.date_earliest.slice(0, 4).replace('X', '0') > data.date_latest.slice(0, 4).replace('X', '9')) errors.date_latest = 'This is before the earliest date.';
   if (form === 'catalog') {
     if (data.record_code && !/^[A-Za-z0-9]{1,12}$/.test(data.record_code)) errors.record_code = 'Use up to 12 letters and numbers, with no spaces or marks.';
-    if (data.date && !/^(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?)(\/(\d{3}[\dX]|\d{4}-(0[1-9]|1[0-2])(-\d{2})?))?$/.test(data.date)) errors.date = 'Use 1986, 198X, 1986-05-01 or a span such as 1986/1992.';
+    if (data.date && !SPAN.test(data.date)) errors.date = 'Use 1986, 198X, 1986-05-01 or a span such as 1986/1992.';
     if (data.level === 'Item' && !data.record_type) errors.record_type = 'Say what the item is.';
     if (data.record_type === 'Contact sheet' && data.level !== 'File') errors.level = 'A contact sheet is described as a File.';
     if (data.record_type === 'Contact sheet' && !data.digitization_status.startsWith('Scanned')) errors.digitization_status = 'Scan the contact sheet first, then describe it.';
@@ -533,6 +548,7 @@ export function check(form, input) {
   if (form === 'treat' && !data.treatment) errors.treatment = 'Pick at least one. Use "Checked only" if nothing was done.';
   if (form === 'folder' && data.time_value === 'Permanent') { data.retention_period = 'Permanent'; delete errors.retention_period; }
   if (form === 'folder' && data.time_value === 'Temporary' && !/\S/.test(data.retention_period.replace(/^permanent$/i, ''))) errors.retention_period = 'Say how long a temporary record is kept.';
-  if (form === 'folder' && data.year && !/^(\d{3}[\dX]|ud)$/i.test(data.year)) errors.year = 'Use 1986, 198X or ud.';
+  if (form === 'folder' && data.year && !/^(\d{3}[\dX]|u\.?d\.?|\d{4} ?[-\u2013/] ?\d{4})$/i.test(data.year)) errors.year = 'Use 1986, 198X, 1990-1994 or ud.';
+  if (form === 'file' && data.date && !SPAN.test(data.date)) errors.date = 'Use 1986, 198X, 1986-05-01 or a span such as 1986/1992.';
   return { data, errors };
 }

@@ -12,7 +12,7 @@ const HEAD = 2; // Row 1 is the question, row 2 the column's name. Records start
 const TABS = {
   accession: ['Accessions', 'accession_no'], bulk: ['Bulk counts', 'accession_no'], box: ['Boxes', 'container_id'],
   folder: ['Folders', 'id'], sheet: ['Contact sheets', 'id'], av: ['Tapes and discs', 'id'], object: ['Items', 'id'], print: ['Individual photographs', 'id'],
-  survey: ['Box surveys', 'id'], plan: ['Processing plans', 'id'], treat: ['Preservation', 'id'], digi: ['Digitization', 'id'],
+  survey: ['Box surveys', 'id'], plan: ['Processing plans', 'id'], place: ['Arrangement list', 'id'], file: ['Final files', 'id'], treat: ['Preservation', 'id'], digi: ['Digitization', 'id'],
   catalog: ['Descriptions', 'objectid'], job: ['Job orders', 'id'], report: ['Reports', 'id'], volunteer: ['Volunteers', 'id'],
   site: ['Locations', 'id'], guide: ['Guides', 'id'], researcher: ['Researchers', 'id'], request: ['Requests', 'id'],
   home: ['Home page', 'id'], heading: ['Subject headings', 'id'], photo: ['Photos', 'id'], log: ['Accession log', 'id'], history: ['Description log', 'id'], event: ['Other log', 'id'],
@@ -86,7 +86,7 @@ const CALLS = {
   createRecord: rule(3, (kind) => ADMIN_KINDS.includes(kind)), updateRecord: rule(4, (kind) => ADMIN_KINDS.includes(kind)),
   actRecord: rule(5, (kind, id, key) => ADMIN_KINDS.includes(kind) && !(kind === 'job' && JOB_STEPS.includes(key))),
   getPlan: rule(1, 'staff'), savePlan: rule(3, 'staff'), actPlan: rule(4, (code, key) => key !== 'submit'),
-  describeSeries: rule(1, 'staff'), saveSurvey: rule(3, 'staff'), indexPhoto: rule(3, 'staff'),
+  describeSeries: rule(1, 'staff'), arrange: rule(3, 'staff'), saveSurvey: rule(3, 'staff'), indexPhoto: rule(3, 'staff'),
 };
 const OWN_CALLS = {
   me: { who: 'staff', run: (me) => ({ name: me.name, role: me.role }) },
@@ -216,11 +216,12 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '4';
+const LAYOUT = '5';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],
-    ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date']],
+    ['monitoring', 'Status (monitoring)'], ['encoded_by', 'Encoded By'], ['encode_date', 'Encode Date'], ['entry_no', 'Entry No.']],
+  plan: [['storage', 'Where the permanent boxes are']],
   av: [['wanted', 'Headings waiting for an admin']],
   catalog: [['theme', 'General Theme'], ['sub_theme', 'Sub-Theme'], ['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin']],
 };
@@ -228,12 +229,15 @@ const HEADING_TAB = [['id', 'Heading ID'], ['kind', 'Kind'], ['heading', 'Headin
   ['updated_by', 'Changed by'], ['updated_at', 'Changed at'], ['version', 'Version']];
 const FIRST_SUB_THEMES = ['Protest', 'Event documentation', 'Meeting or conference', 'Strike or picket', 'Portrait', 'Cultural activity']; // what the folder form offered before
 
-// The tab for photographs with their own entry, worded like the form.
-function printColumns() {
-  const asked = {}, own = { id: 'Photograph ID', parent: 'Box', collection_code: 'Collection', accession_no: 'Accession', status: 'Status', objectid: 'Description ID', wanted: 'Headings waiting for an admin', removed_why: 'Why it was removed', updated_by: 'Changed by', updated_at: 'Changed at', version: 'Version' };
-  Rules.fieldsOf('print').forEach((f) => { asked[f.name] = f.label; });
-  const names = ['id', 'parent', 'collection_code', 'accession_no', 'status'].concat(Object.keys(asked), ['objectid', 'removed_why', 'updated_by', 'updated_at', 'version']);
-  return names.map((n) => [n, own[n] || asked[n]]);
+// The columns of a tab that this script makes, worded like its form.
+const OWN_WORDS = { id: 'ID', parent: 'Belongs to', collection_code: 'Collection', accession_no: 'Accession', status: 'Status', objectid: 'Description ID', wanted: 'Headings waiting for an admin', removed_why: 'Why it was removed', updated_by: 'Changed by', updated_at: 'Changed at', version: 'Version',
+  goes_to: 'Series it goes to (ID)', to_check: 'To check', see_also: 'Cross-reference (series ID)', note: 'Note', working_folder: 'Working folder', staging_box: 'Staging box', moved_by: 'Moved by', moved_on: 'Moved on', file: 'Final file', series: 'Series (ID)', number: 'File number' };
+function columnsOf(kind) {
+  const asked = {};
+  if (kind !== 'place') Rules.fieldsOf(kind).forEach((f) => { asked[f.name] = f.label; });
+  const start = kind === 'print' ? ['id', 'parent', 'collection_code', 'accession_no', 'status'] : ['id', 'parent'], end = (kind === 'print' ? ['objectid', 'removed_why'] : []).concat('updated_by', 'updated_at', 'version');
+  const names = start.concat(kind === 'print' ? Object.keys(asked) : Rules.recordCols(kind).filter((n) => !start.includes(n) && !end.includes(n)), end);
+  return names.map((n) => [n, asked[n] || OWN_WORDS[n]]);
 }
 
 function upgrade() {
@@ -250,7 +254,7 @@ function upgrade() {
       if (t.tab.getMaxColumns() < at + missing.length) t.tab.insertColumnsAfter(t.tab.getMaxColumns(), at + missing.length - t.tab.getMaxColumns());
       label(t.tab, at + 1, missing);
     });
-    [[title, HEADING_TAB], [TABS.print[0], printColumns()]].forEach(([name, columns]) => {
+    [[title, HEADING_TAB], [TABS.print[0], columnsOf('print')], [TABS.place[0], columnsOf('place')], [TABS.file[0], columnsOf('file')]].forEach(([name, columns]) => {
       const tab = book.getSheetByName(name) || book.insertSheet(name);
       if (tab.getLastRow() < HEAD) { if (tab.getMaxColumns() < columns.length) tab.insertColumnsAfter(tab.getMaxColumns(), columns.length - tab.getMaxColumns()); label(tab, 1, columns); tab.setFrozenRows(HEAD); }
     });

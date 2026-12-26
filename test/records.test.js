@@ -5,6 +5,7 @@ import { practiceRepo } from '../public/store.js';
 import { weekday, seriesTree } from '../public/records.js';
 import { site, ACC, BULK, BOX, step, memoryDb } from './helpers.js';
 
+import { fileCode, groupsOf, readSeries } from '../public/arrangement.js';
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 async function ready() {
   const s = site(), { call } = s, P = '/admin/api/accessions/2026.001';
@@ -66,18 +67,38 @@ test('arrangement: nothing is assigned before an admin approves the plan', async
   assert.equal((await save({ level: '3' })).status, 422, 'locked while it waits');
   assert.equal((await call('POST', U + '/series', {})).status, 422);
   assert.equal((await act('approve')).status, 200);
-  assert.equal((await save({ assign: JSON.stringify({ [B]: 'zzz' }) })).status, 422);
-  assert.equal((await save({ assign: JSON.stringify({ [B]: 'c' }) })).status, 200);
-  assert.deepEqual(seriesTree(await plan()).map((n) => n.ref), ['Series I.', 'Series II.', 'Series II.A.']);
+  assert.deepEqual(seriesTree(await plan()).map((n) => n.ref), ['S1', 'S2', '2.1']);
+  const go = async (action, input) => call('POST', U + '/arrange', { action, input }), ok = async (...a) => { const r = await go(...a); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.result; }, no = async (...a) => assert.equal((await go(...a)).status, 422, JSON.stringify(a));
+  assert.equal((await add('folder', B, { ...FOLDER, year: '1990-1994' })).status, 201);
+  for (const [year, month] of [['1987', 'AUG'], ['1986', 'MAY'], ['1988', '']]) await add('folder', B, { ...FOLDER, year, month, record_group: '009', enclosure_label: 'Sample label' });
+  const parts = async () => (await call('GET', U)).body, groups = async () => groupsOf(await parts()), [F1, F2, F3, F4] = ['1', '2', '3', '4'].map((n) => `${B}-F0${n}`);
+  assert.deepEqual((await groups()).map((g) => [g.id, g.dated, g.date]), [[F1, false, ''], [F2, true, '1987-08'], [F3, true, '1986-05'], [F4, true, '1988']], 'a range waits for the later pass');
+  await no('place', { ids: [F2], data: { goes_to: 'zzz' } }); await no('place', { ids: ['KMU-BOX-009-F01'], data: { goes_to: 'c' } });
+  await ok('place', { ids: [F2, F3, F4], data: { goes_to: 'c', to_check: 'Yes' } }); await no('move', { ids: [F2] });
+  await ok('place', { ids: [F2, F3, F4], data: { to_check: '', working_folder: 'A', see_also: 'a' } }); await no('move', { ids: [F2] });
+  await ok('place', { ids: [F2, F3, F4], data: { staging_box: 'Staging 2.1' } }); await no('file', { ids: [F2], data: { title: 'Too soon' } });
+  await ok('move', { ids: [F2, F3, F4], by: 'AB' }); await no('place', { ids: [F2], data: { goes_to: 'a' } });
+  assert.ok(await ok('file', { ids: [F4], data: { title: 'Last' } })); const id = await ok('file', { ids: [F2, F3], data: { title: '[Sample event]' } }); await no('file', { ids: [F2], data: { title: 'Twice' } }); await no('move', { ids: [F2], undo: true });
+  const file = async () => (await parts()).files.find((f) => f.id === id); assert.equal((await file()).number, '020'); await ok('number', { series: 'c' }); assert.equal((await file()).number, '010', 'by date');
+  assert.equal(fileCode('KMU', seriesTree(await plan())[2], await file()), 'PH PLMA KMU-S2.1-010');
+  assert.ok((await go('file', { id, data: { ...(await file()), storage_box: '001' } })).body.errors.storage_box); await ok('file', { id, data: { ...(await file()), storage_box: 'KMU-B01' } });
+  await no('storage', { box: 'KMU-B09', place: 'x' }); await ok('storage', { box: 'KMU-B01', place: 'Shelf 1' }); await no('describe', { series: 'c' });
   assert.equal((await call('POST', U + '/series', {})).status, 422, 'the collection is not described yet');
   await call('POST', '/admin/api/catalog', { parent: 'KMU', data: { level: 'Fonds', record_code: 'KMU', title: 'KMU', access_level: 'Staff only' } });
   assert.equal((await call('POST', U + '/series', {})).body.made, 3);
   assert.equal((await call('POST', U + '/series', {})).body.made, 0, 'not made twice');
-  assert.equal((await call('GET', '/admin/api/catalog/kmu_s2_a')).body.rec.current_location, B);
+  assert.equal(await ok('describe', { series: 'c' }), 2); assert.equal(await ok('describe', { series: 'c' }), 0); await no('number', { series: 'c' }); await no('unfile', { id });
+  const d = (await call('GET', '/admin/api/catalog/kmu_s2_1_010')).body.rec; assert.deepEqual([d.level, d.date, d.extent, d.current_location, d.access_level], ['File', '1986-05/1987-08', '24 photographic prints', 'KMU-B01', 'Staff only']); assert.match(d.archival_history, /001-009; 001-009\.\n.*"Sample label"/);
   assert.equal((await act('reopen', 'New series')).status, 200);
   assert.equal((await save({ series: '[{"id":"x","parent":"gone","title":"T"}]' })).status, 422);
+  assert.equal((await save({ series: JSON.stringify([{ id: 'b', title: 'Events' }, { id: 'c', parent: 'b', title: 'Strikes' }]) })).status, 422, 'files carry the numbers');
+  assert.equal((await save({ series: JSON.stringify([...JSON.parse(series), { id: 'd', title: 'New', first: '1' }]) })).status, 200);
+  await no('place', { ids: [F1], data: { goes_to: 'c' } });
   assert.equal((await call('GET', '/admin/api/plans/NOPE')).status, 404);
-  void add;
+});
+test('a pasted list of series', () => {
+  const { nodes, skipped } = readSeries('- **S1 Sample one**\n  - 1.1 First, part\n  - 1.2 Second\n- S2 Two — one file each\n3. Three\nno number');
+  assert.deepEqual(seriesTree({ series: JSON.stringify(nodes) }).map((n) => n.ref + ' ' + n.title), ['S1 Sample one', '1.1 First, part', '1.2 Second', 'S2 Two — one file each', 'S3 Three']); assert.deepEqual(skipped, ['no number']);
 });
 test('photo indexing: the inventory entry, the scan and the review are tied together', async () => {
   const { call, add, rec } = await ready();

@@ -3,12 +3,13 @@
 // Used by the website's server and by the practice copy, like public/core.js. Every record here has an `id` and a `parent`.
 import { COLLECTIONS, DAYS, SLOTS, fieldsOf } from './fields.js';
 import { GUIDES, SITES } from './defaults.js';
+import { makeArrangement, seriesTree } from './arrangement.js';
 
 // `parent` is what a record hangs on: a box ID, a collection code, a job, or nothing.
 export const KINDS = {
   folder: { label: 'Folder', on: 'box' }, sheet: { label: 'Contact sheet', on: 'box' }, av: { label: 'Tape or disc', on: 'box' }, object: { label: 'Item', on: 'box' }, print: { label: 'Photograph', on: 'box' },
   treat: { label: 'Preservation work', on: 'box' }, digi: { label: 'Digitization', on: 'box' },
-  survey: { label: 'Box survey' }, plan: { label: 'Processing plan' },
+  survey: { label: 'Box survey' }, plan: { label: 'Processing plan' }, place: { label: 'Arrangement entry' }, file: { label: 'Final file' },
   job: { label: 'Job order' }, report: { label: 'Report' }, volunteer: { label: 'Volunteer' }, site: { label: 'Location' }, guide: { label: 'Guide' },
   researcher: { label: 'Researcher' }, request: { label: 'Request' }, home: { label: 'Home page' },
 };
@@ -36,24 +37,17 @@ export const PREP = [['Set up the workspace', 'Clean table, no mixing with other
 export const FINISH = [['Rehouse only as needed', 'Replace broken boxes and folders. Score folders. Fill boxes so nothing slumps.'], ['Folder labels', 'Title and date at the upper left; box.folder at the upper right.'], ['Separate restricted material', 'A box of its own with a pink RESTRICTED label, and each folder marked until the date.'], ['Separate audiovisual and digital media', 'Move to their own boxes and fill in a separation sheet for each removal.'], ['Missing material', 'Add a note at the lowest level of description. Do not delete the listing.'], ['Box labels and barcodes', 'Remove old labels. Two barcodes on each box and one on the offsite list.'], ['Update locations', 'Box and shelf locations recorded in the system.'], ['Approval', 'An archivist approves the descriptions, and those marked Public join the public pages.']];
 export const LEVELS_OF_WORK = [
   { n: '1', title: 'Level 1 · collection level', desc: 'Collection record. Container list is optional.', arr: 'None. Folder loose items in broad groups only.', av: 'Housed, counted and described at collection level.' },
-  { n: '2', title: 'Level 2 · by box', desc: 'Collection record with a box list, or a box list under each series.', arr: 'Rough sort of folders to unite series, if needed.', av: 'Arranged roughly, counted, housed, each piece listed.' },
-  { n: '3', title: 'Level 3 · folders', desc: 'Multilevel record with a folder list, or ranges of alike boxes.', arr: 'Folders may be moved within series, not required.', av: 'Arranged in series, counted and housed; described after digitization.' },
+  { n: '2', title: 'Level 2 · by box', desc: 'Collection record with a box list, or a box list under each series.', arr: 'Rough sort of the groups to unite each series.', av: 'Arranged roughly, counted, housed, each piece listed.' },
+  { n: '3', title: 'Level 3 · folders', desc: 'Multilevel record with a folder list, or ranges of alike boxes.', arr: 'Groups go to series and sub-series, and become files in date order.', av: 'Arranged in series, counted and housed; described after digitization.' },
 ];
 // Hours for each linear foot, by level and by the condition and order of the material.
 export const HOURS = { 1: { poor: [1, 3], avg: [1, 2], exc: [1, 1] }, 2: { poor: [4, 8], avg: [3, 6], exc: [2, 4] }, 3: { poor: [9, 14], avg: [7, 11], exc: [5, 8] } };
 export const RATINGS = [['Physical condition', 'State of the materials and how fast they may decline in this storage.'], ['Quality of housing', 'Boxes and folders: archival, suited to the contents, clearly labeled.'], ['Physical access', 'How well the arrangement lets people reach the material.'], ['Intellectual access', 'How good and how findable the description is.'], ['Research value', 'Combined interest and quality, rated for the whole collection.']];
 const PLAN_ALWAYS = ['prep', 'finish', 'ratings', 'created_by_whom', 'gaps'];
+const PLACE = ['goes_to', 'to_check', 'see_also', 'note', 'working_folder', 'staging_box', 'moved_by', 'moved_on', 'file'];
+const PLAN_OTHER = ['storage'];
 const PLAN_DRAFT = ['level', 'order_state', 'feet', 'order_note', 'series'];
-const ROMAN = (n) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((out, [v, r]) => { while (n >= v) { out += r; n -= v; } return out; }, '');
-// The series in order, each with its number: Series I., Series II.A. `code` is its short code in the reference code.
-export function seriesTree(plan) {
-  const nodes = parse(plan?.series, []), out = [];
-  nodes.filter((n) => !n.parent).forEach((s, i) => {
-    out.push({ ...s, ref: `Series ${ROMAN(i + 1)}.`, code: `S${i + 1}`, depth: 0 });
-    nodes.filter((n) => n.parent === s.id).forEach((c, k) => out.push({ ...c, ref: `Series ${ROMAN(i + 1)}.${String.fromCharCode(65 + k)}.`, code: String.fromCharCode(65 + k), depth: 1 }));
-  });
-  return out;
-}
+export { seriesTree };
 
 export function planActions(p) {
   if (!p || p.status === 'Draft') return [{ key: 'submit', label: 'Submit the plan for approval', main: true }];
@@ -135,15 +129,18 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
   const numbered = (kind, prefix, width, data, extra = {}, action = 'Added') => insertNumbered(
     async () => prefix + pad(highest(await repo.list(kind), /(\d+)$/) + 1, width), (id) => [add(kind, id, '', { ...data, ...extra }), event(kind, id, action)]);
 
-  // Everything one plan needs: the boxes, their surveys, and the folders that Level 3 assigns.
+  // Everything one plan needs: the boxes, their surveys, what is listed in them, and where each group and file goes.
   const planParts = async (code) => {
-    const [boxes, surveys, folders] = await Promise.all([repo.list('box'), repo.list('survey', code), repo.list('folder')]);
-    const mine = boxes.filter((b) => b.collection_code === code);
-    return { boxes: mine, surveys, folders: folders.filter((f) => f.collection_code === code && f.status !== 'Removed') };
+    const [boxes, surveys, places, allFiles, folders, ...rest] = await Promise.all([repo.list('box'), repo.list('survey', code), repo.list('place', code), repo.list('file', code), repo.list('folder'), ...NUMBERED.map((k) => repo.list(k))]);
+    const here = (rows) => rows.filter((r) => r.collection_code === code && r.status !== 'Removed');
+    return { boxes: boxes.filter((b) => b.collection_code === code), surveys, places, allFiles, files: allFiles.filter((f) => f.status !== 'Removed'), folders: here(folders), items: rest.flatMap((rows, i) => here(rows).map((r) => ({ ...r, kind: NUMBERED[i] }))) };
   };
   const realCode = (code) => { if (!COLLECTIONS.some((c) => c[0] === code)) throw new Refused('There is no such collection.', { status: 404 }); };
 
+  const arrange = makeArrangement({ repo, who, day, Refused, update, add, event, planParts, realCode, valid, core });
+
   return {
+    arrange,
     listRecords: async (kind) => { known(kind); return (await all(kind)).sort((x, y) => (x.id < y.id ? -1 : 1)); },
     async getRecord(kind, id) {
       known(kind);
@@ -153,7 +150,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
     async createRecord(kind, parent, input) {
       known(kind);
       if (KINDS[kind].on === 'box') return boxChild.create(kind, parent, valid(kind, input));
-      const data = ['plan', 'report', 'survey', 'home'].includes(kind) ? null : valid(kind, input);
+      const data = ['plan', 'report', 'survey', 'home', 'place', 'file'].includes(kind) ? null : valid(kind, input);
       if (kind === 'job') {
         await checkJob(data);
         return numbered('job', 'JO-', 3, data, { status: data.give_to ? 'In progress' : 'Open', holder: data.give_to, assigned: data.give_to ? 'yes' : '', next_date: '', next_slot: '', pct: '0', hand_by: '', hand_note: '', items: '' }, data.give_to ? 'Assigned' : 'Posted');
@@ -176,7 +173,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
         await repo.commit([before ? update('home', before, data) : add('home', 'home', '', data)]);
         return 'home';
       }
-      if (['plan', 'report', 'survey'].includes(kind)) throw new Refused('Not found.', { status: 404 });
+      if (['plan', 'report', 'survey', 'place', 'file'].includes(kind)) throw new Refused('Not found.', { status: 404 });
       // A guide or a location that nobody has changed yet is saved for the first time.
       const base = { guide: GUIDES, site: SITES }[kind]?.find((d) => d.id === id), saved = await repo.get(kind, id);
       if (!saved && !base) await need(kind, id);
@@ -239,7 +236,10 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
       if (data.series !== undefined) {
         const s = parse(data.series, null);
         if (!Array.isArray(s) || s.length > 60 || s.some((n) => !/^\w{1,24}$/.test(n.id) || !String(n.title || '').trim() || (n.parent && !s.some((x) => x.id === n.parent && !x.parent)))) throw new Refused('Every series needs a title, and a sub-series needs a series above it.');
-        data.series = JSON.stringify(s.map(({ id, parent, title }) => ({ id, parent: parent || '', title: String(title).trim().slice(0, 300) })));
+        data.series = JSON.stringify(s.map(({ id, parent, title, first }) => ({ id, parent: parent || '', title: String(title).trim().slice(0, 300), ...(/^[1-9]\d?$/.test(first || '') && { first: String(first) }) })));
+        const [places, files] = await Promise.all([repo.list('place', code), repo.list('file', code)]), now = seriesTree(data), was = seriesTree(p);
+        if (places.some((x) => x.moved_on && was.some((n) => n.id === x.goes_to) && !now.some((n) => n.id === x.goes_to))) throw new Refused('Groups are already moved to this series, so it cannot be removed.');
+        if (files.some((f) => f.status !== 'Removed' && was.find((n) => n.id === f.series)?.tag !== now.find((n) => n.id === f.series)?.tag)) throw new Refused('Final files already carry these series numbers, so the order cannot change. Add new series at the end.');
       }
       if (data.level !== undefined && !HOURS[data.level]) throw new Refused('Pick a level of processing.');
       if (data.assign !== undefined) { const t = seriesTree(p).map((n) => n.id); if (Object.values(parse(data.assign, {})).some((n) => !t.includes(n))) throw new Refused('Pick a series from the plan.'); }
@@ -269,15 +269,15 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
     // Makes a draft description for each series in the approved plan, under the collection.
     async describeSeries(code) {
       realCode(code);
-      const p = await repo.get('plan', code), top = code.toLowerCase(), ids = {}, assign = parse(p?.assign, {});
+      const p = await repo.get('plan', code), top = code.toLowerCase(), ids = {};
       if (p?.status !== 'Approved') throw new Refused('An admin must approve the plan first.');
       if (!(await repo.get('catalog', top))) throw new Refused('Describe the collection itself first, in Description.');
       let made = 0;
       for (const n of seriesTree(p)) {
-        const parent = n.parent ? ids[n.parent] : top, id = `${parent}_${n.code}`.toLowerCase(), units = Object.keys(assign).filter((u) => assign[u] === n.id).sort();
+        const parent = n.parent ? ids[n.parent] : top, id = `${parent}_${n.code}`.toLowerCase();
         ids[n.id] = id;
         if (await repo.get('catalog', id)) continue;
-        await core().createCatalog(parent, { level: n.parent ? 'Sub-series' : 'Series', record_code: n.code, title: n.title, access_level: 'Staff only', current_location: units.join('; ').slice(0, 3900) });
+        await core().createCatalog(parent, { level: n.parent ? 'Sub-series' : 'Series', record_code: n.code, title: n.title, access_level: 'Staff only' });
         made++;
       }
       return made;
@@ -342,7 +342,7 @@ export function makeRecords({ repo, who, now, Refused, log, valid, changed, same
 
 // CSV columns for each kind of record.
 export function recordCols(kind) {
-  const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' ? [] : [kind];
-  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', 'approved_by', 'approved_at'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], survey: [] }[kind] || ['status'];
+  const forms = kind === 'report' ? ['progress', 'handover', 'final'] : kind === 'plan' || kind === 'place' ? [] : [kind];
+  const extra = { job: ['status', 'holder', 'next_date', 'next_slot', 'pct', 'items', 'hand_by', 'hand_note', 'closed_at'], report: ['type', 'volunteer', 'volunteer_name', 'pct'], plan: ['status', ...PLAN_DRAFT, ...PLAN_ALWAYS, 'assign', ...PLAN_OTHER, 'approved_by', 'approved_at'], place: PLACE, file: ['series', 'number', 'status', 'objectid'], sheet: ['status', 'objectid'], print: ['status', 'objectid'], volunteer: [], site: [], guide: [], home: [], survey: [] }[kind] || ['status'];
   return ['id', 'parent', ...extra, ...forms.flatMap((f) => fieldsOf(f).map((x) => x.name)), 'updated_by', 'updated_at'].filter((c, i, a) => a.indexOf(c) === i);
 }

@@ -50,6 +50,7 @@ function siteStore() {
     getPlan: (code) => call('GET', 'plans/' + e(code)),
     savePlan: (code, data, version) => call('PUT', 'plans/' + e(code), { data, version }),
     actPlan: (code, key, note, version) => call('POST', `plans/${e(code)}/actions`, { key, note, version }),
+    arrange: async (code, action, input) => (await call('POST', `plans/${e(code)}/arrange`, { action, input })).result,
     describeSeries: async (code) => (await call('POST', `plans/${e(code)}/series`, {})).made,
     saveSurvey: (id, data, version) => call('PUT', 'surveys/' + e(id), { data, version }),
     indexPhoto: async (id, under, data) => (await call('POST', 'index/' + e(id), { under, data })).id,

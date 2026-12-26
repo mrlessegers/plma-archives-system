@@ -92,6 +92,7 @@ async function api(request, env, url, who) {
     case 'POST records/:id/:sub': { const b = await body(); return json({ id: await core.actRecord(id, sub, String(b.key), b.input || {}, b.version) || '' }); }
     case 'GET plans/:id': return json(await core.getPlan(id));
     case 'PUT plans/:id': { const b = await body(); await core.savePlan(id, b.data, b.version); return json({ ok: true }); }
+    case 'POST plans/:id/arrange': { const b = await body(); return json({ ok: true, result: (await core.arrange(id, b.action, b.input)) ?? null }); }
     case 'POST plans/:id/actions': { const b = await body(); await core.actPlan(id, b.key, b.note, b.version); return json({ ok: true }); }
     case 'POST plans/:id/series': return json({ made: await core.describeSeries(id) });
     case 'PUT surveys/:id': { const b = await body(); await core.saveSurvey(id, b.data, b.version); return json({ ok: true }); }

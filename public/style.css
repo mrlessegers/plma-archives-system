@@ -236,3 +236,9 @@ td input.inline{width:100%;min-width:180px}
 #staff-bar{margin:0;padding:6px 24px;background:#1D2125;text-align:right;font:13px/1.5 "IBM Plex Sans",system-ui,sans-serif}
 #staff-bar a{color:#C9C5BA}
 #staff-bar a+a{margin-left:20px}
+.slips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.slip{background:#FFFFFF;border:1px dashed #6B6F74;padding:14px;font-size:13px;line-height:1.4;break-inside:avoid;overflow-wrap:anywhere}
+.slip>strong{font-size:16px}
+.slip dl{display:grid;grid-template-columns:96px 1fr;gap:3px 10px;margin:8px 0 0}
+.slip dt{color:#5A6066}
+.slip dd{margin:0}
