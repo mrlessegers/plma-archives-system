@@ -52,7 +52,9 @@
             { getEffectiveUser: function () { return { getEmail: function () { return state.user; } }; } },
             { MimeType: { JSON: 'json' }, createTextOutput: function (t) { var o = { text: t, setMimeType: function () { return o; }, getContent: function () { return t; } }; return o; } },
             {
-                getUuid: function () { return crypto.randomUUID(); }, DigestAlgorithm: {}, Charset: {}, base64Decode: bytesOf, base64Encode: textOf,
+                getUuid: function () { return crypto.randomUUID(); }, DigestAlgorithm: {}, Charset: {},
+                // Nothing here is secret, so a session's name is just its text.
+                computeDigest: function (_, s) { return Array.from(s, function (c) { return c.charCodeAt(0); }); }, base64EncodeWebSafe: function (bytes) { return textOf(bytes); }, base64Decode: bytesOf, base64Encode: textOf,
                 newBlob: function (bytes) { return { bytes: bytes }; },
                 formatDate: function (d) { return new Date(d.getTime() + 288e5).toISOString().slice(0, 10); }
             },

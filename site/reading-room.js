@@ -8,8 +8,7 @@ const FIELDS = [['identifier', 'Reference code'], ['level', 'Level'], ['record_t
 const signIn = (words) => room.replaceChildren(el('p', { textContent: words }), el('p', {}, el('a', { className: 'btn btn-primary', href: PLMA.base + 'sign-in.html', textContent: 'Sign in' })));
 
 async function begin() {
-  const me = PLMA.who?.();
-  if (!PLMA.who) return room.replaceChildren(el('p', { textContent: 'Signing in is not part of the demo.' }));
+  const me = PLMA.who();
   if (!me) return signIn('Sign in with the Google account of the email you registered.');
   room.replaceChildren(el('p', { textContent: 'Opening the records…' }));
   let got;
@@ -43,7 +42,7 @@ function show(me, { name, until, records, pictures }) {
     count.textContent = found.length === 1 ? '1 record' : `${found.length} records`;
   };
   find.addEventListener('input', sift);
-  room.replaceChildren(el('p', {}, `Signed in as ${name}.${until ? ` Your access ends on ${until}.` : ''} `, el('a', { href: PLMA.base + 'sign-in.html#out', textContent: 'Sign out' })), find, count, list);
+  room.replaceChildren(el('p', {}, `Signed in as ${name}.${until ? ` Your access ends on ${until}.` : ''} `, !PLMA.demo && el('a', { href: PLMA.base + 'sign-in.html#out', textContent: 'Sign out' })), find, count, list);
   sift();
 }
 begin();

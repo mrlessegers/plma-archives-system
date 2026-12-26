@@ -52,6 +52,20 @@ export function seed() {
   add('takedown', { from_name: 'Made-up Person', about: 'PH PLMA/KMU', reason: 'A made-up reason.' });
   add('flag', { about: 'KMU-BOX-001', flag: fieldsOf('flag').find((f) => f.name === 'flag').options[0], reason: 'Made-up reason.' });
 
+  // A made-up researcher who is approved and signed in, and one description that only researchers and the team may read.
+  const reader = add('researcher', { name: 'Made-up Approved Researcher', email: 'reader@example.org', agreement: 'Signed', purpose: 'A made-up study of union leaflets.' });
+  ask('actRecord', 'researcher', reader, 'approve', {}, 1);
+  const top = g.ask({ what: 'public' }).approved.find((r) => r.level === 'Fonds' && r.collection_code === 'KMU');
+  const closed = ask('createCatalog', top.objectid, full('catalog', { level: 'File', record_code: 'DEMOR', title: 'Sample: meeting notes, for researchers (made up)', date: '1987', access_level: 'Approved researchers', description: 'Made-up example of a record that the public pages leave out.' }));
+  const id = closed.id || closed;
+  ask('actCatalog', id, 'submit', '', 1); ask('actCatalog', id, 'approve', '', 2);
+  g.tokens['r.r.r'] = { aud: '1-demo.apps.googleusercontent.com', iss: 'https://accounts.google.com', email: 'reader@example.org', email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 3600) };
+  const me = g.post({ fn: 'signIn', idToken: 'r.r.r' });
+  if (!me.session) throw new Error('reader: ' + JSON.stringify(me));
+  g.reader = me.session;
+  // Kept under the name the demo's stand-in gives it (site/demo/runtime.js), and for as long as the demo is up.
+  g.props.set('sess_' + Buffer.from(me.session).toString('base64'), JSON.stringify({ email: 'reader@example.org', ends: '2100-01-01T00:00:00.000Z' }));
+
   // What came in from the forms on the public pages.
   const send = (form, values) => { const r = g.post({ fn: 'send', form, values: { agree: AGREE, ...values } }); if (!r.ok) throw new Error(`${form}: ${JSON.stringify(r)}`); return r.number; };
   send('donation', { name: 'Made-up Donor', email: 'donor@example.org', purpose: 'Photographs and leaflets from a made-up local union, kept by my late aunt.', formats: 'Photographs (prints)', extent: '2 boxes', years: '1984 to 1992', relation: 'Family', ownership: 'Yes', condition: 'None that I know of' });
@@ -90,6 +104,6 @@ export function seed() {
 
 // The stand-in Sheet as plain data, for the browser.
 export const snapshot = (g) => ({
-  made: new Date().toISOString(), user: g.user, props: Object.fromEntries(g.props), tabs: [...g.tabs.values()].map((t) => ({ title: t.title, grid: t.grid, max: t.max })),
+  made: new Date().toISOString(), reader: g.reader, user: g.user, props: Object.fromEntries(g.props), tabs: [...g.tabs.values()].map((t) => ({ title: t.title, grid: t.grid, max: t.max })),
   files: Object.fromEntries([...g.files].map(([id, f]) => [id, { trashed: f.trashed, data: f.bytes ? Buffer.from(f.bytes).toString('base64') : '' }])),
 });
