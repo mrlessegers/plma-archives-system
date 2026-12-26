@@ -1,3 +1,4 @@
+import { guideHtml, guideLines } from '../public/richtext.js';
 // News, announcements and public programs, with made-up entries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,4 +65,10 @@ test('what the Sheet publishes reaches the website files, with its photos', asyn
   assert.ok(fs.existsSync(path.join(folder, 'media', photo.id + '.jpg')));
   fs.rmSync(folder, { recursive: true });
   assert.throws(() => checkPublic({ ...feed, posts: [{ ...feed.posts[0], notes: 'x' }] }), /not for the public/);
+});
+
+test('a how-to keeps its old steps, and takes formatted text', () => {
+  assert.equal(guideHtml('Wash hands.\nUse <2 boxes'), '<ol><li>Wash hands.</li><li>Use &lt;2 boxes</li></ol>');
+  assert.equal(guideHtml('<p>Read <script>x()</script>this</p>'), '<p>Read this</p>');
+  assert.deepEqual(guideLines('<h2>Before</h2><ol><li>One</li><li><strong>Two</strong></li></ol>'), ['Before', 'One', 'Two']);
 });

@@ -17,8 +17,8 @@ export const keep = (name, value) => { try { sessionStorage.setItem('plma-' + na
 export const kept = (name, once) => { try { const v = sessionStorage.getItem('plma-' + name) || ''; if (once) sessionStorage.removeItem('plma-' + name); return v; } catch { return ''; } };
 
 export const MENU = {
-  admin: [['tasks', 'Manage Job Orders'], ['reports', 'Manage Reports'], ['vols', 'Manage Volunteers']],
-  vol: [['open', 'View Open Job Orders'], ['mine', 'Manage My Job Orders'], ['report', 'Submit Report'], ['profile', 'Update My Profile']],
+  admin: [['tasks', 'Manage Job Orders'], ['reports', 'Manage Reports'], ['vols', 'Manage Volunteers'], ['howto', 'Manage How-tos']],
+  vol: [['open', 'View Open Job Orders'], ['mine', 'Manage My Job Orders'], ['report', 'Submit Report'], ['profile', 'Update My Profile'], ['howto', 'Browse How-tos']],
 };
 export function programMenu(app, nav, close) {
   const { st, recs } = app.data(), view = st.role === 'vol' ? 'vol' : 'admin', jobs = recs.job || [];
@@ -27,7 +27,7 @@ export function programMenu(app, nav, close) {
   const other = (label, screen) => h('li', { class: 'side-other' }, h('button', { type: 'button', class: 'side-go', onClick: () => { close(); nav(screen, { x: '' })(); } }, label));
   return [!st.vol && h('li', { class: 'side-title' }, view === 'vol' ? 'Volunteer view' : app.props.role === 'staff' ? 'Staff view' : 'Admin view'),
     MENU[view].map(([key, label]) => { const [n, what] = counts[key] || [0]; return h('li', { key }, h('div', { class: 'side-row top' + (key === now ? ' on' : '') }, h('button', { type: 'button', class: 'side-go', 'aria-current': key === now ? 'page' : undefined, onClick: () => { close(); nav(key, { x: '' })(); } },
-      h('span', { class: 'side-name' }, label), n > 0 && h('span', { class: 'side-count', title: `${n} ${what}`, 'aria-label': `${n} ${what}` }, n)))); }),
+      h('span', { class: 'side-name' }, key === 'howto' && app.props.role === 'staff' ? 'Browse How-tos' : label), n > 0 && h('span', { class: 'side-count', title: `${n} ${what}`, 'aria-label': `${n} ${what}` }, n)))); }),
     !st.vol && (view === 'vol' ? other('‹ Back to the admin view', 'tasks') : other('See the volunteer view', 'open'))];
 }
 

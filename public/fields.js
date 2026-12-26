@@ -501,7 +501,7 @@ export const GUIDE = [
   { title: 'Guide', fields: [
     { name: 'title', label: 'Title', type: 'text', required: true },
     { name: 'stage', label: 'When it is used', type: 'text', required: true, hint: 'For example: 2. Inventory, or Safety.' },
-    { name: 'steps', label: 'Steps', type: 'area', required: true, hint: 'One step per line.' },
+    { name: 'steps', label: 'The guide', type: 'rich', required: true, hint: 'Use Numbered list for steps. Add photo puts a picture at the end of the text.' },
     { name: 'note', label: 'PLMA rule', type: 'area' },
     { name: 'sources', label: 'Based on', type: 'area', hint: 'One source per line. Put its web address at the end of the line.' },
   ] },

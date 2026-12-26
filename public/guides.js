@@ -1,5 +1,6 @@
 // How-To guides, locations, and research requests.
-import { h } from './preact.js';
+import { h, Component, createRef } from './preact.js';
+import { guideHtml } from './richtext.js';
 import { recordActions } from './records.js';
 import { PhotoBox, bar, button, csvLink, head, lines, link, need, note, panel, pill, table, tiles } from './parts.js';
 import { mapUrl } from './jobs.js';
@@ -9,18 +10,49 @@ import { simple } from './access.js';
 import { ask, plural, toast, today } from './ui.js';
 
 
+// The text of a guide, with its photos. Saved text names a photo only by ID, so the pictures are fetched after it shows.
+class GuideBody extends Component {
+  box = createRef();
+  componentDidMount() { this.show(); }
+  componentWillUnmount() { this.gone = true; }
+  async show() {
+    const { store, parent, html } = this.props;
+    this.box.current.innerHTML = html;
+    const imgs = [...this.box.current.querySelectorAll('img[data-photo]')];
+    if (!imgs.length) return;
+    const photos = await store.photos(parent).catch(() => []);
+    for (const img of imgs) {
+      const p = photos.find((x) => x.id === img.dataset.photo), url = p && await store.photoUrl(p).catch(() => '');
+      if (url && !this.gone) img.src = url;
+    }
+  }
+  render() { return h('div', { ref: this.box, class: 'guide-body' }); }
+}
+// Photos in a guide's text are kept like the photos of its steps, which volunteers may see but not change.
+const textPhotos = (g) => `${g.id}-step-0`;
+
 export function howtoPage(app, nav) {
   const { st, recs } = app.data(), { store } = app.props, guides = recs.guide;
   if (!guides) return need(app);
-  const edit = st.x.startsWith('edit-'), id = st.x.replace(/^edit-/, '') || 'g1', g = guides.find((x) => x.id === id), to = (x) => { app.setState({ screen: 'howto', x }); app.load(); };
-  if (st.x === 'new' || (edit && g)) return h('div', { class: 'stack narrow' }, head({ back: ['Guides', nav('howto', { x: edit ? id : '' })], title: edit ? `Edit: ${g.title}` : 'New guide', lead: 'Write one step per line. Photos stay with the step number, so check them if you change the order.' }), simple(app, 'guide', edit ? g : null, {}, nav('howto', { x: edit ? id : '' }), { to }));
-  const n = [...guides].sort((a, b) => (Number(a.id.slice(1)) - Number(b.id.slice(1))));
-  return h('div', { class: 'stack' }, head({ back: wayBack(app), title: 'How-To guides', lead: 'Short PLMA versions of published guidance. Job orders attach the guides a volunteer must read first. The summaries are drafts for staff to check against the sources.', side: button('+ New guide', nav('howto', { x: 'new' })) }),
-    h('div', { class: 'split' }, h('nav', { 'aria-label': 'Guides' }, n.map((x) => h('button', { type: 'button', class: 'choice' + (x.id === g?.id ? ' on' : ''), onClick: nav('howto', { x: x.id }) }, h('strong', null, x.title), h('span', { class: 'note' }, x.stage)))),
-      g ? h('article', { class: 'panel', key: g.id }, note(g.stage), h('h3', { class: 'serif' }, g.title), h('div', null, button('Edit guide', nav('howto', { x: 'edit-' + g.id }))),
-        h('ol', { class: 'guide' }, lines(g.steps).map((s, i) => h('li', { key: g.id + i }, h('span', { class: 'num' }, i + 1), h('div', { class: 'stack tight grow' }, h('span', null, s), h(PhotoBox, { store, parent: `${g.id}-step-${i + 1}`, add: !st.vol, label: 'Add a photo of this step' }))))),
+  const manage = app.props.role === 'admin' && !st.vol && st.role !== 'vol', title = manage ? 'Manage How-tos' : 'Browse How-tos';
+  const editing = manage && /^(new$|edit-)/.test(st.x), id = st.x.replace(/^edit-/, '');
+  const n = [...guides].sort((a, b) => (Number(a.id.slice(1)) - Number(b.id.slice(1)))), g = guides.find((x) => x.id === id) || (id ? undefined : n[0]);
+  const to = (x) => { app.setState({ screen: 'howto', x }); app.load(); };
+  if (editing && (st.x === 'new' || g)) {
+    const rec = st.x === 'new' ? null : g, back = nav('howto', { x: rec ? rec.id : '' });
+    return h('div', { class: 'stack narrow' }, head({ back: [title, back], title: rec ? `Edit: ${rec.title}` : 'New how-to', lead: rec && !rec.version ? 'Save it once, then you can add photos.' : '' }),
+      simple(app, 'guide', rec, {}, back, { values: rec ? { ...rec, steps: guideHtml(rec.steps) } : {}, parent: rec?.version ? textPhotos(rec) : undefined,
+        saved: (saved) => { toast('Saved.' + (rec?.version ? '' : ' You can add photos now.')); to(rec?.version ? saved : 'edit-' + saved); } }));
+  }
+  // Photos added to single steps before a guide was formatted text stay with it.
+  const written = g && g.steps.trim().startsWith('<'), oldSteps = written ? (guideHtml(g.steps).match(/<li>/g) || []).length : 0;
+  return h('div', { class: 'stack' }, head({ back: wayBack(app), title, lead: 'Short PLMA versions of published guidance. Job orders attach the ones a volunteer must read first. The summaries are drafts for staff to check against the sources.', side: manage && button('+ New how-to', nav('howto', { x: 'new' }), true) }),
+    h('div', { class: 'split' }, h('nav', { 'aria-label': 'How-tos' }, n.map((x) => h('button', { type: 'button', class: 'choice' + (x.id === g?.id ? ' on' : ''), onClick: nav('howto', { x: x.id }) }, h('strong', null, x.title), h('span', { class: 'note' }, x.stage)))),
+      g ? h('article', { class: 'panel', key: `${g.id}-${g.version}` }, note(g.stage), h('h3', { class: 'serif' }, g.title), manage && h('div', null, button('Edit this how-to', nav('howto', { x: 'edit-' + g.id }))),
+        written ? [h(GuideBody, { store, parent: textPhotos(g), html: guideHtml(g.steps) }), Array.from({ length: oldSteps }, (_, i) => h(PhotoBox, { store, parent: `${g.id}-step-${i + 1}`, add: false }))]
+          : h('ol', { class: 'guide' }, lines(g.steps).map((s, i) => h('li', { key: g.id + i }, h('span', { class: 'num' }, i + 1), h('div', { class: 'stack tight grow' }, h('span', null, s), h(PhotoBox, { store, parent: `${g.id}-step-${i + 1}`, add: false }))))),
         g.note && h('p', { class: 'hint-box' }, h('strong', null, 'PLMA rule: '), g.note),
-        g.sources && h('div', { class: 'stack tight' }, h('strong', null, 'Based on'), lines(g.sources).map((s) => { const m = s.match(/^(.*?)\s*(https:\/\/\S+)$/); return m ? h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1] || m[2]) : h('span', null, s); }))) : h('p', null, 'There is no such guide.')));
+        g.sources && h('div', { class: 'stack tight' }, h('strong', null, 'Based on'), lines(g.sources).map((s) => { const m = s.match(/^(.*?)\s*(https:\/\/\S+)$/); return m ? h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1] || m[2]) : h('span', null, s); }))) : h('p', null, 'There is no such how-to.')));
 }
 
 export function sitesPage(app, nav) {

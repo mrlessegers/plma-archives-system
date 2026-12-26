@@ -1,5 +1,6 @@
 // Print Management: pick what to print, look at it, and print it on A4. Each printout is read fresh when it is opened.
 import { h, Component } from './preact.js';
+import { guideLines } from './richtext.js';
 import { COLLECTIONS, FORMS, STAGE_NAMES, collectionName, fieldsOf } from './fields.js';
 import { STAGES, canInventory, pathOf, stageNow } from './core.js';
 import { GUIDES } from './defaults.js';
@@ -39,7 +40,7 @@ const PRINTS = {
   processes: ['Progress and processes', 'The processes', 'The seven stages, what each one is for, its standards, and where every accession is.', ['accessions', 'job'], (d, o) => [
     ...STAGES.map((name, i) => ({ title: `${i + 1}. ${name}`, text: [STAGE_INFO[i][0], STAGE_INFO[i][2], `Standards: ${STAGE_INFO[i][1]}`, `Job orders open at this stage: ${d.job.filter((j) => j.stage === STAGE_NAMES[i] && !['Done', 'Cancelled'].includes(j.status)).length}`].filter(Boolean) })),
     { title: 'Where each accession is', cols: ['Accession', 'Collection', 'Status', ...STAGES], rows: d.accessions.filter((a) => o.has(a.collection_code)).map((a) => { const path = pathOf(a), now = canInventory(a) ? stageNow(a) : 1; return [a.accession_no, collectionName(a.collection_code), a.status, ...STAGES.map((_, i) => (i === 0 ? (canInventory(a) ? 'Done' : 'Now') : path[i + 1] === 'done' ? 'Done' : path[i + 1] === 'skipped' ? 'Skipped' : now === i + 1 ? 'Now' : ''))]; }) }], { coll: true, wide: true }],
-  howto: ['Progress and processes', 'How-To guides', 'The step by step guides, to pin up or hand out.', ['guide'], (d) => d.guide.map((g) => ({ title: g.title, sub: g.stage, steps: g.steps.split('\n').filter(Boolean), text: g.note ? [`PLMA rule: ${g.note}`] : [] }))],
+  howto: ['Progress and processes', 'How-To guides', 'The step by step guides, to pin up or hand out.', ['guide'], (d) => d.guide.map((g) => ({ title: g.title, sub: g.stage, steps: guideLines(g.steps), text: g.note ? [`PLMA rule: ${g.note}`] : [] }))],
 
   event: ['Volunteers and work', 'Event volunteer list', 'A sign-in sheet for an activity or event, with space for time and signature.', ['volunteer'], (d, o) => {
     const who = d.volunteer.filter((v) => v.standing !== 'Left' && !o.off?.[v.id]).sort((a, b) => a.name.localeCompare(b.name)), phone = !!o.phone;

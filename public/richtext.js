@@ -43,4 +43,13 @@ export function cleanHtml(input) {
   return /<(img|hr|table)\b/.test(html) || plainText(html) ? html : '';
 }
 export const plainText = (html) => String(html ?? '').replace(/<\/?(strong|em|u|a)\b[^>]*>/g, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+// A How-To guide was first written as one step per line, and is formatted text once someone edits it.
+export function guideHtml(text) {
+  const t = String(text ?? '').trim();
+  if (t.startsWith('<')) return cleanHtml(t);
+  const steps = t.split('\n').map((s) => s.trim()).filter(Boolean);
+  return steps.length ? `<ol>${steps.map((s) => `<li>${escape(s)}</li>`).join('')}</ol>` : '';
+}
+// The same as plain lines, for printing.
+export const guideLines = (text) => guideHtml(text).split(/<\/(?:li|p|h[234]|tr|blockquote|figcaption)>/).map(plainText).filter(Boolean);
 export const photoIds = (html) => [...String(html ?? '').matchAll(/<img data-photo="([\w-]+)"/g)].map((m) => m[1]);

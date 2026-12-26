@@ -324,3 +324,8 @@ details.panel[open]>.stack{margin-top:14px}
 .editor-box figcaption { color: #545C68; font-size: 14px; }
 .editor-box blockquote { border-left: 3px solid #D5D9DF; margin: 10px 0; padding-left: 12px; }
 .editor textarea { font-family: 'Source Code Pro', monospace; font-size: 13px; }
+.guide-body{line-height:1.55}
+.guide-body img{max-width:100%;height:auto;display:block;border-radius:4px;margin:6px 0}
+.guide-body li{margin-bottom:6px}
+.guide-body blockquote{border-left:3px solid #D5D9DF;margin:10px 0;padding-left:12px}
+.guide-body table{border-collapse:collapse}.guide-body td,.guide-body th{border:1px solid #D5D9DF;padding:4px 8px}
