@@ -1,4 +1,4 @@
-// Stage 7, Access, with the reference service inside it: the policy, who may see what, researchers, their requests,
+// Stage 7, Access, and the pages of the Reference section: the policy, who may see what, researchers, their requests,
 // and what is asked about the records afterwards. The steps follow PLMA's report on access workflows.
 import { h } from './preact.js';
 import { RIGHTS, fieldsOf } from './fields.js';
@@ -20,12 +20,8 @@ export function accessPage(app, nav) {
   const n = (rows, f) => rows.filter(f).length;
   const waiting = boss ? [
     { n: n(recs.researcher, (r) => r.status === 'Waiting'), label: 'Researchers waiting for approval', go: nav('researchers') },
-    { n: n(recs.request, (r) => r.status === 'Open'), label: 'Research requests still open', go: nav('refs') },
-    { n: n(recs.retrieval, (r) => !r.returned_on), label: 'Boxes out', go: nav('retrieval') },
-    { n: n(recs.permission, (r) => r.decision === 'Waiting'), label: 'Permissions to decide', warn: true, go: nav('permission') },
-    { n: n(recs.copy, (r) => r.answer === 'Waiting'), label: 'Copy requests to answer', go: nav('copies') },
     { n: n(recs.takedown, (r) => r.decision === 'Waiting'), label: 'Takedowns and appeals to decide', warn: true, go: nav('takedowns') }] : [];
-  return h('div', { class: 'stack' }, head({ over: 'Processing · Stage 7', title: 'Access', lead: 'What needs attention: who may see each record, and the service to researchers. Visitors see only approved records marked Public.' }),
+  return h('div', { class: 'stack' }, head({ over: 'Processing · Stage 7', title: 'Access', lead: 'What needs attention: who may see each record, and which researchers are approved. Visitors see only approved records marked Public.' }),
     tiles([{ n: ended(cat, now).length, label: 'Restrictions that have ended', warn: true, go: nav('restrictions') }, ...waiting]),
     bar(button('Records by access level', nav('levels')), button('Policy and donor terms', nav('policy'))));
 }
@@ -93,7 +89,7 @@ const PLAIN = {
   copy: { page: 'copies', title: 'Copies and publishing', over: 'Reference', one: 'copy', add: '+ Log a request', lead: 'Copies made, and permission to publish. They are two separate requests: receiving a copy is not permission to use it.',
     start: () => ({ date_asked: today(), answer: 'Waiting' }), cols: ['No.', 'Who asked', 'Kind', 'Records', 'Asked on', 'Answer'],
     row: (r) => [r.researcher, r.kind, r.records, r.date_asked, pill(r.answer, r.answer === 'Waiting' ? 'amber' : r.answer === 'Refused' ? 'red' : 'green')] },
-  takedown: { page: 'takedowns', title: 'Takedowns and appeals', over: '', one: 'takedown', add: '+ Log a takedown or appeal', lead: 'Requests to remove something from the public pages, and challenges to a refusal. To take a record off the public pages, open its description and use "Take off the collection pages".',
+  takedown: { page: 'takedowns', title: 'Takedowns and appeals', over: OVER, one: 'takedown', add: '+ Log a takedown or appeal', lead: 'Requests to remove something from the public pages, and challenges to a refusal. To take a record off the public pages, open its description and use "Take off the collection pages".',
     start: () => ({ date_received: today(), decision: 'Waiting', removed: 'Not yet' }), cols: ['No.', 'Kind', 'From', 'About', 'Received', 'Offline', 'Decision'],
     row: (r) => [r.kind, r.from_name, r.about, r.date_received, r.removed, pill(r.decision, r.decision === 'Waiting' ? 'amber' : 'green')] },
 };
@@ -106,7 +102,7 @@ function plainPage(kind) {
     const rec = all.find((r) => r.id === st.x), choices = { box: boxes.map((b) => [b.container_id, `${b.container_id} · ${b.main_format}`]) };
     const person = kind === 'retrieval' ? { taken_by: who } : {};
     if (st.x === 'new' || rec) return h('div', { class: 'stack narrow' }, head({ back: [p.title, back], title: rec ? rec.id : p.add.slice(2) }), simple(app, kind, rec || null, { ...p.start(), ...person }, back, { choices }));
-    return h('div', { class: 'stack' }, head({ over: [OVER, p.over].filter(Boolean).join(' · '), title: p.title, lead: p.lead, side: button(p.add, nav(page, { x: 'new' }), true) }),
+    return h('div', { class: 'stack' }, head({ over: p.over, title: p.title, lead: p.lead, side: button(p.add, nav(page, { x: 'new' }), true) }),
       all.length ? table(p.cols, [...all].reverse().map((r) => [link(r.id, nav(page, { x: r.id })), ...p.row(r)]), 860) : note('Nothing is logged yet.'),
       bar(csvLink(store, kind, 'Download (CSV)'), all.length > 0 && button('Print this list', nav('print', { x: kind }))));
   };

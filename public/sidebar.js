@@ -24,8 +24,8 @@ const TREE = [
     stage(7, 'access', {}, [page('policy', 'Policy and donor terms', 'policy', { x: '' }),
       { key: 'review', label: 'Access review', kids: [page('levels', 'Records by access level'), page('restrictions', 'Restrictions to review')] },
       page('researchers', 'Researchers', 'researchers', { x: '' }, boss),
-      { key: 'reference', label: 'Reference', kids: [page('refs', 'Research requests', 'refs', { x: '' }, boss), page('retrieval', 'Retrieval and return', 'retrieval', { x: '' }, boss), page('permission', 'Special permission', 'permission', { x: '' }, boss), page('copies', 'Copies and publishing', 'copies', { x: '' }, boss)] },
       page('takedowns', 'Takedowns and appeals', 'takedowns', { x: '' }, boss)])] },
+  { key: 'reference', label: 'Reference', kids: [page('refs', 'Research requests', 'refs', { x: '' }, boss), page('retrieval', 'Retrieval and return', 'retrieval', { x: '' }, boss), page('permission', 'Special permission', 'permission', { x: '' }, boss), page('copies', 'Copies and publishing', 'copies', { x: '' }, boss)] },
   { key: 'collections', label: 'Collections', kids: [page('home', 'Collections home'), page('cb-home', 'Public pages', 'cb', { page: 'home' }), page('cb-browse', 'Browse', 'cb', { page: 'browse' }), page('cb-photos', 'Photo index', 'cb', { page: 'photos' })] },
   { key: 'admin', label: 'Admin', kids: [
     page('approvals', 'View For Approval', 'approvals', {}, { admin: true, waits: true }),
