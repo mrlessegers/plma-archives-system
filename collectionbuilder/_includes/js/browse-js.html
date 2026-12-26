@@ -63,49 +63,27 @@ function makeCard(obj) {
     const placeholder = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3C/svg%3E";
     const itemHref = `{{ '/items/' | relative_url }}${ obj.parent ? obj.parent + ".html#" + obj.id : obj.id + ".html"}`;
     
-    let card = '<div class="item col-lg-4 col-md-6 mb-2"><div class="card">';
-    
-    // Image or icon
-    if(obj.img) {
-        card += `<a href="${itemHref}"><img class="card-img-top lazyload" src="${placeholder}" data-src="${obj.img}" alt="${obj.alt || obj.title}"></a>`;
-    }
-    
-    // Title
-    card += `<div class="card-body text-center"><h3 class="card-title h4"><a href="${itemHref}" class="text-dark">${obj.title}</a></h3>`;
-    
-    // Icon for items without images
-    if(!obj.img) {
-        const thumbIcon = getIcon(obj.display_template, obj.format, "thumb");
-        if(thumbIcon) card += `<p><a href="${itemHref}">${thumbIcon}</a></p>`;
-    }
-    
-    // Field data
-    card += '<p class="card-text">';
+    // PLMA: one line for each record: picture, title, what it is, then its subjects.
+    let card = '<div class="item col-12"><article class="plma-row">';
+    card += `<a class="pic" href="${itemHref}" tabindex="-1" aria-hidden="true">`;
+    if (obj.img) card += `<img class="lazyload" src="${placeholder}" data-src="${obj.img}" alt="">`;
+    else card += getIcon(obj.display_template, obj.format, "thumb") || '';
+    card += `</a><div class="what"><h3><a href="${itemHref}">${obj.title}</a></h3>`;
+    const facts = [], tags = [];
     {% for f in fields %}{% unless f.hidden == 'true' %}
-    if(obj[{{ f.field | jsonify }}]){
-        {% if f.display_name %}card += '<strong>{{ f.display_name }}:</strong> ';{% endif %}
+    if (obj[{{ f.field | jsonify }}]) {
         {% if f.btn == 'true' %}
-        const btns = obj[{{ f.field | jsonify }}].split(";");
-        btns.forEach(btn => {
-            if(btn.trim()) {
-                card += `<a class="btn btn-sm btn-secondary m-1 text-wrap" href="{{ page.url | relative_url }}#{{ f.field }}:${encodeURIComponent(btn.trim())}">${btn.trim()}</a>`;
-            }
+        obj[{{ f.field | jsonify }}].split(";").forEach(btn => {
+            if (btn.trim()) tags.push(`<a class="btn btn-sm btn-secondary text-wrap" href="{{ page.url | relative_url }}#{{ f.field }}:${encodeURIComponent(btn.trim())}">${btn.trim()}</a>`);
         });
         {% else %}
-        card += {% if f.field == 'date' %}plmaDate(obj.date){% else %}obj[{{ f.field | jsonify }}]{% endif %};
+        facts.push({% if f.field == 'date' %}plmaDate(obj.date){% else %}obj[{{ f.field | jsonify }}]{% endif %});
         {% endif %}
-        {% unless forloop.last %}card += '<br>';{% endunless %}
     }
     {% endunless %}{% endfor %}
-    card += '</p>';
-    
-    // Media type badge (PLMA: the Kind field says this already)
-    if(false) {
-        const mediaIcon = getIcon(obj.display_template, obj.format, "hidden");
-        card += `<p class="card-text"><small><a class="btn btn-sm btn-outline-secondary" href="{{ page.url | relative_url }}#display_template:${encodeURIComponent(obj.display_template)}">${obj.display_template.toUpperCase().replace("_"," ")} ${mediaIcon}</a></small></p>`;
-    }
-    
-    card += `<hr><a href="${itemHref}" class="btn btn-sm btn-light" title="link to ${obj.title}">Open the record</a></div></div></div>`;
+    card += `<p class="facts">${facts.join(' · ')}</p>`;
+    if (tags.length) card += `<p class="tags">${tags.join('')}</p>`;
+    card += '</div></article></div>';
     return card;
 }
 

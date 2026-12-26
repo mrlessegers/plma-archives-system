@@ -12,10 +12,10 @@ custom-foot: js/browse-js.html
 {%- assign kinds = site.data[site.metadata] | map: 'kind' | compact | uniq | sort -%}
 {% if kinds.size > 1 %}<p class="plma-kinds"><a class="btn btn-sm btn-outline-primary" href="{{ page.url | relative_url }}#">All records</a>{% for k in kinds %}
     <a class="btn btn-sm btn-outline-primary" href="{{ page.url | relative_url }}#kind:{{ k | url_param_escape }}">{{ k }} ({{ site.data[site.metadata] | where: 'kind', k | size }})</a>{% endfor %}</p>{% endif %}
-<div class="row mb-3 justify-content-center">
-    <div class="col-lg-8 text-center">
+<div class="plma-finder">
+    <div class="plma-search">
         <form role="search" id="browseFilter">
-            <div class="input-group input-group-lg">
+            <div class="input-group">
                 {% if site.data.theme.faceted-search == true %}
                 <select class="form-control form-select d-none d-lg-block" id="fieldSelect" style="max-width: 200px;" aria-label="select search field to filter">
                     <option value="all">All Fields</option>
@@ -49,7 +49,7 @@ custom-foot: js/browse-js.html
                         {% endif %}
                     </div>
                 </div>{% endif %}
-                <input type="text" class="form-control" id="filterTextBox" placeholder="Filter ... " aria-label="Search"> 
+                <input type="text" class="form-control" id="filterTextBox" placeholder="Search title, place or subject" aria-label="Search"> 
                 <!-- Update the date range inputs section -->
                 <div id="dateRangeInputs" class="date-range-inputs">
                     <div class="date-input-group">
@@ -58,17 +58,17 @@ custom-foot: js/browse-js.html
                         <input type="text" id="endDate" class="me-2 form-control" aria-label="End Date" placeholder="End Date">
                     </div>
                 </div>
-                <button class="btn btn-success" type="submit" title="Filter items" id="filterButton" >Search</button>
+                <button class="btn btn-primary" type="submit" title="Filter items" id="filterButton" >Search</button>
                 <button class="btn btn-outline-secondary filter d-none d-lg-flex" type="button" data-do="reset" data-filter="">Reset</button>
             </div>
         </form>
         <!-- Active filter indicators -->
         <div id="activeFilters" class="mt-2 text-start"></div>
-        <div class="h2" id="numberOf" role="status" aria-atomic="true"></div>
     </div>
-    <div class="col-lg-2">
+    <div id="numberOf" role="status" aria-atomic="true"></div>
+    <div class="plma-sort">
         <div class="dropdown">
-            <button class="btn btn-secondary mt-1 dropdown-toggle" type="button" id="browseSortButton" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="browseSortButton" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                 Sort by <span id="sortFilter">Random</span>
             </button>
             <div class="dropdown-menu browse-sort-menu" aria-labelledby="browseSortButton">
