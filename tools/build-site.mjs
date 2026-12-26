@@ -52,7 +52,11 @@ fs.writeFileSync(to('admin/style.css'), fs.readFileSync(to('admin/style.css'), '
 fs.copyFileSync(from('site/start.js'), to('admin/start.js'));
 const forms = fs.readFileSync(from('public/index.html'), 'utf8').replace(/<meta name="claude:search".*\n/, '').replace('<script type="module" src="main.js"></script>', `${staff}\n<script type="module" src="start.js"></script>`);
 if (!forms.includes('start.js')) throw new Error('public/index.html has changed, so the admin page could not be made from it.');
-fs.writeFileSync(to('admin/index.html'), rules(forms, `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' ${google}; base-uri 'none'; form-action 'none'`, quiet));
+const formsPage = (html) => rules(html, `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' ${google}; base-uri 'none'; form-action 'none'`, quiet);
+fs.writeFileSync(to('admin/index.html'), formsPage(forms));
+// The Volunteer program is a page of its own, made of the same files. site/start.js tells the two apart.
+fs.mkdirSync(to('volunteers'));
+fs.writeFileSync(to('volunteers/index.html'), formsPage(forms.replace('<title>PLMA Archive</title>', '<title>Volunteer program - PLMA Archive</title>').replace('href="style.css"', 'href="../admin/style.css"').replace('src="start.js"', 'src="../admin/start.js"').replace('Opening the archive…', 'Opening the Volunteer program…')));
 
 fs.writeFileSync(to('index.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>PLMA Archive</title><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0; url=collections/"></head><body><a href="collections/">PLMA Archive</a></body></html>\n');
 fs.copyFileSync(to('collections/404.html'), to('404.html'));

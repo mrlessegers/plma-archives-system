@@ -40,6 +40,7 @@ https://mrlessegers.github.io/plma-archives-system/ works like the UPFI Periodic
 - **Public finding aids** (`collections/`): approved records marked Public. Nobody needs to sign in.
 - **Sign in** (`sign-in.html`): staff and volunteers use their Google account. The script checks the account against the staff list on every request, so a removed person is out at once. A sign-in lasts 7 days. An "Edit this record" link then appears on the finding aids.
 - **The forms** (`admin/`): the same forms as the PLMA menu in the Sheet. Admins do everything. Staff fill in the inventory, processing and description forms, but do not approve, or manage volunteers, researchers, requests, job orders, locations, guides, the home page or the staff list. Volunteers see only job orders, their own reports, guides, locations, the inventory forms, digitization, and photo indexing up to review, once an admin sets "May sign in" on their entry and their agreement is signed.
+- **The Volunteer program** (`volunteers/`): a page of its own with its own menu, made of the same files as `admin/` and behind the same sign-in. Volunteers land here. `site/start.js` tells the two pages apart.
 
 The Sheet stays private. Do not share it by link. The script gives the website only the approved Public records, and anything else only to signed-in staff.
 
