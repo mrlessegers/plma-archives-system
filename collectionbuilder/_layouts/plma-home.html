@@ -4,14 +4,13 @@ layout: page
 ---
 {%- assign items = site.data[site.metadata] -%}
 <div class="plma-hero">
-    <h1>{{ site.organization-name }}</h1>
+    <h1>Explore the collections</h1>
     <p>Photographs, negatives, documents, books, recordings and flags of the Philippine labor movement. Choose a collection to open its finding aid, or search every record.</p>
     <form role="search" class="to-search" action="{{ '/search/index.html' | relative_url }}">
         <input class="form-control" type="search" name="q" aria-label="Search every record" placeholder="Title, place, subject or reference code">
         <button class="btn btn-light" type="submit">Search</button>
     </form>
 </div>
-<h2 class="h4 mt-4">Collections</h2>
 <div class="plma-cards">
     {% for c in site.data.plma-collections %}{% assign mine = items | where: 'collection_code', c.code %}
     <article class="plma-card">

@@ -65,7 +65,7 @@ export class Archive extends LivePages {
     const st = this.state, sc = st.screen, live = this.liveValues(nav), d = (on) => (on ? 'flex' : 'none'), n = st.pstage || 0, other = ['import', 'headings', 'staff'].includes(sc);
     const own = other ? this.morePage(sc) : PAGES[sc] ? (isReady(st, this.props.role) ? (sc === 'invh' && st.vol ? volunteerInventory : PAGES[sc])(this, nav, live.manifests) : need(this)) : live.dsc;
     const tools = STAGE_OF[sc] && !st.vol && !st.printing && (sc === 'arr' || sc === 'index' || !st.x);
-    return { ...live, brand: st.area === 'volunteers' ? 'PLMA Volunteer Program' : 'PLMA Archive', areaButton: programButton(this, nav),
+    return { ...live, brand: st.area === 'volunteers' ? 'PLMA Volunteer Program' : 'Philippine Labor Movement Archive', areaButton: programButton(this, nav),
       page: h('div', { class: 'stack' }, workingOn(this, nav), flagBar(this, nav), tools ? stageBox(this, nav, STAGE_OF[sc], true) : null, own), jobBox: this.jobBox(), side: sidebar(this, nav), menuButton: menuButton(this),
       pv: sc === 'proc' ? { top: overviewTop(this, nav), colls: n ? null : !isReady(st, this.props.role) ? need(this) : overviewCollections(this, nav), accDisp: d(n === 1), invDisp: d(n === 2), stDisp: d(n >= 3 && n <= 5), ac: live.accessions, mf: live.manifests, inv: live.inv, stw: live.later } : {},
       go: { home: nav('home'), enter: nav('login'), login: practice ? nav('visit', { page: 'home' }) : signOut },
