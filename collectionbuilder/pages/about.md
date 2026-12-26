@@ -6,7 +6,26 @@ permalink: /about.html
 
 # About the archive
 
-The Philippine Labor Movement Archive keeps photographs, photographic negatives, documents, books, audio and video recordings, and flags of the Philippine labor movement. The first collections are those of Boy Bagwis, KMU, EILER, MayDay Multimedia and PISTON.
+The Philippine Labor Movement Archive (PLMA) keeps the record of Filipino workers' struggle for just wages, decent and regular work, and trade union and human rights.
+
+MayDay Multimedia, a video collective that has documented workers' struggles since 2005, started the archive in 2022 with Tambisan sa Sining, the Ecumenical Institute for Labor Education and Research (EILER), Balai Obrero Foundation and Kilusang Mayo Uno (KMU).
+
+## What we keep
+
+Our major collections are:
+
+- **Kilusang Mayo Uno Collections:** photographs and documents from KMU, founded in 1980.
+- **Boy Bagwis Collections:** photographs and negatives by veteran photographer Boy Bagwis, going back to Martial Law.
+
+We also keep collections from EILER, MayDay Multimedia, PISTON and Tambisan sa Sining, including MayDay's video tapes from the early 2000s to the mid-2010s, as well as books, audio recordings and flags.
+
+## Why it matters
+
+Workers organized and went on strike even under Martial Law. We preserve that history and bring it back to workers through mobile exhibits, discussions with veteran unionists and film screenings.
+
+## Help us
+
+We welcome volunteers, support and materials from veteran trade unionists.
 
 ## Where we are
 
