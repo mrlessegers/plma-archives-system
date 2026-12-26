@@ -138,23 +138,36 @@ function runCall(call, me, core) {
   return me.role !== 'admin' && args[0] === 'volunteer' ? hidePersonal(name, result) : result;
 }
 
-// ---- A volunteer sign-in: job orders, their own reports, and the inventory forms. What is not named here is refused.
+// ---- A volunteer sign-in: job orders, their own reports, the inventory forms, digitization, and photo indexing up to review. What is not named here is refused.
 const LISTING = ['folder', 'sheet', 'print', 'av', 'object'];
-const OPEN_KINDS = LISTING.concat('job', 'report', 'volunteer', 'guide', 'site');
+const SAVING = LISTING.concat('digi');
+const OPEN_KINDS = SAVING.concat('job', 'report', 'volunteer', 'guide', 'site');
 const FOR_VOLUNTEERS = {
   me: () => true, listPeople: () => true, listHeadings: () => true, listAccessions: () => true, getAccession: () => true, listBoxes: () => true, saveBulk: () => true, createBox: () => true, updateBox: () => true,
-  photos: (me, parent) => mayPhoto(parent), addPhoto: (me, parent) => mayPhoto(parent) && !/-step-/.test(parent),
-  photoData: (me, id) => { const p = open('photo').find(text(id)); return !!p && mayPhoto(p.parent); },
-  removePhoto: (me, id) => { const p = open('photo').find(text(id)); return !!p && p.added_by === me.name && mayPhoto(p.parent) && !/-step-/.test(p.parent); },
-  listRecords: (me, kind) => OPEN_KINDS.includes(kind), getRecord: (me, kind) => LISTING.concat('job').includes(kind),
-  createRecord: (me, kind) => LISTING.includes(kind), updateRecord: (me, kind) => LISTING.includes(kind),
+  photos: (me, parent) => mayPhoto(parent, me), addPhoto: (me, parent) => mayPhoto(parent, me) && !closed(parent) && !/-step-/.test(parent),
+  photoData: (me, id) => { const p = open('photo').find(text(id)); return !!p && mayPhoto(p.parent, me); },
+  removePhoto: (me, id) => { const p = open('photo').find(text(id)); return !!p && p.added_by === me.name && mayPhoto(p.parent, me) && !closed(p.parent) && !/-step-/.test(p.parent); },
+  listRecords: (me, kind) => OPEN_KINDS.includes(kind), getRecord: (me, kind) => SAVING.concat('job').includes(kind),
+  createRecord: (me, kind) => SAVING.includes(kind), updateRecord: (me, kind) => SAVING.includes(kind),
+  listCatalog: () => true, indexPhoto: () => true, getCatalog: (me, id) => ownIndexed(me).has(text(id)),
+  updateCatalog: (me, id) => ownIndexed(me).has(text(id)) && !closed(id), actCatalog: (me, id, key) => key === 'submit' && ownIndexed(me).has(text(id)) && !closed(id),
   actRecord: (me, kind, id, key, input) => kind === 'job' && (key === 'claim' ? !!input && input.volunteer === me.volunteer
     : ['progress', 'handover', 'final'].includes(key) && (open('job').find(text(id)) || {}).holder === me.volunteer),
 };
-// Photos of boxes, listed items, reports and guides. Those of accessions, descriptions and everything else stay with staff.
-function mayPhoto(parent) {
+// The photos this person indexed. They can change one until it is sent for review, and again when it comes back. An approved one stays with staff.
+function ownIndexed(me) {
+  const by = new Set(open('history').rows().filter((l) => l.action === 'Described' && l.by === me.name).map((l) => l.objectid));
+  return new Set(open('catalog').rows().filter((r) => r.source_id && by.has(r.objectid)).map((r) => r.objectid));
+}
+function closed(id) { const r = open('catalog').find(text(id)); return !!r && (!!r.published || !['Draft', 'Sent back'].includes(r.status)); }
+const indexing = () => Rules.fieldsOf('index').map((f) => f.name);
+const PLACE_IN_CATALOG = ['objectid', 'identifier', 'part_of', 'collection_code', 'status', 'level', 'record_code', 'record_type', 'source_id', 'access_level', 'language', 'rightsstatement', 'version'];
+// Of other descriptions they get what is needed to file a photo: its place, its number, and the name of a series or file.
+const catalogFor = (r, own) => (own ? Object.assign(only(r, PLACE_IN_CATALOG.concat(indexing())), { own: 'Yes' }, closed(r.objectid) ? { locked: 'Yes' } : {}) : only(r, r.level === 'Item' ? PLACE_IN_CATALOG : PLACE_IN_CATALOG.concat('title')));
+// Photos of boxes, listed items, digitization, reports, guides, and what they indexed themselves. Those of accessions, descriptions and everything else stay with staff.
+function mayPhoto(parent, me) {
   const id = text(parent);
-  return /^g\d+-step-\d+$/.test(id) || ['box', 'job', 'report'].concat(LISTING).some((kind) => !!open(kind).find(id));
+  return /^g\d+-step-\d+$/.test(id) || ['box', 'job', 'report'].concat(SAVING).some((kind) => !!open(kind).find(id)) || ownIndexed(me).has(id);
 }
 function asVolunteer(name, args, known, me, core) {
   if (!has(FOR_VOLUNTEERS, name) || !locked(() => FOR_VOLUNTEERS[name](me, ...args))) throw refuse('role', 'This part is for staff.');
@@ -163,6 +176,8 @@ function asVolunteer(name, args, known, me, core) {
   // They never see the answers meant for staff, so what is saved there stays as it is.
   const at = { createRecord: 2, updateRecord: 2 }[name], old = name === 'updateRecord' && locked(() => open(args[0]).find(text(args[1])));
   if (at && args[at] && typeof args[at] === 'object') args[at] = Object.assign({}, args[at], { restrictions: (old && old.restrictions) || '' });
+  // The questions of the indexing form, and nothing else in a description.
+  if (name === 'indexPhoto' || name === 'updateCatalog') { const i = name === 'indexPhoto' ? 2 : 1, was = name === 'updateCatalog' ? locked(() => open('catalog').find(args[0])) : {}, said = {}; indexing().forEach((n) => { said[n] = (args[i] && args[i][n]) || ''; }); args[i] = Object.assign({}, was, said); }
   return locked(() => volunteerSees(name, args[0], core[name](...args.slice(0, known.count)), me));
 }
 // Nothing about donors, agreements or appraisal, no logs, no one else's report or contact details.
@@ -172,6 +187,8 @@ function volunteerSees(name, kind, result, me) {
   if (name === 'listAccessions') return result.map((a) => only(a, ABOUT_ACCESSION));
   if (name === 'getAccession') return Object.assign({}, result, { acc: only(result.acc, ABOUT_ACCESSION), log: [] });
   const forThem = (r) => ('restrictions' in r ? Object.assign({}, r, { restrictions: '' }) : r);
+  if (name === 'listCatalog') { const mine = ownIndexed(me); return result.map((r) => catalogFor(r, mine.has(r.objectid))); }
+  if (name === 'getCatalog') return { rec: catalogFor(result.rec, true), log: result.log };
   if (name === 'getRecord') return { rec: forThem(result.rec), log: [] };
   if (name === 'listRecords' && kind === 'volunteer') return result.map((v) => (v.id === me.volunteer ? Object.assign(only(v, ['id', 'version', 'name', 'standing', 'agreement', 'skills', 'days']), { you: 'Yes' }) : only(v, ['id', 'name'])));
   if (name === 'listRecords' && kind === 'report') { const mine = open('job').rows().filter((j) => j.holder === me.volunteer).map((j) => j.id); return result.filter((r) => r.volunteer === me.volunteer || mine.includes(r.parent)); }
@@ -262,7 +279,7 @@ function rewriteRows(kind, change) {
 
 // ---- New tabs and columns that a newer version of the forms needs. They are added once, to the right of what is there.
 
-const LAYOUT = '8';
+const LAYOUT = '9';
 const MORE_COLUMNS = {
   folder: [['lcsh', 'LC Subject Headings'], ['wanted', 'Headings waiting for an admin'], ['holds', 'What the folder holds'], ['folder_title', 'Title (documents)'], ['doc_type', 'Type (documents)'], ['doc_count', 'Number of documents'],
     ['time_value', 'Time Value'], ['retention_period', 'Retention Period'], ['restrictions', 'Condition or restrictions'],

@@ -19,8 +19,8 @@ const LEVELS = {
   item: { kinds: ['print', 'av', 'object'], method: 'Item list', head: 'Single items', lead: 'Level 4: single items, such as photographs, tapes, digital files, objects, books, and documents that need their own entry.' },
 };
 const LISTS = ITEM_KINDS, NEEDS = { home: ['home', 'volunteer'], intro: ['home'], proc: [...LISTS, 'volunteer', 'treat', 'digi', 'plan'], manifest: LISTS, folders: LISTS, entry: [...LISTS, 'treat', 'digi'], boxform: ['site'], pres: ['treat'], digit: ['digi'], index: ['folder', 'sheet', 'print'], tasks: ['report', 'volunteer', 'guide', 'site'], vols: ['volunteer', 'report'], howto: ['guide'], sites: ['site'], access: ['researcher'], refs: ['request'] };
-// A volunteer sign-in gets less: no preservation or digitization entries.
-const needs = (s) => ['job', ...(s.vol && s.screen === 'entry' ? LISTS : NEEDS[s.screen] || [])];
+// A volunteer sign-in gets less: no preservation entries.
+const needs = (s) => ['job', ...(s.vol && s.screen === 'entry' ? [...LISTS, 'digi'] : NEEDS[s.screen] || [])];
 export const isReady = (s) => needs(s).every((k) => s.recs?.[k]);
 const NEEDS_CATALOG = ['home', 'proc', 'arr', 'index', 'access', 'desc', 'form'];
 const PLACE = ['x', 'screen', 'aid', 'bid', 'edit', 'mStage', 'mTab', 'pstage', 'rid', 'under', 'editing', 'round'];
@@ -232,7 +232,7 @@ export class LivePages extends Component {
       const listBy = (b) => ({ id: b.container_id, fmt: b.main_format, listing: b.listing_method, where: `${b.site}, ${b.shelf_location}`, condition: [b.condition, b.hazards].filter(Boolean).join('. '), what: b.contents_summary, open: nav('boxform', { aid: no, bid: b.container_id }), go: lists(b.container_id), n: LISTS.reduce((n, k) => n + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0) });
       // Levels 3 and 4 show every box, the ones meant for that level first: a box can hold folders and single items together.
       const level = LEVELS[tab], levelBoxes = level && {
-        next: !st.vol && tab === 'item' && rec.boxes.length > 0 && nextSteps(nav), listLead: level.lead, listHead: level.head,
+        next: tab === 'item' && rec.boxes.length > 0 && nextSteps(nav), listLead: level.lead, listHead: level.head,
         listBoxes: rec.boxes.map((b) => {
           const first = tab === 'item' ? itemFor(b.main_format) : kindFor(b.main_format), n = level.kinds.reduce((sum, k) => sum + (recs[k] || []).filter((r) => r.parent === b.container_id && r.status !== 'Removed').length, 0);
           return { ...listBy(b), found: n || 'None yet', top: b.listing_method === level.method || n > 0,

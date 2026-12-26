@@ -58,7 +58,7 @@ export function boxLists(app, nav) {
       bar(link('Open the box form', nav('boxform', { aid: box.accession_no, bid: id })), link('Open the manifest', nav('manifest', { aid: box.accession_no, mStage: 2, mTab: 'box', mMsg: '' })))),
     h('div', { class: 'save-bar end' }, pickOne('Go to another box', id, boxes.map((b) => [b.container_id, `${b.container_id} · ${b.main_format}`]), (x) => app.setState({ screen: 'folders', x })),
       (photos > 0 || of('sheet').length > 0 || of('print').length > 0) && button('Next: photo indexing', nav('index')), jobLink(app, { label: id, coll: box.collection_code, stage: '2. Inventory' })),
-    !st.vol && st.justSaved?.box === id && savedNext(app, nav, id, st.justSaved),
+    st.justSaved?.box === id && savedNext(app, nav, id, st.justSaved),
     !open ? h('p', { class: 'alert' }, `Accession ${box.accession_no} is ${acc?.status.toLowerCase() || 'not found'}, so nothing can be added to its lists for now.`)
       : panel('Add to this list', note('A box can hold folders and single items together. Use the buttons you need.'),
         [['By folder or sheet', ['folder', 'sheet']], ['Item by item', ['print', 'av', 'object']]].map(([label, kinds]) => h('div', { class: 'stack tight' }, h('strong', null, label), bar(kinds.map((k) => button(FORM_TITLES[k][2], nav('entry', { x: `${k}-${id}` }), k === first)))))),

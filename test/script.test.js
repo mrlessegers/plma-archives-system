@@ -111,7 +111,7 @@ test('photos: kept in the owner\'s folder, and logged', () => {
 });
 test('the public feed: approved Public records only, and never an empty answer by mistake', () => {
   const { g } = ready(), cat = g.tabs.get('Descriptions'), col = (n) => cat.grid[1].indexOf(n);
-  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '8'); assert.equal(g.ask({ what: 'nope' }).ok, false);
+  assert.equal(g.ask({ what: 'config' }).clientId, CLIENT); assert.equal(g.ask({ what: 'config' }).version, '9'); assert.equal(g.ask({ what: 'nope' }).ok, false);
   assert.equal(g.ask({ what: 'public' }).error, 'empty');
   fill(g);
   const all = samples.catalog.filter((r) => r.published).map((r) => JSON.parse(r.published)), feed = g.ask({ what: 'public' });
@@ -156,8 +156,8 @@ test('a volunteer sign-in: job orders and inventory, and nothing else', () => {
   const vol = (...c) => { const a = g.post({ session, calls: [c] }); return a.results ? a.results[0] : a; }, no = (...c) => assert.equal(vol(...c).error, 'role', c.join(' '));
   // Every call the script knows is either on the short list or refused.
   const names = JSON.parse(g.run('JSON.stringify(Object.keys(CALLS).concat(Object.keys(OWN_CALLS)))')), may = JSON.parse(g.run('JSON.stringify(Object.keys(FOR_VOLUNTEERS))')); names.filter((n) => !may.includes(n)).forEach((n) => no(n, 'KMU', 'x', 'x'));
-  for (const n of ['listCatalog', 'getPlan', 'arrange', 'exportRows', 'listStaff', 'createAccession', 'updateAccession', 'act', 'setStage', 'importRows']) assert.ok(names.includes(n) && !may.includes(n), n);
-  for (const k of ['researcher', 'request', 'treat', 'digi', 'plan', 'place', 'file', 'photo', 'event', 'home']) no('listRecords', k);
+  for (const n of ['createCatalog', 'getPlan', 'arrange', 'exportRows', 'listStaff', 'createAccession', 'updateAccession', 'act', 'setStage', 'importRows']) assert.ok(names.includes(n) && !may.includes(n), n);
+  for (const k of ['researcher', 'request', 'treat', 'plan', 'place', 'file', 'photo', 'event', 'home']) no('listRecords', k);
   const box = ok(vol('listBoxes'))[0], accs = ok(vol('listAccessions')), acc = accs.find((a) => a.accession_no === box.accession_no); assert.ok(accs.every((a) => a.source_name === '' && a.deed_of_gift === '')); const one = ok(vol('getAccession', acc.accession_no)); assert.deepEqual([one.acc.source_name, one.acc.custodial_history, one.log], ['', '', []]);
   no('photos', acc.accession_no); assert.deepEqual(ok(vol('photos', box.container_id)).filter((p) => p.parent !== box.container_id), []); no('addPhoto', acc.accession_no, 'x', PIC); no('addPhoto', 'g1-step-1', 'x', PIC); const pic = ok(vol('addPhoto', box.container_id, 'x', PIC)); ok(vol('photoData', pic.id)); const theirs = ok(admin('addPhoto', box.container_id, 'y', PIC)); no('removePhoto', theirs.id); ok(vol('removePhoto', pic.id)); const secret = ok(admin('addPhoto', acc.accession_no, 'z', PIC)); no('photoData', secret.id);
   const vols = ok(vol('listRecords', 'volunteer')); assert.ok(vols.every((v) => !v.email)); assert.deepEqual(vols.filter((v) => v.you).map((v) => v.id), [id]); no('getRecord', 'volunteer', id); no('updateRecord', 'volunteer', id, person, 1);
@@ -169,6 +169,16 @@ test('a volunteer sign-in: job orders and inventory, and nothing else', () => {
   const papers = { holds: 'Documents', folder_title: 'Sample', doc_type: 'Letters', doc_count: '2', time_value: 'Permanent', retention_period: 'Permanent', theme: 'Open theme' }, fid = ok(admin('createRecord', 'folder', box.container_id, { ...papers, restrictions: 'Staff words' })), rec = ok(vol('getRecord', 'folder', fid)).rec;
   assert.equal(rec.restrictions, ''); assert.ok(ok(vol('listRecords', 'folder')).every((r) => !r.restrictions));
   ok(vol('updateRecord', 'folder', fid, { ...rec, doc_count: '3', restrictions: 'Overwritten' }, rec.version)); const after = ok(admin('getRecord', 'folder', fid)).rec; assert.deepEqual([after.doc_count, after.restrictions], ['3', 'Staff words']);
+  // Digitization and photo indexing: their own drafts, up to review.
+  const digi = ok(vol('createRecord', 'digi', box.container_id, { covers: box.container_id, priority: '3. Prints and documents', target: 'Still image: FADGI 3-star, TIFF', quality: 'Not checked yet' })); no('actRecord', 'digi', digi, 'remove', { note: 'x' }, 1);
+  const all = ok(vol('listCatalog')); assert.ok(all.length > 1 && all.every((r) => !r.own && !r.description && !r.published && !r.restriction_reason && !r.current_location && (r.level !== 'Item' || !r.title)));
+  const theirsC = all[0].objectid; no('getCatalog', theirsC); no('updateCatalog', theirsC, {}, 1); no('actCatalog', theirsC, 'submit', '', 1); no('photos', theirsC);
+  const print = ok(vol('createRecord', 'print', box.container_id, { description: 'Sample' })), under = all.find((r) => r.level === 'Fonds' && r.collection_code === box.collection_code).objectid;
+  const said = { record_code: '09001', title: 'Sample print', description: 'Sample', creator: 'Sample', date: '1986', extent: '1 photographic print', language: 'Filipino', access_level: 'Staff only', theme: 'Open theme', restriction_reason: 'Sample', abstract: 'Not theirs to set' }, mine = ok(vol('indexPhoto', print, under, said));
+  const get = () => ok(vol('getCatalog', mine)).rec; assert.equal(get().own, 'Yes'); assert.equal(ok(admin('getCatalog', mine)).rec.abstract, ''); assert.match(vol('actCatalog', mine, 'submit', '', get().version).message, /scan first/); ok(vol('addPhoto', mine, 'x', PIC));
+  ok(vol('updateCatalog', mine, { ...said, title: 'Better title', current_location: 'x' }, get().version)); assert.deepEqual([ok(admin('getCatalog', mine)).rec.title, ok(admin('getCatalog', mine)).rec.current_location], ['Better title', print]);
+  ok(vol('actCatalog', mine, 'submit', '', get().version)); no('updateCatalog', mine, said, get().version); no('addPhoto', mine, 'x', PIC); no('actCatalog', mine, 'approve', '', get().version); no('actCatalog', mine, 'withdraw', '', get().version);
+  ok(admin('actCatalog', mine, 'sendback', 'Check the date', get().version)); assert.equal(ok(vol('getCatalog', mine)).log.at(-1).notes, 'Check the date'); ok(vol('updateCatalog', mine, said, get().version));
   const job = ok(admin('createRecord', 'job', '', { title: 'Sample', collection_code: 'KMU', stage: '2. Inventory', instructions: 'Do it', site: 'plma', focal: 'S' })), when = new Date(g.clock() + 864e5).toISOString().slice(0, 10), v = () => ok(vol('getRecord', 'job', job)).rec.version;
   no('updateRecord', 'job', job, {}, 1); no('actRecord', 'job', job, 'cancel', {}, 1); no('actRecord', 'job', job, 'claim', { volunteer: other, date: when, slot: '9:00 to 12:00' }, v()); no('actRecord', 'job', job, 'final', {}, v());
   ok(vol('actRecord', 'job', job, 'claim', { volunteer: id, date: when, slot: '9:00 to 12:00' }, v())); const today = new Date(g.clock()).toISOString().slice(0, 10);

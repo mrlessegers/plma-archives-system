@@ -1,4 +1,4 @@
-// What someone with a volunteer sign-in can open: job orders, reports, guides, locations and the inventory forms.
+// What someone with a volunteer sign-in can open: job orders, reports, guides, locations, the inventory forms, digitization and photo indexing.
 // This only decides what the pages show. The script in the Sheet checks every request again (sheet/Code.gs).
 import { h } from './preact.js';
 import { collectionName } from './fields.js';
@@ -6,16 +6,17 @@ import { canInventory } from './core.js';
 import { bar, button, head, link, need, note, pill, table } from './parts.js';
 import { plural } from './ui.js';
 
-const FORMS = /^(folder|sheet|av|object|print)-/;
+const FORMS = /^(folder|sheet|av|object|print|digi)-/;
 export function mayOpen({ screen, x = '', mStage = 2 }) {
   if (['tasks', 'howto'].includes(screen)) return !/^(new$|edit-)/.test(x);
   if (screen === 'sites') return !x;
   if (screen === 'entry') return FORMS.test(x);
-  return screen === 'manifest' ? Number(mStage) === 2 : ['invh', 'folders', 'boxform', 'cb'].includes(screen);
+  return screen === 'manifest' ? Number(mStage) === 2 : ['invh', 'folders', 'boxform', 'digit', 'index', 'cb'].includes(screen);
 }
 export const VOLUNTEER_MENU = [
   ['Volunteer program', [['My job orders', 'tasks'], ['How-To guides', 'howto'], ['Locations', 'sites']]],
   ['Inventory', [['Accessions', 'invh', {}, ['manifest', 'boxform']], ['Box lists', 'folders']]],
+  ['Digitization and indexing', [['Digitization', 'digit'], ['Photo indexing', 'index']]],
 ];
 
 export function volunteerInventory(app, nav) {

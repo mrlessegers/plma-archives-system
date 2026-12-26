@@ -31,13 +31,29 @@ export class PhotoIndex extends Component {
     if (!file) return;
     try { const blob = await shrink(file); this.setState({ scan: { name: file.name, blob, url: URL.createObjectURL(blob) } }); } catch { toast(`${file.name} could not be read. Use a JPEG or PNG copy of the scan. TIFF masters stay on the archive drive.`); }
   };
+  // A volunteer corrects their own drafts here. Staff do that on the description's own page.
+  async why(r) {
+    if (r.status !== 'Sent back') return;
+    const { log } = await this.props.app.props.store.getCatalog(r.objectid).catch(() => ({ log: [] }));
+    this.setState({ told: log.filter((l) => l.action === 'Sent back').at(-1)?.notes || '' });
+  }
+  fix(r, app) {
+    const { store } = app.props, isSheet = r.record_type === 'Contact sheet', { cat } = app.data(), shut = () => this.setState({ fix: '' });
+    const negs = cat.filter((x) => x.record_type === 'Contact sheet' && x.collection_code === r.collection_code && x.objectid !== r.objectid).map((x) => [x.objectid, `${x.record_code} · ${x.title}`]);
+    const leave = () => { if (!app.form?.dirty) return shut(); ask({ title: 'Leave this one without saving?', ok: 'Leave it' }).then((ok) => { if (ok) { app.form.dirty = false; shut(); } }); };
+    return h('div', { class: 'stack narrow' }, head({ back: ['Photo indexing', leave], over: r.identifier, title: r.title }), this.state.told && h('p', { class: 'alert' }, `Sent back: ${this.state.told}`),
+      app.makeForm(`fix-${r.objectid}-${r.version}`, { kind: isSheet ? 'index_sheet' : 'index', rec: r, values: r, parent: r.objectid, choices: { sheet_id: negs }, photoTitle: 'Scan', photoNote: 'The scan and any other photo of this record.', noDraft: true, label: 'Save changes', cancel: leave,
+        save: (v, version) => store.updateCatalog(r.objectid, v, version), saved: () => { toast('Saved. Submit it for review when it is ready.'); app.load(); } }),
+      bar(button('Submit for review', () => { if (app.form?.dirty) return toast('Save your changes first.'); app.change(async () => { await store.actCatalog(r.objectid, 'submit', '', r.version); shut(); }, `${r.title} is waiting for review.`); }, true)));
+  }
   render({ app, nav }, s) {
     const { recs, cat, st } = app.data(), { store } = app.props;
     if (!recs.sheet || !recs.folder || !recs.print || !cat) return need(app);
     const sheets = recs.sheet.filter((r) => r.status !== 'Removed' && !r.objectid), folders = recs.folder.filter((r) => r.status !== 'Removed' && left(r, cat, recs.print) > 0), prints = recs.print.filter((r) => r.status !== 'Removed' && !r.objectid);
     const isSheet = s.kind === 'sheet', all = isSheet ? sheets : [...prints, ...folders], options = all.filter((r) => !s.coll || r.collection_code === s.coll), cur = options.find((r) => r.id === s.id), single = !!cur && prints.includes(cur), when = cur && (isSheet || single ? cur.date : folderDate(cur));
-    const queue = cat.filter((r) => r.source_id && r.status === 'Submitted for review'), drafts = cat.filter((r) => r.source_id && ['Draft', 'Sent back'].includes(r.status));
+    const queue = cat.filter((r) => r.source_id && (!st.vol || r.own) && r.status === 'Submitted for review'), drafts = cat.filter((r) => r.source_id && (!st.vol || (r.own && !r.locked)) && ['Draft', 'Sent back'].includes(r.status));
     const places = cur ? cat.filter((r) => r.collection_code === cur.collection_code && r.level !== 'Item' && r.record_type !== 'Contact sheet') : [], under = places.some((r) => r.objectid === s.under) ? s.under : '';
+    if (st.vol && s.fix) { const r = cat.find((x) => x.objectid === s.fix && x.own && !x.locked); if (r) return this.fix(r, app); }
     const act = (r, key) => async () => { let n = ''; if (key === 'sendback') { const got = await ask({ title: `Send back ${r.identifier}`, label: 'What should be fixed?', ok: 'Send back', required: true }); if (!got) return; n = got.note; } if (key === 'approve' && !(await mayGoPublic(r))) return; app.change(() => store.actCatalog(r.objectid, key, n, r.version), key === 'approve' ? 'Approved.' : 'Sent back.'); };
     const free = (x) => { this.setState({ id: '', scan: null, ...x }); };
     const reset = (x, done) => { if (!app.form?.dirty && !s.scan) return free(x); ask({ title: 'Leave this one without saving?', ok: 'Leave it' }).then((ok) => { if (ok) { if (app.form) app.form.dirty = false; free(x); done?.(); } else this.forceUpdate(); }); };
@@ -47,8 +63,8 @@ export class PhotoIndex extends Component {
     const negs = cat.filter((r) => r.record_type === 'Contact sheet' && r.collection_code === cur?.collection_code).map((r) => [r.objectid, `${r.record_code} · ${r.title}`]);
     const steps = ['1. From the inventory', '2. Add the scan', '3. Describe', '4. Review', '5. On the public pages, if marked Public'], at = !cur ? 0 : !s.scan ? 1 : 2;
     return h('div', { class: 'stack wide' }, head({ over: 'Processing · Stages 5 and 6 · Photographs', title: 'Photo indexing', lead: 'For photographs that are already in the inventory lists. Add the scan first: that opens the form. Approved records marked Public join the public pages at their next update.' }),
-      panel(`Waiting for review (${queue.length})`, queue.length ? h('ul', { class: 'tree' }, queue.map((r) => h('li', { key: r.objectid }, h('span', { class: 'grow' }, link(r.title, nav('form', { rid: r.objectid })), h('span', { class: 'ref' }, `${r.identifier} · sent by ${r.updated_by}`)), button('Approve', act(r, 'approve'), true), button('Send back', act(r, 'sendback'))))) : note('Nothing is waiting.')),
-      drafts.length > 0 && panel(`Drafts to finish (${drafts.length})`, h('ul', { class: 'tree' }, drafts.map((r) => h('li', { key: r.objectid }, h('span', { class: 'grow' }, link(r.title, nav('form', { rid: r.objectid })), h('span', { class: 'ref' }, r.identifier)), pill(r.status, r.status === 'Draft' ? 'grey' : 'red'))))),
+      panel(`Waiting for review (${queue.length})`, st.vol ? note('Staff review these. One that needs a change comes back to your drafts.') : queue.length ? h('ul', { class: 'tree' }, queue.map((r) => h('li', { key: r.objectid }, h('span', { class: 'grow' }, link(r.title, nav('form', { rid: r.objectid })), h('span', { class: 'ref' }, `${r.identifier} · sent by ${r.updated_by}`)), button('Approve', act(r, 'approve'), true), button('Send back', act(r, 'sendback'))))) : note('Nothing is waiting.')),
+      drafts.length > 0 && panel(`Drafts to finish (${drafts.length})`, h('ul', { class: 'tree' }, drafts.map((r) => h('li', { key: r.objectid }, h('span', { class: 'grow' }, link(r.title, st.vol ? () => { this.setState({ fix: r.objectid, told: '' }); this.why(r); } : nav('form', { rid: r.objectid })), h('span', { class: 'ref' }, r.identifier)), pill(r.status, r.status === 'Draft' ? 'grey' : 'red'))))),
       h('ol', { class: 'steps' }, steps.map((x, i) => h('li', { class: i <= at ? 'on' : '' }, x))),
       chips([{ label: `Negatives, by contact sheet (${sheets.length})`, on: isSheet, go: () => reset({ kind: 'sheet' }) }, { label: `Prints, one at a time (${prints.length + folders.reduce((n, f) => n + left(f, cat, recs.print), 0)})`, on: !isSheet, go: () => reset({ kind: 'print' }) }]),
       panel('1. Pick an inventoried item', !all.length ? h('p', null, isSheet ? 'No contact sheets are waiting. List the sleeves of a negatives box first. ' : 'No prints are waiting. List photographs one by one, or list the folders of a photo box with the number of photographs in each. ', link('Open the box lists', nav('folders'))) : [
@@ -66,6 +82,6 @@ export class PhotoIndex extends Component {
             this.setState({ scan: null, id: isSheet || single ? '' : cur.id }); app.setState({ round: (st.round || 0) + 1 }); scrollTo(0, 0); app.load();
           } })) : h('p', { class: 'locked' }, h('strong', null, '3. Describe it. '), 'Locked until the scan is added.')),
       folders.length > 0 && !isSheet && panel('Folders with prints to index', table(['Folder', 'What', 'Photos', 'Left'], folders.slice(0, 50).map((f) => [f.id, folderName(f), f.photo_count, left(f, cat, recs.print)]), 480)),
-      bar(button('+ Job order for indexing', () => app.newJob({ title: 'Index photographs', stage: '6. Description', guides: 'g5; g9', instructions: '1. Open Photo indexing and pick an item that already has a scan.\n2. Add the scan, then describe what you see.\n3. Submit each one for review.\n4. Never guess who someone is.' }))));
+      !st.vol && bar(button('+ Job order for indexing', () => app.newJob({ title: 'Index photographs', stage: '6. Description', guides: 'g5; g9', instructions: '1. Open Photo indexing and pick an item that already has a scan.\n2. Add the scan, then describe what you see.\n3. Submit each one for review.\n4. Never guess who someone is.' }))));
   }
 }
