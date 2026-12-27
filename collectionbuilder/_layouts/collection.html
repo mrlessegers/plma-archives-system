@@ -14,6 +14,7 @@ layout: page
 {% include finding-aid.html code=page.code %}{% endif %}
 <h2 class="h4 mt-4">About this collection</h2>
 <div id="item-metadata"><dl>
+    {% if c.date %}<dt class="field">Date range:</dt><dd class="field-value">{{ c.date | plma_date }}{% if c.bulk_dates %} (mostly {{ c.bulk_dates | plma_date }}){% endif %}</dd>{% endif %}
     {% if c.extent %}<dt class="field">Extent and medium:</dt><dd class="field-value">{{ c.extent }}</dd>{% endif %}
     {% if c.creator %}<dt class="field">Creator:</dt><dd class="field-value">{{ c.creator }}</dd>{% endif %}
     {% if c.bio_history %}<dt class="field">Biographical or historical note:</dt><dd class="field-value">{{ c.bio_history }}</dd>{% endif %}
